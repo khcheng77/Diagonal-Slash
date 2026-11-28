@@ -6,7 +6,7 @@ const _target = new THREE.Vector3();
 
 /**
  * 戰鬥事件的調度：
- * - 處理怪物每一步回報的事件（近戰、射箭、蓄力、Boss 重踏與召喚）
+ * - 處理怪物每一步回報的事件（近戰、射箭、蓄力、Boss 重踏與召喚、區域魔王開戰／脫戰）
  * - 決定 Boss 何時出現（每 config.boss.everyLevels 級；玩家倒下時延後重新出現）
  * - 對應的音效、震動、煙塵與提示
  */
@@ -71,6 +71,14 @@ export class EncounterDirector {
           g.sfx.play('slam');
           break;
         }
+        case 'engage':
+          g.sfx.play('roar');
+          g.cameraFollow.addTrauma(0.35);
+          g.banner.show(`區域魔王：${monster.def.name}`, ['小心地面的紅色警示圈！', '離開巢穴太遠牠會回去休息'], 'red');
+          break;
+        case 'disengage':
+          g.banner.show(`${monster.def.name} 回到巢穴了`);
+          break;
         case 'summon':
           g.spawner.summonAround(monster.position.x, monster.position.z, event.count);
           g.dust.burst(monster.position.x, monster.position.y + 0.3, monster.position.z, config.boss.summonRadius, 30, 0.8);
@@ -118,6 +126,7 @@ export class EncounterDirector {
     g.cameraFollow.addTrauma(0.8);
     g.dust.burst(boss.position.x, boss.position.y + 0.5, boss.position.z, 2.5, 60, 1.6);
     g.sfx.play('victory');
-    g.banner.show('擊敗 BOSS！', [`獲得 ${Math.round(boss.xp)} XP`]);
+    const title = boss.lair ? `擊敗區域魔王「${boss.def.name}」！` : '擊敗 BOSS！';
+    g.banner.show(title, [`獲得 ${Math.round(boss.xp)} XP`]);
   }
 }

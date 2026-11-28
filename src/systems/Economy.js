@@ -11,7 +11,10 @@ export class Economy {
   /** 某隻怪物值多少金幣 */
   goldFor(monster, playerLevel) {
     const e = config.economy;
-    if (monster.isBoss) return e.bossGoldBase + e.bossGoldPerLevel * playerLevel;
+    if (monster.isBoss) {
+      const factor = monster.lair ? config.areaBoss.goldFactor : 1; // 區域魔王加倍
+      return Math.round((e.bossGoldBase + e.bossGoldPerLevel * playerLevel) * factor);
+    }
     const base = e.goldPerEnemy[monster.type] ?? 0;
     return Math.round(base * (monster.elite ? e.eliteMultiplier : 1));
   }

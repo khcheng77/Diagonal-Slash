@@ -72,6 +72,9 @@ npm run build    # 產出 dist/
 - 樹木、石頭、建築的材質掛了 `utils/cameraFade.js`：離鏡頭太近時網點淡出，避免擋住玩家。新增會擋視線的材質時也要掛上。
 - 敵人：種類定義在 `config.enemies`（行為 chase／zigzag／ranged／windup），模型在 `entities/monsterModels.js`。`Monster.fixedUpdate` 只回傳「事件」，由 `game/EncounterDirector.js` 處理傷害、射箭、Boss 重踏與召喚、音效；新增攻擊方式時沿用這個模式。
 - Boss 也是 `Monster`（type 'boss'），每 `config.boss.everyLevels` 級由 EncounterDirector 排程出現。
+- 區域魔王：每個村莊在 `VILLAGES[].areaBoss` 有一個巢穴（村外，地形自動整平），數值在 `config.areaBoss`（以 `config.boss` 為基準：血量、重踏傷害、經驗、金幣各 ×2）。也是 `Monster`（`isBoss` 為真、`lair` 指向巢穴，`spawner.boss` 只指排程出現的 Boss）。`MonsterSpawner._updateLairs` 在玩家走近（activateDistance）才生成、沒開戰且走遠就收起來；被擊敗後 `respawnTime` 秒重生（不存檔）。`Monster._lairBehavior`：目標進入 aggroRadius 或被砍到才開戰（`engage` 事件），目標離巢穴超過 leashRadius 就脫戰（`disengage`）回巢回血。模型 Orc_Skull／BlueDemon／MushroomKing（`config.monsterModels.types`）；方塊版沿用 Boss 外型。開戰中的區域魔王會顯示 Boss 血條、切換 Boss 戰音樂。
+- 玩家倒下：`Game.onPlayerDeath` 開始演出（`config.respawn`）：倒地動作＋`ui/ScreenFade` 漸暗 → 全黑時 `_respawnAtGuild` 回滿血、移到冒險者公會門口、清場、同伴 `regroup`、存檔 → 漸亮。倒下中不能移動與斬擊（黑幕攔下指標事件）、音樂壓低；倒下中存檔會存公會門口的位置。
+- 冒險者公會：起始村莊（`VILLAGES[0]`）裡 `guild: true` 的建築（不可破壞），`systems/GuildSystem.js` 算出門口的醒來位置並掛招牌（Sprite）。
 - 音效全部在 `systems/Audio.js` 用 Web Audio 合成；AudioContext 在第一次觸控／按鍵時才建立（避免自動播放警告）。新增音效：在 SOUNDS 加一個配方，呼叫 `game.sfx.play(name)`。
 - 背景音樂：`public/assets/music/`（使用者提供，已重新編碼成 128 kbps）：平常 `steel_against_the_sky.mp3`、Boss 戰 `crown_of_broken_blades.mp3`（`config.audio.music.tracks`）。`Game.render` 依 `spawner.boss` 呼叫 `sfx.setMusic('boss'|'main')` 交叉淡入淡出；Boss 曲每次從頭播，主曲從停下處接著播。新增曲目時加進 tracks 再呼叫 `setMusic`。`Sfx` 在解鎖 AudioContext 時為每首曲子建一個 `<audio>`（loop）＋`createMediaElementSource`＋自己的 GainNode（手機 Safari 要在使用者操作中先播過一次才能之後切換，所以解鎖時每首都先播一下再停），音量一律走 GainNode（手機 Safari 不理會 `audio.volume`）；暫停時壓低（`setDucked`），切到背景時停播。數值在 `config.audio.music`，玩家設定多一個 `musicVolume`（選填欄位）。
 - 橫幅（`ui/Banner.js`）會排隊，連續觸發時依序播放。
@@ -86,7 +89,7 @@ npm run build    # 產出 dist/
 - 村莊在 `config.js` 開頭的 `VILLAGES`（晨風村 13 棟、松林村 7 棟、河谷村 6 棟；新村莊用 `around(cx, cz, [...])` 寫相對座標）。地形會在每個村莊的半徑內自動整平；房子之間至少留 3 公尺巷道、全部要落在半徑內。屋頂可用的尺寸只有 4x4、4x6、6x6、6x8（有對應的 Roof_RoundTiles 零件）。材質可設 `castShadow: false`（窗框、玻璃已關閉，省陰影的三角形）。
 - 遠景投影（impostor）：每個村莊（與村外的商店）是一個聚落，啟動時用遊戲鏡頭的固定方向拍一張透明背景的投影圖（`_capture`）。離聚落中心超過 `villageModels.lod.fullDetailDistance` 只畫投影圖（1 個 draw call，依距離混入天空色），走近才換回完整模型；只有完整顯示的聚落在 `standing` 裡（遠方的村莊砍不到）。被切過的聚落在切換成投影圖時重拍。
 - `systems/ModelBuildingSystem.js`：完整建築依材質合併成全村共用 mesh；切開時改用 clipping plane（平整切口、背面塗切口色），每零件一個 Rapier 方塊碰撞體，切下的一側依碰撞體中心分群成複合剛體。模型載入失敗時（`main.js`）自動改用方塊版 `BuildingSystem`，兩者介面相同。
-- 動畫怪物（Quaternius Ultimate Monsters，CC0）：原始 .gltf 放在 `assets-src/ultimate-monsters/`（不部署）；`node scripts/prepare-monster-assets.mjs` 只轉用到的模型與動作成 `.glb` 到 `public/assets/monsters/`。種類↔模型對應與身高在 `config.monsterModels`。
+- 動畫怪物（Quaternius Ultimate Monsters，CC0）：原始 .gltf 放在 `assets-src/ultimate-monsters/`（不部署）；`node scripts/prepare-monster-assets.mjs` 只轉用到的模型（腳本的 MODELS）與動作成 `.glb` 到 `public/assets/monsters/`。種類↔模型對應與身高在 `config.monsterModels`。
 - `game/monsterAssets.js` 載入並換成共用 Lambert（共用 Atlas 貼圖），包圍盒用「待機動作第一格」量（綁定姿勢是 T-pose，太寬）。每隻怪物一個 `entities/AnimatedModel.js`（SkeletonUtils.clone＋自己的材質與 AnimationMixer）；`Monster.animate(dt)` 依狀態選動作。
 - 砍死動畫怪物：`SliceEffects.sliceAnimated` 複製目前姿勢（定格，不再播放動作）再用 clipping plane 切成兩半。怪物用 `monster.mesh`（根物件）＋`monster.localBox` 做判定，不要再讀 `mesh.geometry`。
 - 金幣：`systems/Economy.js`（殺怪入帳，數值在 `config.economy`）；「+N」浮字 `ui/GoldPopups.js`。

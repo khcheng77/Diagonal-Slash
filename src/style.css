@@ -725,3 +725,25 @@ body {
     width: min(320px, calc(100vw - 150px));
   }
 }
+
+/* 倒下時的全畫面淡出（暫停選單之下） */
+.screen-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.screen-fade.active {
+  pointer-events: auto;
+  touch-action: none;
+}
+.screen-fade-text {
+  color: #e8d9b8;
+  font-size: clamp(18px, 4vw, 28px);
+  letter-spacing: 0.2em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}

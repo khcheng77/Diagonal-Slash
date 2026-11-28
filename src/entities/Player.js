@@ -34,6 +34,7 @@ export class Player {
     this.anim = null;
     this.attackAnim = 0; // 揮劍動作剩餘時間
     this.hitAnim = 0;
+    this.dead = false; // 倒下中（畫面漸暗、等待在公會醒來）
   }
 
   /** 換成動畫模型（隱藏方塊人） */
@@ -59,7 +60,8 @@ export class Player {
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.hitAnim = Math.max(0, this.hitAnim - dt);
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.hitAnim > 0) this.anim.play(c.clips.hit);
+    if (this.dead) this.anim.play(c.clips.death, 1, true);
+    else if (this.hitAnim > 0) this.anim.play(c.clips.hit);
     else if (this.attackAnim > 0) this.anim.play(c.player.attack, 1.4);
     else if (speed < 0.3) this.anim.play(c.clips.idle);
     else if (speed > c.runThreshold) this.anim.play(c.clips.run, speed / c.runReferenceSpeed);
@@ -90,6 +92,17 @@ export class Player {
     this.hp = this.maxHp;
     this.invulnTimer = config.player.invulnTime;
     this.velocity.set(0, 0, 0);
+    this.dead = false;
+    this.hitAnim = 0;
+    this.attackAnim = 0;
+  }
+
+  /** 瞬間移動（不插值），面向 yaw */
+  placeAt(x, z, yaw = this.yaw) {
+    this.position.set(x, heightAt(x, z), z);
+    this.prevPosition.copy(this.position);
+    this.velocity.set(0, 0, 0);
+    this.yaw = this.prevYaw = yaw;
   }
 
   _buildMesh() {

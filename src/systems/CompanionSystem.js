@@ -119,6 +119,16 @@ export class CompanionSystem {
     return true;
   }
 
+  /** 全部站著的同伴瞬間回到玩家身邊（玩家在公會醒來時） */
+  regroup() {
+    for (const m of this.alive) {
+      const h = this._home(m);
+      m.target = null;
+      m.velocity.set(0, 0, 0);
+      m.placeAt(h.x, h.z);
+    }
+  }
+
   /** 受到傷害；回傳是否真的扣血 */
   hurt(m, damage, fromX, fromZ, extraKnockback = 0) {
     if (!m || m.downed) return false;

@@ -18,9 +18,10 @@ const VILLAGES = [
     x: -2,
     z: -24,
     radius: 36,
+    areaBoss: { type: 'skullWarlord', x: -2, z: -78 }, // 村北的巢穴
     layout: [
         { type: 'cottage', x: -8, z: -15, rot: 0 },
-        { type: 'longhouse', x: 7, z: -18, rot: 0 },
+        { type: 'longhouse', x: 7, z: -18, rot: 0, guild: true, indestructible: true }, // 冒險者公會（不可破壞）
         { type: 'tower', x: -1, z: -29, rot: 0 },
         { type: 'shed', x: -14, z: -26, rot: 90 },
         { type: 'cottage', x: 15, z: -6, rot: 90 },
@@ -39,6 +40,7 @@ const VILLAGES = [
     x: 210,
     z: -200,
     radius: 28,
+    areaBoss: { type: 'frostDemon', x: 254, z: -200 }, // 村東的巢穴
     layout: around(210, -200, [
       ['townhouse', 0, -6, 0],
       ['cottage', -11, -4, 90],
@@ -54,6 +56,7 @@ const VILLAGES = [
     x: -240,
     z: 150,
     radius: 28,
+    areaBoss: { type: 'mushroomKing', x: -284, z: 150 }, // 村西的巢穴
     layout: around(-240, 150, [
       ['longhouse', -8, -4, 0],
       ['cottage', 4, -8, 0],
@@ -64,6 +67,9 @@ const VILLAGES = [
     ]),
   },
 ];
+
+// 區域魔王的巢穴：每個村莊外圍一個
+const LAIRS = VILLAGES.map((v) => ({ ...v.areaBoss, village: v.name }));
 
 export const config = {
   render: {
@@ -111,6 +117,7 @@ export const config = {
       { x: 0, z: 0, radius: 14, falloff: 22 },
       ...VILLAGES.map((v) => ({ x: v.x, z: v.z, radius: v.radius, falloff: 24 })),
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
+      ...LAIRS.map((l) => ({ x: l.x, z: l.z, radius: 11, falloff: 16 })), // 區域魔王的戰場
     ],
     colors: {
       grassLow: '#5f8a42',
@@ -290,6 +297,40 @@ export const config = {
     spawnCapFactor: 0.5, // Boss 在場時，一般怪物上限乘以此倍率
     respawnDelay: 8, // 玩家倒下清場後，幾秒後 Boss 重新出現
     telegraphColor: '#ff3b2a',
+  },
+
+  // 區域魔王：每個村莊外圍的巢穴各一隻，行為同 Boss（重踏＋召喚），數值以 boss 為基準放大。
+  // 只在玩家走近巢穴時生成；玩家進入 aggroRadius（或砍牠）才開戰，離巢穴太遠就脫戰回巢並回血。
+  areaBoss: {
+    lairs: LAIRS,
+    hpFactor: 2, // 血量 = Boss 血量 × 2
+    damageFactor: 2, // 重踏傷害 = Boss × 2
+    xpFactor: 2,
+    goldFactor: 2,
+    scale: 2.7,
+    aggroRadius: 15, // 玩家離巢穴中心多近就開戰
+    leashRadius: 36, // 開戰後玩家離巢穴超過此距離就脫戰
+    regenPerSecond: 0.15, // 脫戰時每秒回復最大血量的比例
+    activateDistance: 60, // 玩家離巢穴多近才生成（遠方不更新、不繪製）
+    deactivateDistance: 80, // 沒開戰時，玩家離開多遠就收起來
+    respawnTime: 300, // 被擊敗後幾秒（遊戲時間）重新出現；不存檔，重新載入就會回來
+    types: {
+      skullWarlord: { name: '骷髏督軍' },
+      frostDemon: { name: '霜角魔' },
+      mushroomKing: { name: '蕈菇王' },
+    },
+  },
+
+  // 玩家倒下：畫面漸暗 → 在起始村莊的冒險者公會門口醒來 → 畫面漸亮
+  respawn: {
+    fadeOut: 1.8, // 秒
+    hold: 0.9, // 全黑停留
+    fadeIn: 1.2,
+    doorOffset: 4.6, // 公會正面（+z）前方多遠醒來（從建築中心算）
+    safeTime: 5, // 醒來後幾秒內不生成新怪物
+    fadeColor: '#000000',
+    signHeight: 3.35, // 公會招牌高度（門上方）
+    signOffset: 4.4, // 招牌在建築中心前方多遠（公會是 6×8 的長屋，正面在 +4）
   },
 
   projectile: {
@@ -511,7 +552,7 @@ export const config = {
     // 建築擺放：type 對應 game/buildingTemplates.js；rot 為 0 或 90（度）
     layout: [
       { type: 'cottage', x: -7, z: -16, rot: 0 },
-      { type: 'longhouse', x: 6, z: -18, rot: 0 },
+      { type: 'longhouse', x: 6, z: -18, rot: 0, indestructible: true }, // 冒險者公會
       { type: 'tower', x: 0, z: -27, rot: 0 },
       { type: 'shed', x: -12, z: -24, rot: 90 },
       { type: 'cottage', x: 13, z: -8, rot: 90 },
@@ -559,6 +600,10 @@ export const config = {
       archer: { file: 'Tribal', height: 1.8 },
       brute: { file: 'Yeti', height: 1.9 },
       boss: { file: 'Demon', height: 2.1 },
+      // 區域魔王
+      skullWarlord: { file: 'Orc_Skull', height: 2.1 },
+      frostDemon: { file: 'BlueDemon', height: 2.1 },
+      mushroomKing: { file: 'MushroomKing', height: 2.1 },
     },
     // 動作：clip 名稱與「正常速度」對應的移動速度（公尺／秒），用來調整播放速度讓腳步不打滑
     clips: {

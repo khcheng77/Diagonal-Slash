@@ -12,7 +12,7 @@ import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { prune, dedup } from '@gltf-transform/functions';
 
-const MODELS = ['Orc', 'Ninja', 'Tribal', 'Yeti', 'Demon'];
+const MODELS = ['Orc', 'Ninja', 'Tribal', 'Yeti', 'Demon', 'Orc_Skull', 'BlueDemon', 'MushroomKing'];
 const KEEP_CLIPS = ['Idle', 'Walk', 'Run', 'Punch', 'Weapon', 'HitReact'];
 
 const src = process.argv[2] ?? 'assets-src/ultimate-monsters';

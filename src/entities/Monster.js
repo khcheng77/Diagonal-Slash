@@ -22,6 +22,7 @@ export { getMonsterGeometry };
  *   { type: 'slamWarn' } / { type: 'slam', x, z, radius, damage }   Boss 重踏預警／落下
  *   { type: 'summon', count }                      Boss 召喚
  *   { type: 'windup' }                             食人魔開始蓄力
+ *   { type: 'engage' } / { type: 'disengage' }     區域魔王開戰／脫戰回巢
  */
 export class Monster {
   /**
@@ -50,7 +51,11 @@ export class Monster {
     this.prevYaw = 0;
     this.type = 'goblin';
     this.def = config.enemies.goblin;
-    this.isBoss = false;
+    this.isBoss = false; // Boss 與區域魔王（重踏＋召喚的行為）
+    /** 區域魔王的巢穴 { x, z, type, village }；一般怪物與 Boss 為 null */
+    this.lair = null;
+    this.engaged = true; // 區域魔王：是否已開戰
+    this.provoked = false; // 區域魔王：沒開戰時被砍到
     this.elite = false;
     this.hp = 0;
     this.maxHp = 0;
@@ -77,13 +82,18 @@ export class Monster {
    * @param {THREE.Material} opts.material
    * @param {number} opts.hp 血量（已含等級成長；精英倍率在這裡套用）
    * @param {boolean} [opts.elite]
+   * @param {object} [opts.def] 數值定義（區域魔王用；預設依種類取 config）
+   * @param {object} [opts.lair] 區域魔王的巢穴
    */
-  spawn(x, z, { type, material, hp, elite = false }) {
+  spawn(x, z, { type, material, hp, elite = false, def = null, lair = null }) {
     const m = config.monster;
     const e = config.elite;
     this.type = type;
-    this.isBoss = type === 'boss';
-    this.def = this.isBoss ? config.boss : config.enemies[type];
+    this.lair = lair;
+    this.engaged = !lair;
+    this.provoked = false;
+    this.isBoss = type === 'boss' || !!lair;
+    this.def = def ?? (type === 'boss' ? config.boss : config.enemies[type]);
     this.elite = elite && !this.isBoss;
     const entry = this.models?.get(type);
     if (entry) {
@@ -96,7 +106,7 @@ export class Monster {
     } else {
       this.anim = null;
       this.mesh = this.blockMesh;
-      this.mesh.geometry = getMonsterGeometry(type);
+      this.mesh.geometry = getMonsterGeometry(lair ? 'boss' : type); // 方塊版區域魔王沿用 Boss 外型
       this.localBox = this.mesh.geometry.boundingBox;
     }
     this.attackAnim = 0;
@@ -203,15 +213,17 @@ export class Monster {
     }
     this.position.y = heightAt(this.position.x, this.position.z);
 
-    // 面向玩家
-    this.yaw += shortestAngle(this.yaw, Math.atan2(dx, dz)) * dampFactor(m.turnSpeed, dt);
+    // 面向玩家；脫戰回巢的區域魔王面向移動方向
+    const homing = this.lair && !this.engaged && Math.hypot(this.velocity.x, this.velocity.z) > 0.3;
+    const faceYaw = homing ? Math.atan2(this.velocity.x, this.velocity.z) : Math.atan2(dx, dz);
+    this.yaw += shortestAngle(this.yaw, faceYaw) * dampFactor(m.turnSpeed, dt);
     this.bobPhase += Math.hypot(this.velocity.x, this.velocity.z) * dt * m.bobSpeed * 0.4;
     return event;
   }
 
   /** 依種類分派行為；回傳 { wantX, wantZ, event } */
   behave(dt, dist, ux, uz, player) {
-    if (this.isBoss) return this._boss(dt, dist, ux, uz);
+    if (this.isBoss) return this._boss(dt, dist, ux, uz, player);
     switch (this.def.behavior) {
       case 'zigzag':
         return this._zigzag(dist, ux, uz);
@@ -313,8 +325,12 @@ export class Monster {
   }
 
   /** Boss：靠近後蓄力重踏（地面出現警示圈），並定時召喚小兵 */
-  _boss(dt, dist, ux, uz) {
+  _boss(dt, dist, ux, uz, target) {
     const b = this.def;
+    if (this.lair && !this.windupTimer) {
+      const r = this._lairBehavior(dt, target);
+      if (r) return r;
+    }
     if (this.windupTimer > 0) {
       this.windupTimer -= dt;
       if (this.windupTimer <= 0) {
@@ -342,6 +358,34 @@ export class Monster {
     return { wantX: moving ? ux * this.speed : 0, wantZ: moving ? uz * this.speed : 0, event: null };
   }
 
+  /**
+   * 區域魔王：守在巢穴。目標進入 aggroRadius（或被砍）才開戰；
+   * 目標離巢穴超過 leashRadius 就脫戰，走回巢穴並慢慢回血。
+   * 回傳 null 表示照一般 Boss 行為（開戰中）。
+   */
+  _lairBehavior(dt, target) {
+    const a = config.areaBoss;
+    const fromLair = Math.hypot(target.position.x - this.lair.x, target.position.z - this.lair.z);
+    if (this.engaged) {
+      if (fromLair <= a.leashRadius) return null;
+      this.engaged = false;
+      return { wantX: 0, wantZ: 0, event: { type: 'disengage' } };
+    }
+    if (fromLair < a.aggroRadius || this.provoked) {
+      this.engaged = true;
+      this.provoked = false;
+      this.attackTimer = Math.max(this.attackTimer, this.def.slamCooldown * 0.3);
+      this.summonTimer = this.def.summonInterval * 0.5;
+      return { wantX: 0, wantZ: 0, event: { type: 'engage' } };
+    }
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * a.regenPerSecond * dt);
+    const hx = this.lair.x - this.position.x;
+    const hz = this.lair.z - this.position.z;
+    const home = Math.hypot(hx, hz);
+    if (home < 1) return { wantX: 0, wantZ: 0, event: null };
+    return { wantX: (hx / home) * this.speed, wantZ: (hz / home) * this.speed, event: null };
+  }
+
   /** 從某點往外擊退 */
   knockback(fromX, fromZ, speed) {
     const dx = this.position.x - fromX;
@@ -354,6 +398,7 @@ export class Monster {
   /** 受到斬擊；回傳是否死亡。沒死時閃白並後退（體型越大退越少）。 */
   hit(damage, fromX, fromZ) {
     this.hp -= damage;
+    if (this.lair && !this.engaged) this.provoked = true;
     if (this.hp > 0) {
       const m = config.monster;
       this.flashTimer = m.hitFlashTime;

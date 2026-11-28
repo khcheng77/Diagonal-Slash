@@ -9,13 +9,16 @@ const _quat = new THREE.Quaternion();
 const _scl = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 
-/** 假影子容量：一般怪上限 + Boss 與召喚的小兵 */
-const BLOB_EXTRA = 16;
+/** 假影子容量：一般怪上限 + Boss、區域魔王與召喚的小兵 */
+const BLOB_EXTRA = 20;
+/** 同時顯示的重踏警示圈數量（Boss＋區域魔王） */
+const TELEGRAPHS = 3;
 
 /**
  * 管理怪物的生成、更新、回收（物件池），以及：
  * - 依等級挑選敵人種類（權重）與精英
  * - Boss 的生成與召喚、重踏警示圈
+ * - 區域魔王：每個巢穴一隻，玩家走近才生成，被擊敗後隔一段時間重新出現
  * - 所有怪物共用的圓形假影子（一個 InstancedMesh，1 個 draw call）
  */
 export class MonsterSpawner {
@@ -32,6 +35,8 @@ export class MonsterSpawner {
     this.pool = [];
     this.spawnTimer = 0;
     this.boss = null;
+    /** 區域魔王的巢穴狀態 */
+    this.lairs = config.areaBoss.lairs.map((l) => ({ ...l, monster: null, respawnTimer: 0 }));
     /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築、樹、石頭） */
     this.isBlocked = () => false;
 
@@ -49,8 +54,9 @@ export class MonsterSpawner {
 
     this.blobs = this._createBlobShadows();
     scene.add(this.blobs);
-    this.telegraph = this._createTelegraph();
-    scene.add(this.telegraph);
+    this.telegraphs = Array.from({ length: TELEGRAPHS }, () => this._createTelegraph());
+    this.telegraphs.forEach((t) => scene.add(t));
+    this.telegraph = this.telegraphs[0]; // shader 預熱用
     this._m4 = new THREE.Matrix4();
   }
 
@@ -173,6 +179,60 @@ export class MonsterSpawner {
     return boss;
   }
 
+  /** 生成某個巢穴的區域魔王（血量、傷害、經驗依 Boss 數值放大） */
+  _spawnAreaBoss(lair) {
+    const a = config.areaBoss;
+    const b = config.boss;
+    const level = this.progression.level;
+    const def = {
+      ...b,
+      name: a.types[lair.type].name,
+      scale: a.scale,
+      slamDamage: b.slamDamage * a.damageFactor,
+    };
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
+    monster.spawn(lair.x, lair.z, {
+      type: lair.type,
+      material: this.material,
+      hp: (b.hpBase + b.hpPerLevel * level) * a.hpFactor,
+      def,
+      lair,
+    });
+    monster.xp = (b.xpBase + b.xpPerLevel * level) * a.xpFactor;
+    this.monsters.push(monster);
+    this.scene.add(monster.mesh);
+    lair.monster = monster;
+    return monster;
+  }
+
+  /** 巢穴：玩家走近才生成，沒開戰且走遠就收起來；被擊敗後倒數重新出現 */
+  _updateLairs(dt, player) {
+    const a = config.areaBoss;
+    for (const lair of this.lairs) {
+      lair.respawnTimer = Math.max(0, lair.respawnTimer - dt);
+      const d = Math.hypot(player.position.x - lair.x, player.position.z - lair.z);
+      const m = lair.monster;
+      if (!m && lair.respawnTimer === 0 && d < a.activateDistance) this._spawnAreaBoss(lair);
+      else if (m && !m.engaged && d > a.deactivateDistance) this.remove(m);
+    }
+  }
+
+  /** 開戰中、離玩家最近的區域魔王（血條與音樂用） */
+  engagedAreaBoss(player) {
+    let best = null;
+    let bestD = Infinity;
+    for (const lair of this.lairs) {
+      const m = lair.monster;
+      if (!m?.engaged) continue;
+      const d = m.position.distanceTo(player.position);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
   /** Boss 召喚：在它周圍生成小兵（一般哥布林） */
   summonAround(x, z, count) {
     const diff = this.progression.difficulty();
@@ -189,6 +249,11 @@ export class MonsterSpawner {
     const i = this.monsters.indexOf(monster);
     if (i >= 0) this.monsters.splice(i, 1);
     if (monster === this.boss) this.boss = null;
+    if (monster.lair) {
+      monster.lair.monster = null;
+      // 被擊敗才倒數重生；只是走遠收起來的話，下次走近立刻出現（滿血）
+      if (monster.hp <= 0) monster.lair.respawnTimer = config.areaBoss.respawnTime;
+    }
     monster.alive = false;
     this.scene.remove(monster.mesh);
     this.pool.push(monster);
@@ -211,11 +276,14 @@ export class MonsterSpawner {
   fixedUpdate(dt, player, allies = []) {
     const m = config.monster;
     const diff = this.progression.difficulty();
-    const cap = this.boss ? Math.floor(diff.maxAlive * config.boss.spawnCapFactor) : diff.maxAlive;
+    const engaged = this.boss || this.lairs.some((l) => l.monster?.engaged);
+    const cap = engaged ? Math.floor(diff.maxAlive * config.boss.spawnCapFactor) : diff.maxAlive;
+    this._updateLairs(dt, player);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = diff.spawnInterval;
-      if (this.monsters.length < cap) this._spawnNear(player);
+      const regular = this.monsters.reduce((n, m) => n + (m.lair ? 0 : 1), 0);
+      if (regular < cap) this._spawnNear(player);
     }
 
     const events = [];
@@ -278,22 +346,22 @@ export class MonsterSpawner {
     this._renderTelegraph();
   }
 
-  /** Boss 蓄力重踏時，在地面顯示逐漸填滿的警示圈 */
+  /** Boss／區域魔王蓄力重踏時，在地面顯示逐漸填滿的警示圈 */
   _renderTelegraph() {
-    const boss = this.boss;
-    const ring = this.telegraph;
-    if (!boss || boss.windupTimer <= 0) {
-      ring.visible = false;
-      return;
+    let n = 0;
+    for (const boss of this.monsters) {
+      if (!boss.isBoss || boss.windupTimer <= 0 || n >= this.telegraphs.length) continue;
+      const b = boss.def;
+      const ring = this.telegraphs[n++];
+      const t = 1 - boss.windupTimer / b.slamWindup; // 0 → 1
+      ring.visible = true;
+      ring.position.set(boss.position.x, heightAt(boss.position.x, boss.position.z) + 0.06, boss.position.z);
+      ring.scale.setScalar(b.slamRadius);
+      ring.material.opacity = 0.9;
+      const inner = ring.userData.inner;
+      inner.scale.setScalar(Math.max(t, 0.01));
+      inner.material.opacity = 0.25 + t * 0.35;
     }
-    const b = config.boss;
-    const t = 1 - boss.windupTimer / b.slamWindup; // 0 → 1
-    ring.visible = true;
-    ring.position.set(boss.position.x, heightAt(boss.position.x, boss.position.z) + 0.06, boss.position.z);
-    ring.scale.setScalar(b.slamRadius);
-    ring.material.opacity = 0.9;
-    const inner = ring.userData.inner;
-    inner.scale.setScalar(Math.max(t, 0.01));
-    inner.material.opacity = 0.25 + t * 0.35;
+    for (let i = n; i < this.telegraphs.length; i++) this.telegraphs[i].visible = false;
   }
 }

@@ -36,7 +36,11 @@ import { PartyPanel } from '../ui/PartyPanel.js';
 import { Economy } from '../systems/Economy.js';
 import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
+import { GuildSystem } from '../systems/GuildSystem.js';
+import { ScreenFade } from '../ui/ScreenFade.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
+
+const NO_MOVE = { x: 0, z: 0 };
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
 export class Game {
@@ -136,6 +140,11 @@ export class Game {
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
+    // 倒下後在起始村莊的冒險者公會醒來
+    this.guild = new GuildSystem(this.scene);
+    this.fade = new ScreenFade();
+    /** @type {{phase: 'out'|'hold'|'in', t: number, hadBoss: boolean}|null} 倒下的演出 */
+    this.death = null;
     this.shopMenu = new ShopMenu({
       onBuy: (kind) => this.buyCompanion(kind),
       onClose: () => this.closeShop(),
@@ -220,6 +229,8 @@ export class Game {
   saveNow() {
     if (this._skipSaveOnExit) return; // 重新開始時：清除進度後不要再被存回去
     const prog = this.progression;
+    // 倒下中（還沒在公會醒來）就存公會門口，重新載入時不會停在戰場上
+    const pos = this.player.dead ? this.guild.respawn : this.player.position;
     saveProgress({
       level: prog.level,
       xp: prog.xp,
@@ -229,8 +240,8 @@ export class Game {
       gold: this.economy.gold,
       companions: this.companions.levels,
       downed: this.companions.downedKinds,
-      x: this.player.position.x,
-      z: this.player.position.z,
+      x: pos.x,
+      z: pos.z,
     });
     this._autosaveTimer = config.save.autosaveInterval;
   }
@@ -265,7 +276,7 @@ export class Game {
     if (!this.paused) return;
     this.paused = false;
     this.pauseMenu.close();
-    this.sfx.setDucked(false);
+    this.sfx.setDucked(!!this.death); // 倒下演出中保持壓低
     this.input.keyboard.down.clear(); // 暫停期間放開的按鍵不要卡住
     this.loop.start();
   }
@@ -409,7 +420,8 @@ export class Game {
     if (this.hitStop.consume(dt)) return;
 
     this._tooLowTimer = Math.max(0, this._tooLowTimer - dt);
-    const move = this.cameraFollow.screenToWorldDir(this.input.getMove(), this._moveWorld);
+    const dying = this._updateDeath(dt);
+    const move = dying ? NO_MOVE : this.cameraFollow.screenToWorldDir(this.input.getMove(), this._moveWorld);
     this.player.fixedUpdate(dt, move);
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
     this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
@@ -424,7 +436,7 @@ export class Game {
       this.director.hurt(target, damage, from.x, from.z),
     );
     this.director.fixedUpdate(dt);
-    if (this.player.hp <= 0) this.onPlayerDeath();
+    if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
     this.shops.fixedUpdate(dt, this.player);
     // 走進村莊時顯示村名
@@ -523,20 +535,73 @@ export class Game {
     this.banner.show(`LEVEL UP!  Lv ${prog.level}`, lines);
   }
 
-  /** 倒下：保留等級與經驗，回滿血、清掉怪物重來。 */
+  /** 倒下：播放倒地動作、畫面漸暗，之後在冒險者公會醒來（等級、經驗、金幣都保留）。 */
   onPlayerDeath() {
-    const hadBoss = !!this.spawner.boss;
-    this.player.reset();
+    this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss };
+    this.player.dead = true;
+    this.player.velocity.set(0, 0, 0);
+    this.sfx.play('down');
+    this.sfx.setDucked(true);
+  }
+
+  /** 推進倒下的演出；回傳玩家是否還不能操作 */
+  _updateDeath(dt) {
+    const d = this.death;
+    if (!d) return false;
+    const r = config.respawn;
+    d.t += dt;
+    if (d.phase === 'out' && d.t >= r.fadeOut) {
+      this._respawnAtGuild(d.hadBoss);
+      d.phase = 'hold';
+      d.t = 0;
+    } else if (d.phase === 'hold' && d.t >= r.hold) {
+      d.phase = 'in';
+      d.t = 0;
+      this.banner.show('在冒險者公會醒來了', ['等級、經驗與金幣都保留']);
+    } else if (d.phase === 'in' && d.t >= r.fadeIn) {
+      this.death = null;
+      this.sfx.setDucked(this.paused);
+      return false;
+    }
+    return d.phase !== 'in';
+  }
+
+  /** 畫面全黑時：回滿血、移到公會門口、清場（同伴也一起回來） */
+  _respawnAtGuild(hadBoss) {
+    const g = this.guild;
+    const player = this.player;
+    player.reset();
+    player.placeAt(g.respawn.x, g.respawn.z, g.facing);
+    this.buildings.resolveCircle(player.position, config.village.collisionRadius);
+    player.prevPosition.copy(player.position);
     this.spawner.clear();
+    this.spawner.spawnTimer = config.respawn.safeTime;
     this.projectiles.items.forEach((it) => (it.alive = false));
     this.director.onPlayerDeath(hadBoss);
-    this.spawner.spawnInitial(this.player);
-    this.banner.show('倒下了…', ['等級保留，怪物重新出現'], 'red');
+    this.companions.regroup();
+    this.chunks.update(player.position.x, player.position.z, true);
+    player.render(1);
+    this.cameraFollow.snap(player.object.position);
+    this.saveNow();
+  }
+
+  /** 倒下演出的畫面亮度（0 = 正常、1 = 全黑）與文字 */
+  _renderFade() {
+    const d = this.death;
+    if (!d) return this.fade.set(0);
+    const r = config.respawn;
+    const ease = (t) => t * t * (3 - 2 * t);
+    if (d.phase === 'out') {
+      const t = Math.min(d.t / r.fadeOut, 1);
+      this.fade.set(ease(t), t > 0.5 ? '你倒下了…' : '');
+    } else if (d.phase === 'hold') this.fade.set(1, '你倒下了…');
+    else this.fade.set(1 - ease(Math.min(d.t / r.fadeIn, 1)));
   }
 
   /** 每幀渲染（含插值）。 */
   render(alpha, frameDt) {
-    this.sfx.setMusic(this.spawner.boss ? 'boss' : 'main');
+    const boss = this.spawner.boss ?? this.spawner.engagedAreaBoss(this.player);
+    this.sfx.setMusic(boss ? 'boss' : 'main');
     this.player.render(alpha);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
@@ -555,8 +620,10 @@ export class Game {
 
     this.renderer.render(this.scene, this.camera);
 
-    // 判定使用這一幀已更新的矩陣；擊殺產生的切片下一幀出現
-    this.combat.update();
+    // 判定使用這一幀已更新的矩陣；擊殺產生的切片下一幀出現（倒下中不能斬擊）
+    if (this.death) this.slashInput.consumeSegments();
+    else this.combat.update();
+    this._renderFade();
     this.trail.render();
 
     this.goldPopups.update(frameDt, this.camera);
@@ -577,8 +644,7 @@ export class Game {
       gold: this.economy.gold,
       hurt: this.player.flashTimer > 0,
     });
-    const boss = this.spawner.boss;
-    this.bossBar.update(boss ? { name: config.boss.name, hp: boss.hp, maxHp: boss.maxHp } : null);
+    this.bossBar.update(boss ? { name: boss.def.name, hp: boss.hp, maxHp: boss.maxHp } : null);
   }
 
   onResize() {

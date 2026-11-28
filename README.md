@@ -51,6 +51,10 @@ npm run dev
 
 地圖約 1.2 km 見方，有起伏的丘陵、森林與石頭，走到哪裡就載入到哪裡。出生點北邊是晨風村（13 棟房子、石塔與商店）；東北方約 290m 有松林村、西南方約 280m 有河谷村。遠方的村莊會以淡淡的剪影出現在地平線上，走近才變成完整、可以斬斷的模型。樹也可以一刀兩段：橫砍會留下樹樁、上半截往前倒下；直劈會把整棵樹縱向剖開往兩側倒。Lv5 起可以一刀把建築切成兩半，切下的上半部會沿切面滑落、倒下並揚起煙塵。
 
+每個村莊外圍都有一隻**區域魔王**守著巢穴：晨風村北邊的骷髏督軍、松林村東邊的霜角魔、河谷村西邊的蕈菇王。牠們的血量與重踏傷害都是惡魔領主的 2 倍，打倒可以拿到 2 倍的經驗與金幣；走進巢穴（或砍牠一刀）就會開戰，跑太遠牠會回巢慢慢回血。被擊敗的區域魔王過 5 分鐘會再出現。
+
+血量歸零時畫面會漸漸暗下來，接著你會在晨風村的**冒險者公會**門口醒來（等級、經驗、金幣都保留，同伴也會一起回來）。
+
 開發約定與分階段計畫見 [CLAUDE.md](./CLAUDE.md)。
 
 ## 素材來源
@@ -58,4 +62,4 @@ npm run dev
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
 - 主角與同伴：[RPG Characters](https://quaternius.com/packs/rpgcharacters.html) by Quaternius（CC0）。主角＝Warrior、大劍戰士＝Warrior（鋼灰色、大劍）、盜賊＝Rogue、巫師＝Wizard、神官＝Cleric、勇者＝Monk（金色）。
 - 背景音樂：〈Steel Against the Sky〉、Boss 戰〈Crown of Broken Blades〉（使用者提供）。
-- 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon。
+- 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon；區域魔王：骷髏督軍＝Orc_Skull、霜角魔＝BlueDemon、蕈菇王＝MushroomKing。
