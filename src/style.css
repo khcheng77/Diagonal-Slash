@@ -1,0 +1,71 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #cfe3f2;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* 防止手機上的捲動、縮放、長按選取 */
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#app,
+#app canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.fps {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #e8ffe8;
+  font: 12px/1.3 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  pointer-events: none;
+  white-space: pre;
+  z-index: 10;
+}
+
+.joystick {
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+  display: none;
+}
+
+.joystick.visible {
+  display: block;
+}
+
+.joystick.active {
+  opacity: 1;
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}

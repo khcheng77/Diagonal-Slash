@@ -1,0 +1,124 @@
+import { config } from '../config.js';
+
+/**
+ * 手機虛擬搖桿。
+ * - 只接受觸控／觸控筆（滑鼠留給之後的斬擊）
+ * - 只在螢幕左側 activeArea 比例內按下才會啟動
+ * - 以 pointerId 追蹤，只回應「抓住搖桿的那根手指」，其他手指不受影響
+ * - 靜止時停在左下角；按下時底座移到手指位置（浮動搖桿，比較好按）
+ */
+export class VirtualJoystick {
+  constructor(surface) {
+    this.surface = surface;
+    this.cfg = config.input.joystick;
+    this.pointerId = null;
+    this.origin = { x: 0, y: 0 };
+    this.value = { x: 0, y: 0 }; // 螢幕方向（x 右、y 上），長度 0..1
+
+    this._buildDom();
+    this._placeAtRest();
+
+    // 觸控裝置一開始就顯示；桌機在第一次觸控時才顯示
+    if (window.matchMedia('(pointer: coarse)').matches) this.show();
+
+    surface.addEventListener('pointerdown', (e) => this._onDown(e));
+    surface.addEventListener('pointermove', (e) => this._onMove(e));
+    surface.addEventListener('pointerup', (e) => this._onUp(e));
+    surface.addEventListener('pointercancel', (e) => this._onUp(e));
+    window.addEventListener('resize', () => {
+      if (this.pointerId === null) this._placeAtRest();
+    });
+  }
+
+  get active() {
+    return this.pointerId !== null;
+  }
+
+  _buildDom() {
+    const { radius, knobRadius } = this.cfg;
+    this.base = document.createElement('div');
+    this.base.className = 'joystick';
+    this.base.style.width = this.base.style.height = `${radius * 2}px`;
+    this.knob = document.createElement('div');
+    this.knob.className = 'joystick-knob';
+    this.knob.style.width = this.knob.style.height = `${knobRadius * 2}px`;
+    this.knob.style.margin = `${-knobRadius}px 0 0 ${-knobRadius}px`;
+    this.base.appendChild(this.knob);
+    document.body.appendChild(this.base);
+  }
+
+  show() {
+    this.base.classList.add('visible');
+  }
+
+  _setBase(x, y) {
+    this.origin.x = x;
+    this.origin.y = y;
+    const r = this.cfg.radius;
+    this.base.style.transform = `translate(${x - r}px, ${y - r}px)`;
+  }
+
+  _setKnob(dx, dy) {
+    this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
+  }
+
+  _placeAtRest() {
+    const { radius, restMargin } = this.cfg;
+    this._setBase(restMargin + radius, window.innerHeight - restMargin - radius);
+    this._setKnob(0, 0);
+  }
+
+  _onDown(e) {
+    if (e.pointerType === 'mouse') return;
+    if (this.pointerId !== null) return; // 已有手指在控制
+    if (e.clientX > window.innerWidth * this.cfg.activeArea) return;
+
+    this.show();
+    this.pointerId = e.pointerId;
+    this.surface.setPointerCapture?.(e.pointerId);
+
+    // 浮動底座：夾在畫面內，避免底座超出邊界
+    const r = this.cfg.radius;
+    const x = Math.max(r, Math.min(e.clientX, window.innerWidth - r));
+    const y = Math.max(r, Math.min(e.clientY, window.innerHeight - r));
+    this._setBase(x, y);
+    this.base.classList.add('active');
+    this._update(e.clientX, e.clientY);
+    e.preventDefault();
+  }
+
+  _onMove(e) {
+    if (e.pointerId !== this.pointerId) return;
+    this._update(e.clientX, e.clientY);
+    e.preventDefault();
+  }
+
+  _onUp(e) {
+    if (e.pointerId !== this.pointerId) return;
+    this.pointerId = null;
+    this.value.x = this.value.y = 0;
+    this.base.classList.remove('active');
+    this._placeAtRest();
+  }
+
+  _update(cx, cy) {
+    const { radius, deadZone } = this.cfg;
+    const dx = cx - this.origin.x;
+    const dy = cy - this.origin.y;
+    const dist = Math.hypot(dx, dy);
+    const dirX = dist ? dx / dist : 0;
+    const dirY = dist ? dy / dist : 0;
+    const knobDist = Math.min(dist, radius);
+    this._setKnob(dirX * knobDist, dirY * knobDist);
+
+    // 死區之後重新映射到 0..1，讓推桿量是線性的
+    const mag = knobDist / radius;
+    if (mag < deadZone) {
+      this.value.x = this.value.y = 0;
+      return;
+    }
+    const scaled = (mag - deadZone) / (1 - deadZone);
+    this.value.x = dirX * scaled;
+    this.value.y = -dirY * scaled; // 螢幕 y 向下，轉成向上為正
+  }
+}
