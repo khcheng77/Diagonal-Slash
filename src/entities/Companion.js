@@ -3,6 +3,12 @@ import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { createCompanionModel } from './companionModels.js';
+import { AnimatedModel } from './AnimatedModel.js';
+import { characterModelOptions } from '../game/characterAssets.js';
+
+const WHITE = new THREE.Color(1, 1, 1);
+const HURT_RED = new THREE.Color('#ff2a2a');
+const _tint = new THREE.Color();
 
 /** 受傷時身體換成這個紅色發光材質（與頂點色相乘） */
 const FLASH_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ff2a2a', emissiveIntensity: 0.7 });
@@ -13,7 +19,10 @@ const FLASH_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, emiss
  * 血量歸零就倒下（躺在原地一陣子後消失），等級保留，回商店付費復活。
  */
 export class Companion {
-  constructor(kind, level, slot) {
+  /**
+   * @param {object|null} modelEntry 動畫模型（characterAssets）；沒有就用方塊模型
+   */
+  constructor(kind, level, slot, modelEntry = null) {
     this.kind = kind;
     this.def = config.companions.types[kind];
     this.level = level;
@@ -21,6 +30,16 @@ export class Companion {
     const model = createCompanionModel(kind);
     this.object = model.root;
     this.weaponPivot = model.weaponPivot;
+    /** @type {AnimatedModel|null} */
+    this.anim = null;
+    this.attackAnim = 0;
+    if (modelEntry) {
+      const role = config.characterModels.companions[kind];
+      this.anim = new AnimatedModel(modelEntry, characterModelOptions(modelEntry, role));
+      this.tint = new THREE.Color(role.tint ?? '#ffffff');
+      for (const child of [...this.object.children]) child.visible = false;
+      this.object.add(this.anim.root);
+    }
 
     this.position = new THREE.Vector3();
     this.prevPosition = new THREE.Vector3();
@@ -99,8 +118,33 @@ export class Companion {
     this.walkPhase += speed * dt * 2.4;
   }
 
+  /** 攻擊（CompanionSystem 出手時呼叫）：方塊模型揮武器、動畫模型播攻擊動作 */
+  triggerAttack() {
+    this.swing = 0.3;
+    this.attackAnim = config.characterModels.attackAnimTime;
+  }
+
+  /** 推進動畫（實際經過時間；命中停頓時為 0） */
+  animate(dt) {
+    if (!this.anim) return;
+    const c = config.characterModels;
+    const role = c.companions[this.kind];
+    this.attackAnim = Math.max(0, this.attackAnim - dt);
+    if (this.downed) this.anim.play(c.clips.death, 1, true);
+    else if (this.flashTimer > 0) this.anim.play(c.clips.hit);
+    else if (this.attackAnim > 0) this.anim.play(role.attack, 1.3);
+    else {
+      const speed = Math.hypot(this.velocity.x, this.velocity.z);
+      if (speed < 0.3) this.anim.play(c.clips.idle);
+      else if (speed > c.runThreshold) this.anim.play(c.clips.run, speed / c.runReferenceSpeed);
+      else this.anim.play(c.clips.walk, speed / c.walkReferenceSpeed);
+    }
+    this.anim.update(dt);
+  }
+
   render(alpha) {
     const c = config.companions;
+    if (this.anim) return this._renderAnimated(alpha);
     // 受傷閃紅：身體暫時換成紅色發光材質（武器維持原本的共用材質）
     const body = this.object.children[0];
     if (this.flashTimer > 0) body.material = FLASH_MATERIAL;
@@ -123,5 +167,22 @@ export class Companion {
     // 揮武器：0.3 秒內由上往前下劈
     const t = this.swing > 0 ? 1 - this.swing / 0.3 : 0;
     this.weaponPivot.rotation.x = this.swing > 0 ? -1.6 + Math.sin(t * Math.PI) * 2.6 : -0.2;
+  }
+
+  /** 動畫模型：位置、朝向、受傷閃紅；倒下播放倒地動作，最後淡出 */
+  _renderAnimated(alpha) {
+    const c = config.companions;
+    _tint.copy(this.tint);
+    if (this.flashTimer > 0) this.anim.setLook(_tint, HURT_RED, 0.35);
+    else this.anim.setLook(_tint, WHITE, 0);
+    if (this.downed) {
+      this.object.position.copy(this.position);
+      const fade = Math.max(0, (this.downTimer - c.downedLingerTime + 0.6) / 0.6);
+      this.anim.setOpacity(1 - Math.min(fade, 1));
+      return;
+    }
+    this.anim.setOpacity(1);
+    this.object.position.lerpVectors(this.prevPosition, this.position, alpha);
+    this.object.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
   }
 }

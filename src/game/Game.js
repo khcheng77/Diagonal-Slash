@@ -42,7 +42,7 @@ import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings }
 export class Game {
   /**
    * @param {HTMLElement} container
-   * @param {{village?: object|null, monsters?: Map|null}} [assets] 預先載入的模型資產；缺少時改用內建方塊模型
+   * @param {{village?: object|null, monsters?: Map|null, characters?: Map|null}} [assets] 預先載入的模型資產；缺少時改用內建方塊模型
    */
   constructor(container, assets = {}) {
     const r = config.render;
@@ -62,6 +62,8 @@ export class Game {
     this.world = new World(this.scene);
     this.chunks = new ChunkManager(this.scene);
     this.player = new Player();
+    const playerModel = assets.characters?.get(config.characterModels.player.file);
+    if (playerModel) this.player.useModel(playerModel);
     this.scene.add(this.player.object);
 
     this.cameraFollow = new CameraFollow(this.camera);
@@ -96,7 +98,10 @@ export class Game {
       projectiles: this.projectiles,
       chunks: this.chunks,
       onTreeCut: (entry, plane, matrix) => this.onTreeCut(entry, plane, matrix),
-      onSwing: () => this.sfx.play('swing'),
+      onSwing: () => {
+        this.sfx.play('swing');
+        this.player.playAttack();
+      },
       onHit: (killed, monster) => this.onSlashHit(killed, monster),
       onKill: (monster) => this.onKill(monster),
       onDeflect: (pos) => this.onDeflect(pos),
@@ -125,6 +130,7 @@ export class Game {
       dust: this.dust,
       sfx: this.sfx,
       onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回商店可以復活'], 'red'),
+      models: assets.characters ?? null,
     });
     this.party = new PartyPanel();
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
@@ -529,11 +535,12 @@ export class Game {
   /** 每幀渲染（含插值）。 */
   render(alpha, frameDt) {
     this.player.render(alpha);
+    this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.slices.render(alpha);
     this.buildings.render(alpha);
     this.projectiles.render(alpha);
-    this.companions.render(alpha);
+    this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);

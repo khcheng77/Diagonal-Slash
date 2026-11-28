@@ -56,4 +56,5 @@ npm run dev
 ## 素材來源
 
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
+- 主角與同伴：[RPG Characters](https://quaternius.com/packs/rpgcharacters.html) by Quaternius（CC0）。主角＝Warrior、大劍戰士＝Warrior（鋼灰色、大劍）、盜賊＝Rogue、巫師＝Wizard、神官＝Cleric、勇者＝Monk（金色）。
 - 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon。

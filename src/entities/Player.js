@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { heightAt } from '../game/terrain.js';
+import { AnimatedModel } from './AnimatedModel.js';
+import { characterModelOptions } from '../game/characterAssets.js';
+
+const WHITE = new THREE.Color(1, 1, 1);
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 /**
- * 方塊人玩家。
+ * 玩家：有動畫模型（Quaternius RPG Characters）就用模型，否則用方塊人。
  * 邏輯狀態（position / velocity / yaw）在 fixedUpdate 中推進，
  * render(alpha) 依上一步與這一步插值後寫入 mesh。
  */
@@ -26,6 +30,41 @@ export class Player {
     this.flashTimer = 0;
 
     this.object = this._buildMesh();
+    /** @type {AnimatedModel|null} */
+    this.anim = null;
+    this.attackAnim = 0; // 揮劍動作剩餘時間
+    this.hitAnim = 0;
+  }
+
+  /** 換成動畫模型（隱藏方塊人） */
+  useModel(entry) {
+    const role = config.characterModels.player;
+    this.anim = new AnimatedModel(entry, characterModelOptions(entry, role));
+    this.anim.model.traverse((o) => {
+      if (o.isMesh) o.castShadow = true; // 只有主角投影
+    });
+    for (const child of [...this.object.children]) child.visible = false;
+    this.object.add(this.anim.root);
+  }
+
+  /** 揮劍（玩家做出有效斬擊時） */
+  playAttack() {
+    this.attackAnim = config.characterModels.attackAnimTime;
+  }
+
+  /** 推進動畫（實際經過時間；命中停頓時為 0） */
+  animate(dt) {
+    if (!this.anim) return;
+    const c = config.characterModels;
+    this.attackAnim = Math.max(0, this.attackAnim - dt);
+    this.hitAnim = Math.max(0, this.hitAnim - dt);
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (this.hitAnim > 0) this.anim.play(c.clips.hit);
+    else if (this.attackAnim > 0) this.anim.play(c.player.attack, 1.4);
+    else if (speed < 0.3) this.anim.play(c.clips.idle);
+    else if (speed > c.runThreshold) this.anim.play(c.clips.run, speed / c.runReferenceSpeed);
+    else this.anim.play(c.clips.walk, speed / c.walkReferenceSpeed);
+    this.anim.update(dt);
   }
 
   /**
@@ -38,6 +77,7 @@ export class Player {
     this.hp = Math.max(0, this.hp - amount);
     this.invulnTimer = p.invulnTime;
     this.flashTimer = p.hurtFlashTime;
+    this.hitAnim = config.characterModels.hitAnimTime;
     const dx = this.position.x - fromX;
     const dz = this.position.z - fromZ;
     const len = Math.hypot(dx, dz) || 1;
@@ -154,6 +194,7 @@ export class Player {
 
     // 受傷閃紅
     const flash = this.flashTimer / config.player.hurtFlashTime;
-    for (const m of this.materials) m.emissive.copy(this._flashColor).multiplyScalar(flash);
+    if (this.anim) this.anim.setLook(WHITE, this._flashColor, flash);
+    else for (const m of this.materials) m.emissive.copy(this._flashColor).multiplyScalar(flash);
   }
 }

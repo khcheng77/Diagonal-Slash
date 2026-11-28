@@ -32,8 +32,10 @@ export class CompanionSystem {
    * @param {import('./DustParticles.js').DustParticles} deps.dust
    * @param {import('./Audio.js').Sfx} deps.sfx
    */
-  constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned }) {
+  constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned, models = null }) {
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
+    /** 動畫模型（characterAssets）；沒有就用方塊模型 */
+    this.models = models;
     /** @type {Map<string, Companion>} */
     this.members = new Map();
     this.healTimer = 0;
@@ -157,7 +159,8 @@ export class CompanionSystem {
 
   _add(kind, level, effect = true) {
     const slot = Object.keys(config.companions.types).indexOf(kind);
-    const m = new Companion(kind, level, slot);
+    const role = config.characterModels.companions[kind];
+    const m = new Companion(kind, level, slot, this.models?.get(role.file) ?? null);
     const home = this._home(m);
     m.placeAt(home.x, home.z);
     this.members.set(kind, m);
@@ -261,7 +264,7 @@ export class CompanionSystem {
     if (dist > reach || m.cooldown > 0) return;
 
     m.cooldown = m.def.cooldown;
-    m.swing = 0.3;
+    m.triggerAttack();
     const damage = this.damageOf(m);
     if (m.kind === 'warrior') {
       // 橫掃：前方扇形範圍內全部；切面接近水平（攔腰斬）
@@ -297,7 +300,7 @@ export class CompanionSystem {
     m.face(dt, t.position.x, t.position.z);
     if (m.cooldown > 0) return;
     m.cooldown = m.def.cooldown;
-    m.swing = 0.3;
+    m.triggerAttack();
     _v.copy(t.position);
     _v.y += 1.0 * t.size;
     this._fire(m, _v, this.damageOf(m));
@@ -319,7 +322,7 @@ export class CompanionSystem {
       this.healTimer = 0;
       if (targets.some((t) => t.hp < t.maxHp)) {
         for (const t of targets) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * m.def.healFraction * mult);
-        m.swing = 0.3;
+        m.triggerAttack();
         this._playHealRing();
         this.sfx.play('heal');
       }
@@ -428,8 +431,16 @@ export class CompanionSystem {
 
   // ---------- 繪製 ----------
 
-  render(alpha) {
-    for (const m of this.members.values()) if (m.object.parent) m.render(alpha);
+  /**
+   * @param {number} alpha 插值係數
+   * @param {number} animDt 動畫推進時間（命中停頓時為 0）
+   */
+  render(alpha, animDt = 0) {
+    for (const m of this.members.values()) {
+      if (!m.object.parent) continue;
+      m.render(alpha);
+      m.animate(animDt);
+    }
     this.balls.forEach((b, i) => {
       if (!b.alive) return this.fireballs.setMatrixAt(i, ZERO);
       _v.lerpVectors(b.prev, b.pos, alpha);

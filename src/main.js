@@ -3,6 +3,7 @@ import { Game } from './game/Game.js';
 import { config } from './config.js';
 import { loadVillageAssets } from './game/villageAssets.js';
 import { loadMonsterAssets } from './game/monsterAssets.js';
+import { loadCharacterAssets } from './game/characterAssets.js';
 
 /** 載入外部模型（失敗時改用內建方塊模型，遊戲照常進行） */
 async function loadAssets() {
@@ -15,11 +16,12 @@ async function loadAssets() {
       return null;
     }
   };
-  const [village, monsters] = await Promise.all([
+  const [village, monsters, characters] = await Promise.all([
     tryLoad(config.villageModels.enabled, loadVillageAssets, '建築模型'),
     tryLoad(config.monsterModels.enabled, loadMonsterAssets, '怪物模型'),
+    tryLoad(config.characterModels.enabled, loadCharacterAssets, '角色模型'),
   ]);
-  return { village, monsters };
+  return { village, monsters, characters };
 }
 
 const loading = document.createElement('div');

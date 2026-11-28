@@ -512,6 +512,27 @@ export const config = {
     collisionRadius: 0.35, // 玩家與建築碰撞時的半徑
   },
 
+  // Quaternius RPG Characters（CC0）：主角與同伴的動畫模型（載入失敗時改用方塊人）
+  characterModels: {
+    enabled: true,
+    path: 'assets/characters/',
+    // 角色 → 模型檔、身高（公尺）、色調（乘在貼圖上）、攻擊動作、武器放大
+    player: { file: 'Warrior', height: 1.85, attack: 'Sword_AttackFast' },
+    companions: {
+      warrior: { file: 'Warrior', height: 2.0, tint: '#b8c2d6', attack: 'Sword_AttackFast', weapon: 'Warrior_Sword', weaponScale: 1.6 },
+      rogue: { file: 'Rogue', height: 1.75, attack: 'Dagger_Attack' },
+      wizard: { file: 'Wizard', height: 1.9, attack: 'Spell1' },
+      priest: { file: 'Cleric', height: 1.85, attack: 'Spell2' },
+      hero: { file: 'Monk', height: 1.95, tint: '#ffe2a0', attack: 'Attack' },
+    },
+    clips: { idle: 'Idle', walk: 'Walk', run: 'Run', hit: 'RecieveHit', death: 'Death' },
+    walkReferenceSpeed: 2.2, // 動作「正常速度」對應的移動速度（公尺／秒），用來調整播放速度
+    runReferenceSpeed: 5.5,
+    runThreshold: 3.4, // 移動速度超過此值改播跑步
+    attackAnimTime: 0.45, // 攻擊動作播放多久
+    hitAnimTime: 0.35,
+  },
+
   // Quaternius Ultimate Monsters 動畫怪物（載入失敗時改用 entities/monsterModels.js 的方塊模型）
   monsterModels: {
     enabled: true,
