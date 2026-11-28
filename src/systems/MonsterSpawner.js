@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { Monster } from '../entities/Monster.js';
-import { normalAt } from '../game/terrain.js';
+import { heightAt, normalAt } from '../game/terrain.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _nrm = new THREE.Vector3();
@@ -9,9 +9,14 @@ const _quat = new THREE.Quaternion();
 const _scl = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 
+/** 假影子容量：一般怪上限 + Boss 與召喚的小兵 */
+const BLOB_EXTRA = 16;
+
 /**
- * 管理怪物的生成、更新、回收（物件池），以及所有怪物共用的圓形假影子。
- * 怪物不開即時陰影（手機效能）；假影子用一個 InstancedMesh，全部只要 1 個 draw call。
+ * 管理怪物的生成、更新、回收（物件池），以及：
+ * - 依等級挑選敵人種類（權重）與精英
+ * - Boss 的生成與召喚、重踏警示圈
+ * - 所有怪物共用的圓形假影子（一個 InstancedMesh，1 個 draw call）
  */
 export class MonsterSpawner {
   /**
@@ -21,23 +26,35 @@ export class MonsterSpawner {
   constructor(scene, progression) {
     this.scene = scene;
     this.progression = progression;
-    this.monsters = []; // 存活中
+    this.monsters = []; // 存活中（含 Boss）
     this.pool = [];
     this.spawnTimer = 0;
-    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築） */
+    this.boss = null;
+    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築、樹、石頭） */
     this.isBlocked = () => false;
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.eliteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, color: config.elite.tint });
-    this.flashMaterial = new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      emissive: new THREE.Color('#ffffff'),
-      emissiveIntensity: 0.9,
-    });
+    this.sharedMaterials = {
+      flash: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.9 }),
+      windup: new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        emissive: config.monster.windupColor,
+        emissiveIntensity: 0.8,
+      }),
+    };
+    this.flashMaterial = this.sharedMaterials.flash;
 
     this.blobs = this._createBlobShadows();
     scene.add(this.blobs);
+    this.telegraph = this._createTelegraph();
+    scene.add(this.telegraph);
     this._m4 = new THREE.Matrix4();
+  }
+
+  /** 所有會用到的材質（啟動時預編譯 shader 用） */
+  get allMaterials() {
+    return [this.material, this.eliteMaterial, this.sharedMaterials.flash, this.sharedMaterials.windup];
   }
 
   _createBlobShadows() {
@@ -58,7 +75,7 @@ export class MonsterSpawner {
       opacity: m.blobShadowOpacity,
       depthWrite: false,
     });
-    const mesh = new THREE.InstancedMesh(geo, mat, m.maxAliveCap);
+    const mesh = new THREE.InstancedMesh(geo, mat, m.maxAliveCap + BLOB_EXTRA);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.renderOrder = 1;
@@ -66,24 +83,63 @@ export class MonsterSpawner {
     return mesh;
   }
 
-  _spawnNear(player) {
-    const m = config.monster;
+  /** Boss 重踏的地面警示圈（半徑 1，依實際半徑縮放） */
+  _createTelegraph() {
+    const geo = new THREE.RingGeometry(0.9, 1, 48);
+    geo.rotateX(-Math.PI / 2);
+    const fill = new THREE.CircleGeometry(0.9, 48);
+    fill.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: config.boss.telegraphColor,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(geo, mat);
+    const inner = new THREE.Mesh(fill, mat.clone());
+    ring.add(inner);
+    ring.visible = false;
+    ring.renderOrder = 1;
+    ring.userData.inner = inner;
+    return ring;
+  }
+
+  /** 依權重挑選目前等級可出現的種類 */
+  _pickType() {
+    const level = this.progression.level;
+    const entries = Object.entries(config.enemies).filter(([, d]) => level >= d.minLevel);
+    const total = entries.reduce((s, [, d]) => s + d.weight, 0);
+    let r = Math.random() * total;
+    for (const [type, d] of entries) {
+      r -= d.weight;
+      if (r <= 0) return type;
+    }
+    return entries[0][0];
+  }
+
+  /** 在 (cx, cz) 周圍 [min, max] 距離內找一個沒被擋住的生成點 */
+  _findSpot(cx, cz, min, max) {
     const b = config.world.playBounds;
-    const monster = this.pool.pop() ?? new Monster(this.flashMaterial);
-    const diff = this.progression.difficulty();
-    const elite = Math.random() < diff.eliteChance;
-    let x = 0;
-    let z = 0;
+    let x = cx;
+    let z = cz;
     for (let tries = 0; tries < 8; tries++) {
       const angle = Math.random() * Math.PI * 2;
-      const dist = m.spawnDistanceMin + Math.random() * (m.spawnDistanceMax - m.spawnDistanceMin);
-      x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * dist, -b, b);
-      z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * dist, -b, b);
+      const dist = min + Math.random() * (max - min);
+      x = THREE.MathUtils.clamp(cx + Math.cos(angle) * dist, -b, b);
+      z = THREE.MathUtils.clamp(cz + Math.sin(angle) * dist, -b, b);
       if (!this.isBlocked(x, z)) break;
     }
+    return [x, z];
+  }
+
+  _spawn(type, x, z, { elite = false, hp } = {}) {
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials);
+    const diff = this.progression.difficulty();
+    const def = config.enemies[type];
     monster.spawn(x, z, {
+      type,
       material: elite ? this.eliteMaterial : this.material,
-      hp: diff.monsterHp,
+      hp: hp ?? diff.monsterHp * def.hpMultiplier,
       elite,
     });
     this.monsters.push(monster);
@@ -91,10 +147,46 @@ export class MonsterSpawner {
     return monster;
   }
 
+  _spawnNear(player) {
+    const m = config.monster;
+    const diff = this.progression.difficulty();
+    const [x, z] = this._findSpot(player.position.x, player.position.z, m.spawnDistanceMin, m.spawnDistanceMax);
+    return this._spawn(this._pickType(), x, z, { elite: Math.random() < diff.eliteChance });
+  }
+
+  /** 生成 Boss：出現在玩家前方（畫面上方），一定看得到 */
+  spawnBoss(player, forward) {
+    if (this.boss) return this.boss;
+    const b = config.boss;
+    const level = this.progression.level;
+    let x = player.position.x + forward.x * b.spawnDistance;
+    let z = player.position.z + forward.y * b.spawnDistance;
+    if (this.isBlocked(x, z)) [x, z] = this._findSpot(x, z, 2, 8);
+    const boss = this.pool.pop() ?? new Monster(this.sharedMaterials);
+    boss.spawn(x, z, { type: 'boss', material: this.material, hp: b.hpBase + b.hpPerLevel * level });
+    boss.xp = b.xpBase + b.xpPerLevel * level;
+    this.monsters.push(boss);
+    this.scene.add(boss.mesh);
+    this.boss = boss;
+    return boss;
+  }
+
+  /** Boss 召喚：在它周圍生成小兵（一般哥布林） */
+  summonAround(x, z, count) {
+    const diff = this.progression.difficulty();
+    const r = config.boss.summonRadius;
+    for (let i = 0; i < count; i++) {
+      if (this.monsters.length >= config.monster.maxAliveCap + BLOB_EXTRA - 1) break;
+      const [sx, sz] = this._findSpot(x, z, r * 0.6, r);
+      this._spawn('goblin', sx, sz, { hp: diff.monsterHp });
+    }
+  }
+
   /** 移除（被殺死或太遠），放回物件池。 */
   remove(monster) {
     const i = this.monsters.indexOf(monster);
     if (i >= 0) this.monsters.splice(i, 1);
+    if (monster === this.boss) this.boss = null;
     monster.alive = false;
     this.scene.remove(monster.mesh);
     this.pool.push(monster);
@@ -103,8 +195,6 @@ export class MonsterSpawner {
   clear() {
     for (const m of [...this.monsters]) this.remove(m);
     this.spawnTimer = 0;
-    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築） */
-    this.isBlocked = () => false;
   }
 
   /** 開場先生成幾隻 */
@@ -113,29 +203,32 @@ export class MonsterSpawner {
   }
 
   /**
-   * @returns {import('../entities/Monster.js').Monster[]} 這一步攻擊到玩家的怪物
+   * @returns {{monster: Monster, event: object}[]} 這一步怪物產生的事件
    */
   fixedUpdate(dt, player) {
     const m = config.monster;
     const diff = this.progression.difficulty();
+    const cap = this.boss ? Math.floor(diff.maxAlive * config.boss.spawnCapFactor) : diff.maxAlive;
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = diff.spawnInterval;
-      if (this.monsters.length < diff.maxAlive) this._spawnNear(player);
+      if (this.monsters.length < cap) this._spawnNear(player);
     }
 
-    const attackers = [];
+    const events = [];
     for (const monster of [...this.monsters]) {
-      if (monster.fixedUpdate(dt, player, this.monsters)) attackers.push(monster);
+      const event = monster.fixedUpdate(dt, player, this.monsters);
+      if (event) events.push({ monster, event });
       const far = monster.position.distanceTo(player.position) > m.despawnDistance;
-      if (far) this.remove(monster);
+      if (far && !monster.isBoss) this.remove(monster);
     }
-    return attackers;
+    return events;
   }
 
-  /** 把半徑內的怪物往外推（升級震波） */
+  /** 把半徑內的怪物往外推（升級震波）；Boss 不受影響 */
   shockwave(x, z, radius, speed) {
     for (const monster of this.monsters) {
+      if (monster.isBoss) continue;
       const d = Math.hypot(monster.position.x - x, monster.position.z - z);
       if (d < radius) monster.knockback(x, z, speed * (1 - d / radius) + speed * 0.3);
     }
@@ -143,9 +236,11 @@ export class MonsterSpawner {
 
   render(alpha) {
     const blobs = this.blobs;
+    const cap = blobs.instanceMatrix.count;
     let n = 0;
     for (const monster of this.monsters) {
       monster.render(alpha);
+      if (n >= cap) continue;
       const p = monster.mesh.position;
       // 假影子貼合地形坡度
       const { x, y, z } = monster.position;
@@ -156,5 +251,25 @@ export class MonsterSpawner {
     }
     blobs.count = n;
     blobs.instanceMatrix.needsUpdate = true;
+    this._renderTelegraph();
+  }
+
+  /** Boss 蓄力重踏時，在地面顯示逐漸填滿的警示圈 */
+  _renderTelegraph() {
+    const boss = this.boss;
+    const ring = this.telegraph;
+    if (!boss || boss.windupTimer <= 0) {
+      ring.visible = false;
+      return;
+    }
+    const b = config.boss;
+    const t = 1 - boss.windupTimer / b.slamWindup; // 0 → 1
+    ring.visible = true;
+    ring.position.set(boss.position.x, heightAt(boss.position.x, boss.position.z) + 0.06, boss.position.z);
+    ring.scale.setScalar(b.slamRadius);
+    ring.material.opacity = 0.9;
+    const inner = ring.userData.inner;
+    inner.scale.setScalar(Math.max(t, 0.01));
+    inner.material.opacity = 0.25 + t * 0.35;
   }
 }

@@ -70,4 +70,8 @@ npm run build    # 產出 dist/
 - 地形高度一律用 `game/terrain.js` 的 `heightAt(x, z)`（純函式、決定性）；不要對地形網格做射線檢測。平地區（出生點、村莊）在 `config.terrain.flatZones`，Rapier 地面仍是 y=0 的平面，所以建築只能放在平地區內。
 - 地圖分塊：`systems/ChunkManager.js`。植被（松樹、闊葉樹、石頭）各一個全域 InstancedMesh，區塊變動時重寫連續的實例清單；種子固定，同一位置永遠長出同樣的樹。
 - 樹木、石頭、建築的材質掛了 `utils/cameraFade.js`：離鏡頭太近時網點淡出，避免擋住玩家。新增會擋視線的材質時也要掛上。
+- 敵人：種類定義在 `config.enemies`（行為 chase／zigzag／ranged／windup），模型在 `entities/monsterModels.js`。`Monster.fixedUpdate` 只回傳「事件」，由 `game/EncounterDirector.js` 處理傷害、射箭、Boss 重踏與召喚、音效；新增攻擊方式時沿用這個模式。
+- Boss 也是 `Monster`（type 'boss'），每 `config.boss.everyLevels` 級由 EncounterDirector 排程出現。
+- 音效全部在 `systems/Audio.js` 用 Web Audio 合成；AudioContext 在第一次觸控／按鍵時才建立（避免自動播放警告）。新增音效：在 SOUNDS 加一個配方，呼叫 `game.sfx.play(name)`。
+- 橫幅（`ui/Banner.js`）會排隊，連續觸發時依序播放。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

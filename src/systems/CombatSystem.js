@@ -19,14 +19,32 @@ const MAX_CUT_OFFSET = 0.2;
  * - 建築：等級足夠時，斬擊線碰到建築的投影範圍就用同樣的平面把它切開（不佔連砍數）
  */
 export class CombatSystem {
-  constructor({ camera, slashInput, spawner, slices, player, progression, buildings, onHit, onKill, onBuildingCut, onBuildingTooLow }) {
+  constructor({
+    camera,
+    slashInput,
+    spawner,
+    slices,
+    player,
+    progression,
+    buildings,
+    projectiles,
+    onSwing,
+    onHit,
+    onKill,
+    onDeflect,
+    onBuildingCut,
+    onBuildingTooLow,
+  }) {
     this.camera = camera;
     this.slashInput = slashInput;
     this.spawner = spawner;
     this.slices = slices;
     this.player = player;
     this.progression = progression;
-    this.onHit = onHit; // (killed: boolean) => void
+    this.projectiles = projectiles;
+    this.onSwing = onSwing; // () => void：一筆劃第一次有效揮動
+    this.onDeflect = onDeflect; // (pos) => void：斬落箭矢
+    this.onHit = onHit; // (killed: boolean, monster) => void
     this.onKill = onKill; // (monster) => void
     this.buildings = buildings;
     this.onBuildingCut = onBuildingCut;
@@ -57,7 +75,7 @@ export class CombatSystem {
       }
       let stroke = this.strokes.get(seg.strokeId);
       if (!stroke) {
-        stroke = { length: 0, targets: 0, hit: new Set(), warned: false };
+        stroke = { length: 0, targets: 0, hit: new Set(), warned: false, swung: false };
         this.strokes.set(seg.strokeId, stroke);
       }
       if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
@@ -66,6 +84,12 @@ export class CombatSystem {
         continue;
       }
       stroke.length += seg.length;
+      if (!stroke.swung) {
+        stroke.swung = true;
+        this.onSwing?.();
+      }
+
+      this._slashProjectiles(seg);
 
       for (const monster of [...this.spawner.monsters]) {
         if (stroke.targets >= stats.maxTargets) break;
@@ -81,6 +105,21 @@ export class CombatSystem {
       }
 
       this._slashBuildings(stroke, seg, stats);
+    }
+  }
+
+  /** 斬落飛行中的箭（不佔連砍數） */
+  _slashProjectiles(seg) {
+    if (!this.projectiles) return;
+    const pad = config.projectile.slashPadding;
+    for (const it of this.projectiles.active) {
+      _corner.copy(it.pos).project(this.camera);
+      if (_corner.z > 1) continue;
+      const x = ((_corner.x + 1) / 2) * window.innerWidth;
+      const y = ((1 - _corner.y) / 2) * window.innerHeight;
+      if (segmentIntersectsRect(seg.x0, seg.y0, seg.x1, seg.y1, x - pad, y - pad, x + pad, y + pad)) {
+        this.onDeflect?.(this.projectiles.kill(it).clone());
+      }
     }
   }
 
@@ -113,7 +152,7 @@ export class CombatSystem {
       this.kills++;
       this.onKill?.(monster);
     }
-    this.onHit?.(killed);
+    this.onHit?.(killed, monster);
   }
 
   /** 怪物包圍盒投影到螢幕的矩形 [minX, minY, maxX, maxY]（CSS px）；在鏡頭後方則回傳 null。 */

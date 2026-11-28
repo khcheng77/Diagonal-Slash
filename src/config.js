@@ -111,26 +111,18 @@ export const config = {
     spawnDistanceMax: 15,
     despawnDistance: 40, // 離玩家太遠就回收
     spawnRiseTime: 0.45, // 從地面升起的時間（秒）
-    moveSpeed: 2.4, // 公尺／秒
+    // 以下為所有種類共用；各種類的速度、傷害等見 enemies
     turnSpeed: 8,
-    hp: 1, // 等級 1 時的血量
+    hp: 1, // 等級 1 時的基礎血量（乘上各種類的 hpMultiplier）
     hpPerLevel: 0.3, // 玩家每升一級，新生成的怪物血量 +此值（傷害成長比這快）
-    xp: 10, // 擊殺獲得的經驗值
-    radius: 0.5, // 碰撞半徑（彼此推擠用）
-    contactDistance: 1.1, // 與玩家中心距離小於此值即可攻擊
-    attackDamage: 8,
-    attackCooldown: 1.2, // 秒
+    xp: 10, // 基礎經驗值（乘上各種類的 xpMultiplier）
+    radius: 0.5, // 碰撞半徑（彼此推擠用，乘上體型）
     separationStrength: 5,
     hitKnockback: 6, // 被砍但沒死時往後退的速度
     hitFlashTime: 0.12,
     bobHeight: 0.08, // 走路上下彈跳
     bobSpeed: 9,
-    colors: {
-      body: '#5d8a3a',
-      head: '#79a84a',
-      eyes: '#ffe14d',
-      legs: '#3d2f22',
-    },
+    windupColor: '#ff2a1a', // 蓄力攻擊時的發光顏色
     blobShadowRadius: 0.55,
     blobShadowOpacity: 0.35,
     // 難度隨玩家等級上升
@@ -140,9 +132,116 @@ export const config = {
     spawnIntervalMin: 0.8,
   },
 
-  // 精英怪：體型大、血厚、經驗多。讓傷害成長有意義（需要多刀）
+  // 敵人種類。minLevel：玩家達到此等級才會出現；weight：生成權重
+  // behavior：chase 直接追、zigzag 蛇行衝刺、ranged 保持距離射箭、windup 近身後蓄力重擊
+  enemies: {
+    goblin: {
+      name: '哥布林',
+      minLevel: 1,
+      weight: 10,
+      behavior: 'chase',
+      scale: 1,
+      hpMultiplier: 1,
+      xpMultiplier: 1,
+      speed: 2.4,
+      damage: 8,
+      contactDistance: 1.1,
+      attackCooldown: 1.2,
+    },
+    runner: {
+      name: '斥候',
+      minLevel: 2,
+      weight: 4,
+      behavior: 'zigzag',
+      scale: 0.8,
+      hpMultiplier: 0.6,
+      xpMultiplier: 1,
+      speed: 4.6,
+      damage: 5,
+      contactDistance: 0.95,
+      attackCooldown: 0.9,
+      zigzagFrequency: 2.4, // 每秒擺動幾次（弧度倍率）
+      zigzagAngle: 0.8, // 最大偏離角（弧度）
+    },
+    archer: {
+      name: '弓手',
+      minLevel: 3,
+      weight: 3,
+      behavior: 'ranged',
+      scale: 1,
+      hpMultiplier: 0.8,
+      xpMultiplier: 1.5,
+      speed: 2.2,
+      damage: 10, // 箭的傷害
+      contactDistance: 1.1,
+      attackCooldown: 1.4,
+      keepMin: 7, // 與玩家保持的距離範圍（公尺）
+      keepMax: 11,
+      shootRange: 14,
+      drawTime: 0.6, // 拉弓時間（會發光，可預判）
+      shootCooldown: 2.6,
+    },
+    brute: {
+      name: '食人魔',
+      minLevel: 4,
+      weight: 2,
+      behavior: 'windup',
+      scale: 1.5,
+      hpMultiplier: 3,
+      xpMultiplier: 3,
+      speed: 1.7,
+      damage: 22,
+      contactDistance: 1.0, // 乘上體型
+      attackCooldown: 1.6,
+      windupTime: 0.7, // 蓄力時間：發紅光，玩家可趁機退開或先砍死它
+      reachMultiplier: 1.3, // 蓄力結束時，玩家在接觸距離 × 此倍率內才會被打中
+    },
+  },
+
+  boss: {
+    name: '哥布林督軍',
+    everyLevels: 3, // 每升到 3 的倍數級出現一次
+    spawnDistance: 16,
+    scale: 2.4,
+    hpBase: 25, // 血量 = hpBase + hpPerLevel × 等級
+    hpPerLevel: 6,
+    xpBase: 150,
+    xpPerLevel: 30,
+    speed: 1.5,
+    contactDistance: 1.0, // 乘上體型
+    slamRange: 6, // 玩家在此距離內就會蓄力重踏
+    slamRadius: 4, // 重踏範圍
+    slamWindup: 0.9, // 地面警示圈顯示的時間
+    slamDamage: 25,
+    slamCooldown: 4.5,
+    slamKnockback: 12,
+    slamTrauma: 0.6,
+    summonInterval: 10, // 每隔幾秒召喚小兵
+    summonCount: 3,
+    summonRadius: 3,
+    spawnCapFactor: 0.5, // Boss 在場時，一般怪物上限乘以此倍率
+    respawnDelay: 8, // 玩家倒下清場後，幾秒後 Boss 重新出現
+    telegraphColor: '#ff3b2a',
+  },
+
+  projectile: {
+    speed: 14, // 公尺／秒
+    lifetime: 3,
+    hitRadius: 0.55, // 打中玩家的距離
+    slashPadding: 16, // 斬擊判定箭矢時外擴的 CSS px（箭很細，給寬一點）
+    maxActive: 24,
+    color: '#6b4a2b',
+    tipColor: '#c9ccd1',
+  },
+
+  audio: {
+    masterVolume: 0.55,
+    minInterval: 0.035, // 同一種音效的最短間隔（秒），避免疊太多
+  },
+
+  // 精英怪：可套用在任何一般種類上。體型大、血厚、經驗多，讓傷害成長有意義（需要多刀）
   elite: {
-    minLevel: 3, // 玩家達到此等級後才會出現
+    minLevel: 3, // 玩家達到此等級後才會出現（Boss 不會是精英）
     chancePerLevel: 0.04, // 每級增加的出現機率（從 minLevel 起算）
     chanceMax: 0.35,
     scale: 1.4,

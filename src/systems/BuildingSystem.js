@@ -30,6 +30,8 @@ export class BuildingSystem {
     this.blocks = [];
     this.groups = [];
     this.debris = []; // 動態群組，依建立順序
+    /** @type {(() => void) | null} 碎塊落地時呼叫（音效用） */
+    this.onImpact = null;
 
     this._buildVillage();
 
@@ -299,6 +301,7 @@ export class BuildingSystem {
         const n = Math.round(config.dust.impactParticles * Math.min(1, -g.lastVy / 8));
         this.dust.burst(g.pos.x, 0.3, g.pos.z, g.extent, n, 1.2);
         g.impactCooldown = 0.4;
+        this.onImpact?.();
         if (g.pos.y < 1.5) this._endSlide(g); // 落到地面附近（不是撞到底下的廢墟）
       }
       g.lastVy = vy;

@@ -243,3 +243,49 @@ body {
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
 }
+
+/* ---------- Boss 血條 ---------- */
+.boss-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(560px, 70vw);
+  pointer-events: none;
+  z-index: 10;
+  display: none;
+  text-align: center;
+}
+
+.boss-bar.visible {
+  display: block;
+}
+
+.boss-name {
+  color: #ffe0d0;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  margin-bottom: 3px;
+}
+
+.bar.boss {
+  height: 14px;
+}
+
+.boss .bar-fill {
+  background: linear-gradient(180deg, #d94cff, #7a1a9e);
+}
+
+/* 手機：左下有搖桿，Boss 血條移到 HUD 下方 */
+@media (max-width: 640px) {
+  .boss-bar {
+    bottom: auto;
+    top: calc(max(8px, env(safe-area-inset-top)) + 112px);
+    left: max(8px, env(safe-area-inset-left));
+    transform: none;
+    width: min(320px, calc(100vw - 16px));
+    text-align: left;
+  }
+}

@@ -1,0 +1,169 @@
+import { config } from '../config.js';
+
+/**
+ * 合成音效：全部用 Web Audio 即時產生（噪聲＋振盪器），不需要任何音檔。
+ * AudioContext 在第一次觸控／按鍵時才建立，避免瀏覽器自動播放政策的警告；
+ * 在那之前 play() 不會有任何動作。
+ */
+export class Sfx {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.noise = null;
+    this._last = new Map();
+    const unlock = () => {
+      this.unlock();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+  }
+
+  unlock() {
+    if (this.ctx) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    this.ctx = new Ctx();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = config.audio.masterVolume;
+    this.master.connect(this.ctx.destination);
+    // 1 秒白噪聲，所有噪聲類音效共用
+    const len = this.ctx.sampleRate;
+    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+
+  setVolume(v) {
+    if (this.master) this.master.gain.value = v;
+  }
+
+  /** 播放音效；同名音效在 minInterval 內不重複播放 */
+  play(name) {
+    if (!this.ctx || this.ctx.state !== 'running') {
+      this.ctx?.resume();
+      if (!this.ctx) return;
+    }
+    const now = this.ctx.currentTime;
+    if (now - (this._last.get(name) ?? -1) < config.audio.minInterval) return;
+    this._last.set(name, now);
+    SOUNDS[name]?.(this, now);
+  }
+
+  // ---------- 基本音源 ----------
+
+  /** 振盪器：頻率可從 f0 滑到 f1，快速起音、指數衰減 */
+  tone(t, { type = 'sine', f0, f1 = f0, dur, gain, attack = 0.005, filter }) {
+    const ctx = this.ctx;
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    const g = this._env(t, dur, gain, attack);
+    let node = osc;
+    if (filter) node = this._filter(node, t, dur, filter);
+    node.connect(g);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  /** 濾波噪聲：濾波頻率可從 f0 滑到 f1 */
+  hiss(t, { type = 'bandpass', f0, f1 = f0, q = 1, dur, gain, attack = 0.005 }) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    const node = this._filter(src, t, dur, { type, f0, f1, q });
+    node.connect(this._env(t, dur, gain, attack));
+    src.start(t, Math.random() * 0.5);
+    src.stop(t + dur + 0.05);
+  }
+
+  _filter(input, t, dur, { type, f0, f1 = f0, q = 1 }) {
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    input.connect(f);
+    return f;
+  }
+
+  _env(t, dur, gain, attack) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(this.master);
+    return g;
+  }
+}
+
+/** 各音效的配方 */
+const SOUNDS = {
+  // 揮刀破風
+  swing: (s, t) => s.hiss(t, { f0: 700, f1: 3200, q: 1.4, dur: 0.18, gain: 0.35, attack: 0.02 }),
+  // 砍中但沒死：悶響
+  hit: (s, t) => {
+    s.tone(t, { f0: 220, f1: 90, dur: 0.12, gain: 0.4 });
+    s.hiss(t, { type: 'lowpass', f0: 1800, dur: 0.06, gain: 0.25 });
+  },
+  // 一刀兩段：金屬的「鏘」＋切肉的低頻
+  slice: (s, t) => {
+    s.hiss(t, { type: 'highpass', f0: 2500, dur: 0.1, gain: 0.3 });
+    s.tone(t, { f0: 1500, f1: 1100, dur: 0.22, gain: 0.12 });
+    s.tone(t, { f0: 2250, f1: 1700, dur: 0.16, gain: 0.07 });
+    s.tone(t, { f0: 140, f1: 55, dur: 0.14, gain: 0.35 });
+  },
+  hurt: (s, t) => s.tone(t, { type: 'square', f0: 200, f1: 80, dur: 0.2, gain: 0.14, filter: { type: 'lowpass', f0: 1200 } }),
+  levelup: (s, t) => {
+    [523, 659, 784, 1047].forEach((f, i) => s.tone(t + i * 0.09, { type: 'triangle', f0: f, dur: 0.28, gain: 0.2 }));
+  },
+  // 建築被斬斷：崩塌的轟隆聲
+  crumble: (s, t) => {
+    s.hiss(t, { type: 'lowpass', f0: 1200, f1: 180, dur: 1.0, gain: 0.55, attack: 0.01 });
+    s.tone(t, { f0: 80, f1: 35, dur: 0.8, gain: 0.45 });
+  },
+  impact: (s, t) => {
+    s.hiss(t, { type: 'lowpass', f0: 600, f1: 150, dur: 0.35, gain: 0.45 });
+    s.tone(t, { f0: 65, f1: 32, dur: 0.3, gain: 0.45 });
+  },
+  bow: (s, t) => {
+    s.tone(t, { type: 'triangle', f0: 900, f1: 260, dur: 0.1, gain: 0.12 });
+    s.hiss(t, { f0: 1500, q: 2, dur: 0.07, gain: 0.12 });
+  },
+  // 斬落箭矢：清脆的金屬聲
+  deflect: (s, t) => {
+    s.tone(t, { type: 'square', f0: 1900, dur: 0.14, gain: 0.07 });
+    s.tone(t, { type: 'square', f0: 2850, dur: 0.1, gain: 0.05 });
+    s.hiss(t, { type: 'highpass', f0: 4000, dur: 0.05, gain: 0.2 });
+  },
+  // 等級不足砍不動
+  dull: (s, t) => {
+    s.tone(t, { f0: 320, f1: 260, dur: 0.1, gain: 0.25 });
+    s.tone(t, { type: 'square', f0: 140, dur: 0.12, gain: 0.08, filter: { type: 'lowpass', f0: 800 } });
+  },
+  // 食人魔蓄力低吼
+  growl: (s, t) =>
+    s.tone(t, { type: 'sawtooth', f0: 95, f1: 70, dur: 0.55, gain: 0.16, attack: 0.08, filter: { type: 'lowpass', f0: 700 } }),
+  // Boss 重踏預警與落下
+  warn: (s, t) =>
+    s.tone(t, { type: 'sawtooth', f0: 150, f1: 230, dur: 0.7, gain: 0.12, attack: 0.1, filter: { type: 'lowpass', f0: 900 } }),
+  slam: (s, t) => {
+    s.hiss(t, { type: 'lowpass', f0: 900, f1: 120, dur: 0.6, gain: 0.6 });
+    s.tone(t, { f0: 70, f1: 28, dur: 0.55, gain: 0.6 });
+  },
+  // Boss 登場怒吼
+  roar: (s, t) => {
+    s.tone(t, { type: 'sawtooth', f0: 120, f1: 65, dur: 1.3, gain: 0.2, attack: 0.15, filter: { type: 'lowpass', f0: 900, f1: 400 } });
+    s.tone(t, { type: 'sawtooth', f0: 126, f1: 68, dur: 1.3, gain: 0.16, attack: 0.15, filter: { type: 'lowpass', f0: 900, f1: 400 } });
+    s.hiss(t, { type: 'lowpass', f0: 700, dur: 1.1, gain: 0.25, attack: 0.15 });
+  },
+  // 擊敗 Boss：號角般的上行和弦
+  victory: (s, t) => {
+    [392, 523, 659, 784].forEach((f, i) => s.tone(t + i * 0.12, { type: 'triangle', f0: f, dur: 0.5, gain: 0.18 }));
+    s.tone(t + 0.48, { type: 'triangle', f0: 1047, dur: 0.9, gain: 0.2 });
+  },
+};
+
+export const SOUND_NAMES = Object.keys(SOUNDS);

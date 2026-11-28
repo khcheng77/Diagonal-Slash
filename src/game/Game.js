@@ -4,6 +4,8 @@ import { GameLoop } from './GameLoop.js';
 import { World } from './World.js';
 import { Player } from '../entities/Player.js';
 import { getMonsterGeometry } from '../entities/Monster.js';
+import { MONSTER_TYPES } from '../entities/monsterModels.js';
+import { EncounterDirector } from './EncounterDirector.js';
 import { CameraFollow } from '../systems/CameraFollow.js';
 import { MonsterSpawner } from '../systems/MonsterSpawner.js';
 import { SliceEffects } from '../systems/SliceEffects.js';
@@ -15,12 +17,15 @@ import { BuildingSystem } from '../systems/BuildingSystem.js';
 import { DustParticles } from '../systems/DustParticles.js';
 import { createPhysics } from '../systems/Physics.js';
 import { ChunkManager } from '../systems/ChunkManager.js';
+import { Projectiles } from '../systems/Projectiles.js';
+import { Sfx } from '../systems/Audio.js';
 import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
+import { BossBar } from '../ui/BossBar.js';
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
 export class Game {
@@ -54,6 +59,10 @@ export class Game {
     this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z);
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
+    this.projectiles = new Projectiles(this.scene);
+    this.sfx = new Sfx();
+    this.director = new EncounterDirector(this);
+    this.buildings.onImpact = () => this.sfx.play('impact');
 
     const surface = this.renderer.domElement;
     this.input = new InputManager(surface);
@@ -67,8 +76,11 @@ export class Game {
       player: this.player,
       progression: this.progression,
       buildings: this.buildings,
-      onHit: (killed) => this.onSlashHit(killed),
+      projectiles: this.projectiles,
+      onSwing: () => this.sfx.play('swing'),
+      onHit: (killed, monster) => this.onSlashHit(killed, monster),
       onKill: (monster) => this.onKill(monster),
+      onDeflect: (pos) => this.onDeflect(pos),
       onBuildingCut: () => this.onBuildingCut(),
       onBuildingTooLow: () => this.onBuildingTooLow(),
     });
@@ -76,6 +88,7 @@ export class Game {
     this.fps = new FpsCounter();
     this.hud = new Hud();
     this.banner = new Banner();
+    this.bossBar = new BossBar();
     this.trail = new SlashTrail(this.slashInput, this.progression);
 
     this._moveWorld = { x: 0, z: 0 };
@@ -107,18 +120,19 @@ export class Game {
       .catch((err) => console.error('Rapier 載入失敗：', err));
   }
 
-  /** 先編譯之後才會用到的 shader（切片、受擊閃白），避免第一次擊殺時卡頓。 */
+  /** 先編譯之後才會用到的 shader（切片、受擊閃白、蓄力、警示圈），避免第一次出現時卡頓。 */
   _warmupShaders() {
-    const geo = getMonsterGeometry();
-    const warm = [
-      this.slices.createWarmupMesh(geo),
-      new THREE.Mesh(geo, this.spawner.flashMaterial),
-      new THREE.Mesh(geo, this.spawner.material),
-    ];
+    MONSTER_TYPES.forEach((t) => getMonsterGeometry(t)); // 先建好各種類的幾何體
+    const geo = getMonsterGeometry('goblin');
+    const slice = this.slices.createWarmupMesh(geo);
+    const warm = [slice, ...this.spawner.allMaterials.map((m) => new THREE.Mesh(geo, m))];
     warm.forEach((m) => this.scene.add(m));
+    const telegraph = this.spawner.telegraph;
+    telegraph.visible = true;
     this.renderer.compile(this.scene, this.camera);
+    telegraph.visible = false;
     warm.forEach((m) => this.scene.remove(m));
-    warm[0].material.dispose();
+    slice.material.dispose();
   }
 
   /** 固定步長邏輯更新。 */
@@ -131,40 +145,48 @@ export class Game {
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
     this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
 
-    const attackers = this.spawner.fixedUpdate(dt, this.player);
+    const events = this.spawner.fixedUpdate(dt, this.player);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
     }
-    for (const m of attackers) {
-      if (this.player.takeDamage(m.damage, m.position.x, m.position.z)) {
-        this.cameraFollow.addTrauma(config.feedback.hurtTrauma);
-      }
-    }
+    this.director.handleEvents(events);
+    this.projectiles.fixedUpdate(dt, this.player, (damage, from) => this.director.hurtPlayer(damage, from.x, from.z));
+    this.director.fixedUpdate(dt);
     if (this.player.hp <= 0) this.onPlayerDeath();
 
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
   }
 
-  onSlashHit(killed) {
+  onSlashHit(killed, monster) {
     this.hitStop.trigger();
     if (killed) this.cameraFollow.addTrauma(config.feedback.killTrauma);
+    this.sfx.play(killed ? 'slice' : 'hit');
+    if (!killed && monster?.isBoss) this.cameraFollow.addTrauma(0.15);
+  }
+
+  onDeflect(pos) {
+    this.sfx.play('deflect');
+    this.dust.burst(pos.x, pos.y, pos.z, 0.2, 6, 0.4);
   }
 
   onBuildingCut() {
     const b = config.building;
     this.hitStop.trigger(b.hitStop);
     this.cameraFollow.addTrauma(b.trauma);
+    this.sfx.play('crumble');
   }
 
   onBuildingTooLow() {
+    this.sfx.play('dull');
     if (this._tooLowTimer > 0) return;
     this._tooLowTimer = config.building.tooLowCooldown;
     this.banner.show('砍不動！', [`Lv ${config.building.cutMinLevel} 才能斬斷建築`], 'red');
   }
 
   onKill(monster) {
+    if (monster.isBoss) this.director.onBossKilled(monster);
     const gained = this.progression.addXp(monster.xp);
     if (gained > 0) this.onLevelUp(gained);
   }
@@ -178,6 +200,8 @@ export class Game {
     this.levelUpFx.play();
     this.cameraFollow.addTrauma(p.trauma);
     this.hud.pulseLevel();
+    this.sfx.play('levelup');
+    this.director.onLevelUp(prog.level);
 
     // 列出這次升級帶來的斬擊成長
     const before = prog.slashStats(prog.level - gained);
@@ -196,8 +220,11 @@ export class Game {
 
   /** 倒下：保留等級與經驗，回滿血、清掉怪物重來。 */
   onPlayerDeath() {
+    const hadBoss = !!this.spawner.boss;
     this.player.reset();
     this.spawner.clear();
+    this.projectiles.items.forEach((it) => (it.alive = false));
+    this.director.onPlayerDeath(hadBoss);
     this.spawner.spawnInitial(this.player);
     this.banner.show('倒下了…', ['等級保留，怪物重新出現'], 'red');
   }
@@ -208,6 +235,7 @@ export class Game {
     this.spawner.render(alpha);
     this.slices.render(alpha);
     this.buildings.render(alpha);
+    this.projectiles.render(alpha);
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
@@ -233,6 +261,8 @@ export class Game {
       kills: this.combat.kills,
       hurt: this.player.flashTimer > 0,
     });
+    const boss = this.spawner.boss;
+    this.bossBar.update(boss ? { name: config.boss.name, hp: boss.hp, maxHp: boss.maxHp } : null);
   }
 
   onResize() {

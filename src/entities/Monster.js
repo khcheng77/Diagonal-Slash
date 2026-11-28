@@ -1,54 +1,30 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { heightAt } from '../game/terrain.js';
+import { getMonsterGeometry } from './monsterModels.js';
 
-let sharedGeometry = null;
+export { getMonsterGeometry };
 
 /**
- * 哥布林外型：多個方塊合併成一個帶頂點色的幾何體。
- * 一隻怪物 = 1 個 mesh = 1 個 draw call，切開時也只需處理一個 mesh。
+ * 怪物（所有種類與 Boss 共用）。
+ * 共通部分：計時器、彼此推擠、貼地、面向玩家、走路彈跳。
+ * 行為依種類（config.enemies[type].behavior 或 Boss）分派，
+ * fixedUpdate 回傳這一步產生的「事件」交給 Game 處理：
+ *   { type: 'melee', damage }                      近戰打中玩家
+ *   { type: 'shoot', from: Vector3 }               射出一支箭
+ *   { type: 'slamWarn' } / { type: 'slam', x, z, radius, damage }   Boss 重踏預警／落下
+ *   { type: 'summon', count }                      Boss 召喚
+ *   { type: 'windup' }                             食人魔開始蓄力
  */
-export function getMonsterGeometry() {
-  if (sharedGeometry) return sharedGeometry;
-  const c = config.monster.colors;
-  const parts = [
-    // [寬, 高, 深, x, y, z, 顏色]
-    [0.8, 0.8, 0.6, 0, 0.78, 0, c.body], // 軀幹
-    [0.62, 0.55, 0.55, 0, 1.45, 0.02, c.head], // 頭
-    [0.12, 0.28, 0.08, -0.38, 1.55, 0, c.head], // 耳
-    [0.12, 0.28, 0.08, 0.38, 1.55, 0, c.head],
-    [0.13, 0.1, 0.05, -0.14, 1.5, 0.3, c.eyes], // 眼
-    [0.13, 0.1, 0.05, 0.14, 1.5, 0.3, c.eyes],
-    [0.2, 0.62, 0.22, -0.52, 0.82, 0.06, c.body], // 手
-    [0.2, 0.62, 0.22, 0.52, 0.82, 0.06, c.body],
-    [0.26, 0.4, 0.3, -0.2, 0.2, 0, c.legs], // 腳
-    [0.26, 0.4, 0.3, 0.2, 0.2, 0, c.legs],
-  ];
-  const color = new THREE.Color();
-  const geos = parts.map(([w, h, d, x, y, z, hex]) => {
-    const g = new THREE.BoxGeometry(w, h, d);
-    g.translate(x, y, z);
-    color.set(hex);
-    const n = g.attributes.position.count;
-    const colors = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) color.toArray(colors, i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    return g;
-  });
-  sharedGeometry = mergeGeometries(geos);
-  sharedGeometry.computeBoundingBox();
-  geos.forEach((g) => g.dispose());
-  return sharedGeometry;
-}
-
-/** 怪物：朝玩家走、彼此推擠、接觸時攻擊。 */
 export class Monster {
-  constructor(flashMaterial) {
-    this.material = null; // 依種類在 spawn 時指定
-    this.flashMaterial = flashMaterial;
-    this.mesh = new THREE.Mesh(getMonsterGeometry(), flashMaterial);
+  /**
+   * @param {{flash: THREE.Material, windup: THREE.Material}} sharedMaterials
+   */
+  constructor(sharedMaterials) {
+    this.materials = sharedMaterials;
+    this.material = null; // 依種類／精英在 spawn 時指定
+    this.mesh = new THREE.Mesh(getMonsterGeometry('goblin'), sharedMaterials.flash);
     this.mesh.name = 'monster';
     this.mesh.userData.monster = this;
 
@@ -57,9 +33,12 @@ export class Monster {
     this.velocity = new THREE.Vector3();
     this.yaw = 0;
     this.prevYaw = 0;
+    this.type = 'goblin';
+    this.def = config.enemies.goblin;
+    this.isBoss = false;
+    this.elite = false;
     this.hp = 0;
     this.maxHp = 0;
-    this.elite = false;
     this.size = 1; // 體型倍率
     this.speed = 0;
     this.damage = 0;
@@ -68,34 +47,50 @@ export class Monster {
     this.spawnTimer = 0;
     this.attackTimer = 0;
     this.flashTimer = 0;
+    this.windupTimer = 0; // > 0：蓄力中（發紅光、不移動）
+    this.summonTimer = 0;
+    this.strafeDir = 1;
+    this.age = 0;
     this.bobPhase = 0;
   }
 
   /**
+   * @param {number} x
+   * @param {number} z
    * @param {object} opts
+   * @param {string} opts.type 敵人種類（config.enemies 的鍵）或 'boss'
    * @param {THREE.Material} opts.material
-   * @param {number} opts.hp
+   * @param {number} opts.hp 血量（已含等級成長；精英倍率在這裡套用）
    * @param {boolean} [opts.elite]
    */
-  spawn(x, z, { material, hp, elite = false }) {
+  spawn(x, z, { type, material, hp, elite = false }) {
     const m = config.monster;
     const e = config.elite;
+    this.type = type;
+    this.isBoss = type === 'boss';
+    this.def = this.isBoss ? config.boss : config.enemies[type];
+    this.elite = elite && !this.isBoss;
+    this.mesh.geometry = getMonsterGeometry(type);
+
     this.position.set(x, heightAt(x, z), z);
     this.prevPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
     this.material = material;
-    this.elite = elite;
-    this.size = elite ? e.scale : 1;
-    this.maxHp = hp * (elite ? e.hpMultiplier : 1);
+    this.size = (this.def.scale ?? 1) * (this.elite ? e.scale : 1);
+    this.maxHp = hp * (this.elite ? e.hpMultiplier : 1);
     this.hp = this.maxHp;
-    this.speed = m.moveSpeed * (elite ? e.speedMultiplier : 1);
-    this.damage = m.attackDamage * (elite ? e.damageMultiplier : 1);
-    this.xp = m.xp * (elite ? e.xpMultiplier : 1);
+    this.speed = this.def.speed * (this.elite ? e.speedMultiplier : 1);
+    this.damage = (this.isBoss ? this.def.slamDamage : this.def.damage) * (this.elite ? e.damageMultiplier : 1);
+    this.xp = this.isBoss ? 0 : m.xp * this.def.xpMultiplier * (this.elite ? e.xpMultiplier : 1); // Boss 經驗另計
     this.mesh.scale.setScalar(this.size);
     this.alive = true;
-    this.spawnTimer = m.spawnRiseTime;
-    this.attackTimer = m.attackCooldown * 0.5;
+    this.spawnTimer = m.spawnRiseTime * (this.isBoss ? 2.5 : 1);
+    this.attackTimer = (this.def.attackCooldown ?? this.def.slamCooldown ?? 1) * 0.5;
     this.flashTimer = 0;
+    this.windupTimer = 0;
+    this.summonTimer = this.isBoss ? this.def.summonInterval * 0.5 : 0;
+    this.strafeDir = Math.random() < 0.5 ? 1 : -1;
+    this.age = Math.random() * 10;
     this.bobPhase = Math.random() * Math.PI * 2;
     this.mesh.material = this.material;
     this.mesh.visible = true;
@@ -106,16 +101,22 @@ export class Monster {
     return this.spawnTimer > 0;
   }
 
+  /** 接觸距離（隨體型放大） */
+  get contact() {
+    return (this.def.contactDistance ?? 1.1) * this.size;
+  }
+
   /**
    * @param {number} dt
    * @param {import('./Player.js').Player} player
    * @param {Monster[]} others
-   * @returns {boolean} 這一步是否對玩家造成攻擊
+   * @returns {object|null} 這一步產生的事件
    */
   fixedUpdate(dt, player, others) {
     const m = config.monster;
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
+    this.age += dt;
     this.spawnTimer = Math.max(0, this.spawnTimer - dt);
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.flashTimer = Math.max(0, this.flashTimer - dt);
@@ -123,17 +124,21 @@ export class Monster {
     const dx = player.position.x - this.position.x;
     const dz = player.position.z - this.position.z;
     const dist = Math.hypot(dx, dz) || 0.0001;
+    const ux = dx / dist;
+    const uz = dz / dist;
 
-    // 期望速度：朝玩家走，接觸距離內停下
-    const contact = m.contactDistance * this.size;
+    // ---- 行為：決定期望速度與事件 ----
     let wantX = 0;
     let wantZ = 0;
-    if (!this.rising && dist > contact * 0.9) {
-      wantX = (dx / dist) * this.speed;
-      wantZ = (dz / dist) * this.speed;
+    let event = null;
+    if (!this.rising) {
+      const r = this.behave(dt, dist, ux, uz, player);
+      wantX = r.wantX;
+      wantZ = r.wantZ;
+      event = r.event;
     }
 
-    // 與其他怪物分開
+    // ---- 與其他怪物分開 ----
     for (const o of others) {
       if (o === this || !o.alive) continue;
       const minSep = m.radius * (this.size + o.size);
@@ -141,13 +146,14 @@ export class Monster {
       const oz = this.position.z - o.position.z;
       const d = Math.hypot(ox, oz);
       if (d > 0 && d < minSep) {
-        const push = ((minSep - d) / minSep) * m.separationStrength;
+        // 體型大的比較推不動
+        const push = ((minSep - d) / minSep) * m.separationStrength * (o.size / this.size);
         wantX += (ox / d) * push;
         wantZ += (oz / d) * push;
       }
     }
 
-    // 速度平滑逼近（被擊退時會自然恢復）
+    // ---- 移動（速度平滑逼近，被擊退時會自然恢復） ----
     const k = dampFactor(8, dt);
     this.velocity.x += (wantX - this.velocity.x) * k;
     this.velocity.z += (wantZ - this.velocity.z) * k;
@@ -158,25 +164,147 @@ export class Monster {
     const pdx = this.position.x - player.position.x;
     const pdz = this.position.z - player.position.z;
     const pd = Math.hypot(pdx, pdz);
-    const minPlayer = contact * 0.8;
+    const minPlayer = this.contact * 0.8;
     if (pd > 0 && pd < minPlayer) {
       this.position.x = player.position.x + (pdx / pd) * minPlayer;
       this.position.z = player.position.z + (pdz / pd) * minPlayer;
     }
-
     this.position.y = heightAt(this.position.x, this.position.z);
 
     // 面向玩家
-    const targetYaw = Math.atan2(dx, dz);
-    this.yaw += shortestAngle(this.yaw, targetYaw) * dampFactor(m.turnSpeed, dt);
+    this.yaw += shortestAngle(this.yaw, Math.atan2(dx, dz)) * dampFactor(m.turnSpeed, dt);
     this.bobPhase += Math.hypot(this.velocity.x, this.velocity.z) * dt * m.bobSpeed * 0.4;
+    return event;
+  }
 
-    // 攻擊
-    if (!this.rising && dist <= contact && this.attackTimer === 0) {
-      this.attackTimer = m.attackCooldown;
-      return true;
+  /** 依種類分派行為；回傳 { wantX, wantZ, event } */
+  behave(dt, dist, ux, uz, player) {
+    if (this.isBoss) return this._boss(dt, dist, ux, uz);
+    switch (this.def.behavior) {
+      case 'zigzag':
+        return this._zigzag(dist, ux, uz);
+      case 'ranged':
+        return this._ranged(dt, dist, ux, uz);
+      case 'windup':
+        return this._windup(dt, dist, ux, uz);
+      default:
+        return this._chase(dist, ux, uz);
     }
-    return false;
+  }
+
+  _melee() {
+    if (this.attackTimer > 0) return null;
+    this.attackTimer = this.def.attackCooldown;
+    return { type: 'melee', damage: this.damage };
+  }
+
+  /** 直接追，接觸就攻擊 */
+  _chase(dist, ux, uz) {
+    const contact = this.contact;
+    const moving = dist > contact * 0.9;
+    return {
+      wantX: moving ? ux * this.speed : 0,
+      wantZ: moving ? uz * this.speed : 0,
+      event: dist <= contact ? this._melee() : null,
+    };
+  }
+
+  /** 蛇行衝刺：前進方向左右擺動，接近後直接撲上來 */
+  _zigzag(dist, ux, uz) {
+    const contact = this.contact;
+    if (dist < 3) return this._chase(dist, ux, uz);
+    const a = Math.sin(this.age * this.def.zigzagFrequency * Math.PI) * this.def.zigzagAngle;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return {
+      wantX: (ux * c - uz * s) * this.speed,
+      wantZ: (ux * s + uz * c) * this.speed,
+      event: dist <= contact ? this._melee() : null,
+    };
+  }
+
+  /** 弓手：保持距離、繞圈，拉弓（發光）後射箭 */
+  _ranged(dt, dist, ux, uz) {
+    const d = this.def;
+    if (this.windupTimer > 0) {
+      this.windupTimer -= dt;
+      if (this.windupTimer <= 0) {
+        this.windupTimer = 0;
+        this.attackTimer = d.shootCooldown;
+        const from = this.position.clone();
+        from.y += 1.2 * this.size;
+        return { wantX: 0, wantZ: 0, event: { type: 'shoot', from } };
+      }
+      return { wantX: 0, wantZ: 0, event: null };
+    }
+    let wantX = 0;
+    let wantZ = 0;
+    if (dist > d.keepMax) {
+      wantX = ux * this.speed;
+      wantZ = uz * this.speed;
+    } else if (dist < d.keepMin) {
+      wantX = -ux * this.speed;
+      wantZ = -uz * this.speed;
+    } else {
+      // 側移繞圈，偶爾換方向
+      if (Math.random() < dt * 0.3) this.strafeDir *= -1;
+      wantX = -uz * this.speed * 0.6 * this.strafeDir;
+      wantZ = ux * this.speed * 0.6 * this.strafeDir;
+    }
+    if (dist <= d.shootRange && this.attackTimer === 0) this.windupTimer = d.drawTime;
+    return { wantX, wantZ, event: null };
+  }
+
+  /** 食人魔：近身後停下蓄力（發紅光），結束時玩家還在範圍內才打中 */
+  _windup(dt, dist, ux, uz) {
+    const d = this.def;
+    const contact = this.contact;
+    if (this.windupTimer > 0) {
+      this.windupTimer -= dt;
+      if (this.windupTimer <= 0) {
+        this.windupTimer = 0;
+        this.attackTimer = d.attackCooldown;
+        const hit = dist <= contact * d.reachMultiplier;
+        return { wantX: 0, wantZ: 0, event: hit ? { type: 'melee', damage: this.damage } : null };
+      }
+      return { wantX: 0, wantZ: 0, event: null };
+    }
+    const moving = dist > contact * 0.9;
+    let event = null;
+    if (dist <= contact && this.attackTimer === 0) {
+      this.windupTimer = d.windupTime;
+      event = { type: 'windup' };
+    }
+    return { wantX: moving ? ux * this.speed : 0, wantZ: moving ? uz * this.speed : 0, event };
+  }
+
+  /** Boss：靠近後蓄力重踏（地面出現警示圈），並定時召喚小兵 */
+  _boss(dt, dist, ux, uz) {
+    const b = this.def;
+    if (this.windupTimer > 0) {
+      this.windupTimer -= dt;
+      if (this.windupTimer <= 0) {
+        this.windupTimer = 0;
+        this.attackTimer = b.slamCooldown;
+        return {
+          wantX: 0,
+          wantZ: 0,
+          event: { type: 'slam', x: this.position.x, z: this.position.z, radius: b.slamRadius, damage: this.damage },
+        };
+      }
+      return { wantX: 0, wantZ: 0, event: null };
+    }
+    this.summonTimer -= dt;
+    if (this.summonTimer <= 0) {
+      this.summonTimer = b.summonInterval;
+      return { wantX: 0, wantZ: 0, event: { type: 'summon', count: b.summonCount } };
+    }
+    if (dist <= b.slamRange && this.attackTimer === 0) {
+      this.windupTimer = b.slamWindup;
+      return { wantX: 0, wantZ: 0, event: { type: 'slamWarn' } };
+    }
+    const moving = dist > this.contact;
+    return { wantX: moving ? ux * this.speed : 0, wantZ: moving ? uz * this.speed : 0, event: null };
   }
 
   /** 從某點往外擊退 */
@@ -188,13 +316,13 @@ export class Monster {
     this.velocity.z = (dz / len) * speed;
   }
 
-  /** 受到斬擊；回傳是否死亡。沒死時閃白並後退。 */
+  /** 受到斬擊；回傳是否死亡。沒死時閃白並後退（體型越大退越少）。 */
   hit(damage, fromX, fromZ) {
     this.hp -= damage;
     if (this.hp > 0) {
       const m = config.monster;
       this.flashTimer = m.hitFlashTime;
-      this.knockback(fromX, fromZ, m.hitKnockback / this.size);
+      this.knockback(fromX, fromZ, m.hitKnockback / (this.size * this.size));
     }
     return this.hp <= 0;
   }
@@ -203,9 +331,13 @@ export class Monster {
     const m = config.monster;
     this.mesh.position.lerpVectors(this.prevPosition, this.position, alpha);
     // 升起動畫
-    const rise = this.spawnTimer / m.spawnRiseTime;
-    this.mesh.position.y += -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight;
+    const rise = this.spawnTimer / (m.spawnRiseTime * (this.isBoss ? 2.5 : 1));
+    this.mesh.position.y += -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight * this.size;
     this.mesh.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
-    this.mesh.material = this.flashTimer > 0 ? this.flashMaterial : this.material;
+    // 蓄力時閃爍紅光；被砍時閃白
+    let mat = this.material;
+    if (this.windupTimer > 0 && Math.sin(this.age * 30) > -0.3) mat = this.materials.windup;
+    if (this.flashTimer > 0) mat = this.materials.flash;
+    this.mesh.material = mat;
   }
 }
