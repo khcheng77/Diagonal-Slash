@@ -426,7 +426,12 @@ export const config = {
     // 背景音樂（循環播放）；音檔原本很大聲，壓在音效底下
     music: {
       enabled: true,
-      url: 'assets/music/steel_against_the_sky.mp3',
+      tracks: {
+        main: 'assets/music/steel_against_the_sky.mp3',
+        boss: 'assets/music/crown_of_broken_blades.mp3', // Boss 在場時
+      },
+      crossfade: 1.6, // 切換曲目的交叉淡入淡出秒數
+      restartOnEnter: ['boss'], // 這些曲目每次切進來都從頭播放
       volume: 0.32,
       fadeIn: 2.5, // 開始播放時的淡入秒數
       duckFactor: 0.35, // 暫停選單開著時的音量比例

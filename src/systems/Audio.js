@@ -2,7 +2,7 @@ import { config } from '../config.js';
 
 /**
  * 合成音效：全部用 Web Audio 即時產生（噪聲＋振盪器），不需要任何音檔。
- * 背景音樂是唯一的音檔（config.audio.music），用 <audio> 串流播放、接進同一個 AudioContext，
+ * 背景音樂是唯一的音檔（config.audio.music.tracks：平常與 Boss 戰），用 <audio> 串流播放、接進同一個 AudioContext，
  * 有自己的音量（手機 Safari 不理會 audio.volume，所以一律用 GainNode 控制）。
  * AudioContext 在第一次觸控／按鍵時才建立，避免瀏覽器自動播放政策的警告；
  * 在那之前 play() 不會有任何動作，音樂也從那時才開始。
@@ -17,8 +17,10 @@ export class Sfx {
     this.musicVolume = 1; // 玩家設定的音樂音量 0..1（再乘上 volume 與 config.audio.music.volume）
     this.muted = false;
     this.ducked = false; // 暫停選單開著時把音樂壓低
-    this.musicEl = null;
-    this.musicGain = null;
+    this.musicGain = null; // 所有曲目的總音量
+    /** @type {Map<string, {el: HTMLAudioElement, gain: GainNode, stopTimer?: number}>} */
+    this.tracks = new Map();
+    this.trackName = 'main'; // 目前的曲目（config.audio.music.tracks 的 key）
     // 切到背景時停掉音樂（遊戲本身也會暫停），回來再繼續
     document.addEventListener('visibilitychange', () => {
       if (!this.musicEl) return;
@@ -50,22 +52,36 @@ export class Sfx {
     this._startMusic();
   }
 
-  /** 建立背景音樂（循環播放、淡入）；載入失敗就安靜地沒有音樂 */
+  /**
+   * 建立背景音樂：每首曲子一個 <audio>（循環）＋自己的 GainNode（交叉淡入淡出用），
+   * 全部接到 musicGain（玩家音量、靜音、暫停壓低）。載入失敗就安靜地沒有音樂。
+   */
   _startMusic() {
     const m = config.audio.music;
-    if (!m.enabled || this.musicEl) return;
+    if (!m.enabled || this.musicGain) return;
     try {
-      const el = new Audio();
-      el.src = m.url;
-      el.loop = true;
-      el.preload = 'auto';
-      el.crossOrigin = 'anonymous';
-      el.addEventListener('error', () => console.warn('背景音樂載入失敗：', m.url));
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 0;
-      this.ctx.createMediaElementSource(el).connect(this.musicGain);
       this.musicGain.connect(this.ctx.destination);
-      this.musicEl = el;
+      for (const [name, url] of Object.entries(m.tracks)) {
+        const el = new Audio();
+        el.src = url;
+        el.loop = true;
+        el.preload = name === this.trackName ? 'auto' : 'metadata';
+        el.crossOrigin = 'anonymous';
+        el.addEventListener('error', () => console.warn('背景音樂載入失敗：', url));
+        const gain = this.ctx.createGain();
+        gain.gain.value = name === this.trackName ? 1 : 0;
+        this.ctx.createMediaElementSource(el).connect(gain);
+        gain.connect(this.musicGain);
+        this.tracks.set(name, { el, gain });
+        // 手機 Safari 只允許在使用者操作中開始播放：每首都在這裡先播一下再停，之後才能隨時切換
+        if (name !== this.trackName) {
+          el.play()
+            .then(() => this.trackName !== name && el.pause())
+            .catch(() => {});
+        }
+      }
       this._applyVolume(m.fadeIn);
       if (!document.hidden) this._playMusic();
     } catch (err) {
@@ -73,11 +89,48 @@ export class Sfx {
     }
   }
 
+  get musicEl() {
+    return this.tracks.get(this.trackName)?.el ?? null;
+  }
+
   _playMusic() {
     this.ctx?.resume();
     this.musicEl?.play().catch(() => {
       /* 尚未允許播放（例如還沒有使用者操作）：下次操作時再試 */
     });
+  }
+
+  /**
+   * 切換曲目（例如 'boss'／'main'），交叉淡入淡出。
+   * 新曲目從頭播放；淡出的曲目在淡出後暫停（下次回來從停下的地方繼續）。
+   * AudioContext 尚未建立時只記下來。
+   */
+  setMusic(name) {
+    if (name === this.trackName) return;
+    const prev = this.tracks.get(this.trackName);
+    this.trackName = name;
+    const next = this.tracks.get(name);
+    if (!next) return;
+    const fade = config.audio.music.crossfade;
+    const now = this.ctx.currentTime;
+    const ramp = (g, to) => {
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(g.gain.value, now);
+      g.gain.linearRampToValueAtTime(to, now + fade);
+    };
+    if (prev) {
+      ramp(prev.gain, 0);
+      clearTimeout(prev.stopTimer);
+      prev.stopTimer = setTimeout(() => {
+        if (this.trackName !== name) return;
+        prev.el.pause();
+      }, fade * 1000 + 50);
+    }
+    clearTimeout(next.stopTimer);
+    // Boss 曲每場從頭開始（還在淡出中就被切回來的話接著播）
+    if (next.el.paused && config.audio.music.restartOnEnter.includes(name)) next.el.currentTime = 0;
+    ramp(next.gain, 1);
+    if (!document.hidden) this._playMusic();
   }
 
   /** 設定音量（0..1）、音樂音量與靜音；AudioContext 尚未建立時先記下，建立時套用 */

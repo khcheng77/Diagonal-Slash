@@ -536,6 +536,7 @@ export class Game {
 
   /** 每幀渲染（含插值）。 */
   render(alpha, frameDt) {
+    this.sfx.setMusic(this.spawner.boss ? 'boss' : 'main');
     this.player.render(alpha);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
