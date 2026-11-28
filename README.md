@@ -2,6 +2,8 @@
 
 中世紀風格的網頁 3D 動作遊戲（Vite + Three.js）。用滑鼠拖曳或手指滑動，把怪物一刀兩段。
 
+線上試玩：https://khcheng77.github.io/Diagonal-Slash/
+
 ```bash
 npm install
 npm run dev
