@@ -26,6 +26,7 @@
 - **輸入**：一律使用 Pointer Events，以 `pointerId` 區分多點觸控。
   手機上左半螢幕負責移動搖桿，右半螢幕負責斬擊，兩者不可互相干擾。
 - **git**：每完成一個階段就 commit 一次，訊息清楚描述內容。
+- **發布**：使用者已授權直接發布，不需開 PR。在開發分支 commit 後，同時推送到開發分支與 `main`（`git push origin HEAD:main`）；推送到 `main` 時，GitHub Actions 會自動 build 並部署到 GitHub Pages：https://khcheng77.github.io/Diagonal-Slash/
 
 ## 分階段計畫（一次只做一階段，完成後停下等確認）
 
