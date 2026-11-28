@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+import { config } from '../config.js';
+
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+
+function dampFactor(sharpness, dt) {
+  return 1 - Math.exp(-sharpness * dt);
+}
+
+function shortestAngle(from, to) {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/**
+ * 方塊人玩家。
+ * 邏輯狀態（position / velocity / yaw）在 fixedUpdate 中推進，
+ * render(alpha) 依上一步與這一步插值後寫入 mesh。
+ */
+export class Player {
+  constructor() {
+    this.position = new THREE.Vector3();
+    this.prevPosition = new THREE.Vector3();
+    this.velocity = new THREE.Vector3();
+    this.yaw = 0;
+    this.prevYaw = 0;
+    this.walkPhase = 0;
+    this.walkAmount = 0; // 0..1，目前移動速度佔最大速度比例
+
+    this.object = this._buildMesh();
+  }
+
+  _buildMesh() {
+    const p = config.player;
+    const bodyMat = new THREE.MeshLambertMaterial({ color: p.bodyColor });
+    const skinMat = new THREE.MeshLambertMaterial({ color: p.skinColor });
+    const legMat = new THREE.MeshLambertMaterial({ color: p.legColor });
+
+    const root = new THREE.Group();
+    root.name = 'player';
+
+    const part = (mat, sx, sy, sz, x, y, z, parent = root) => {
+      const m = new THREE.Mesh(UNIT_BOX, mat);
+      m.scale.set(sx, sy, sz);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      parent.add(m);
+      return m;
+    };
+
+    // 手腳用 pivot 群組，讓旋轉中心在肩膀／髖部
+    const limb = (mat, sx, sy, sz, x, pivotY) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, pivotY, 0);
+      root.add(pivot);
+      part(mat, sx, sy, sz, 0, -sy / 2, 0, pivot);
+      return pivot;
+    };
+
+    part(bodyMat, 0.7, 0.75, 0.4, 0, 1.15, 0); // 軀幹
+    part(skinMat, 0.45, 0.45, 0.45, 0, 1.78, 0); // 頭
+    part(legMat, 0.32, 0.08, 0.05, 0, 1.82, 0.24); // 面罩（顯示面向）
+
+    this.leftArm = limb(skinMat, 0.2, 0.7, 0.2, -0.47, 1.5);
+    this.rightArm = limb(skinMat, 0.2, 0.7, 0.2, 0.47, 1.5);
+    this.leftLeg = limb(legMat, 0.26, 0.78, 0.28, -0.17, 0.78);
+    this.rightLeg = limb(legMat, 0.26, 0.78, 0.28, 0.17, 0.78);
+
+    return root;
+  }
+
+  /**
+   * @param {number} dt 固定步長
+   * @param {{x:number, z:number}} move 世界座標下的移動方向，長度 0..1
+   */
+  fixedUpdate(dt, move) {
+    const p = config.player;
+    this.prevPosition.copy(this.position);
+    this.prevYaw = this.yaw;
+
+    // 速度朝目標速度逼近（有加速度、減速度）
+    const targetX = move.x * p.moveSpeed;
+    const targetZ = move.z * p.moveSpeed;
+    const hasInput = move.x !== 0 || move.z !== 0;
+    const maxDelta = (hasInput ? p.acceleration : p.deceleration) * dt;
+    const dx = targetX - this.velocity.x;
+    const dz = targetZ - this.velocity.z;
+    const dLen = Math.hypot(dx, dz);
+    if (dLen <= maxDelta) {
+      this.velocity.x = targetX;
+      this.velocity.z = targetZ;
+    } else {
+      this.velocity.x += (dx / dLen) * maxDelta;
+      this.velocity.z += (dz / dLen) * maxDelta;
+    }
+
+    this.position.x += this.velocity.x * dt;
+    this.position.z += this.velocity.z * dt;
+
+    // 活動範圍
+    const b = config.world.playBounds;
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -b, b);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -b, b);
+
+    // 面向移動方向
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    if (speed > 0.1) {
+      const targetYaw = Math.atan2(this.velocity.x, this.velocity.z);
+      this.yaw += shortestAngle(this.yaw, targetYaw) * dampFactor(p.turnSpeed, dt);
+    }
+
+    // 走路擺動
+    this.walkAmount = Math.min(speed / p.moveSpeed, 1);
+    this.walkPhase += speed * dt * p.walkCycleSpeed * Math.PI;
+  }
+
+  /** 依插值係數更新 mesh。 */
+  render(alpha) {
+    this.object.position.lerpVectors(this.prevPosition, this.position, alpha);
+    this.object.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
+
+    const swing = Math.sin(this.walkPhase) * config.player.walkSwing * this.walkAmount;
+    this.leftArm.rotation.x = swing;
+    this.rightArm.rotation.x = -swing;
+    this.leftLeg.rotation.x = -swing;
+    this.rightLeg.rotation.x = swing;
+  }
+}
