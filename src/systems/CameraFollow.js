@@ -11,6 +11,8 @@ export class CameraFollow {
     this.offset = new THREE.Vector3(...config.camera.offset);
     this._desired = new THREE.Vector3();
     this._lookAt = new THREE.Vector3();
+    this._base = new THREE.Vector3(); // 不含震動的鏡頭位置
+    this.trauma = 0; // 0..1，畫面震動量
 
     // 鏡頭在水平面上的「前方」（從鏡頭看向目標）
     this.forward = new THREE.Vector2(-this.offset.x, -this.offset.z).normalize();
@@ -18,15 +20,32 @@ export class CameraFollow {
   }
 
   snap(target) {
-    this.camera.position.copy(target).add(this.offset);
+    this._base.copy(target).add(this.offset);
+    this.camera.position.copy(this._base);
     this._look(target);
+  }
+
+  /** 加入畫面震動（多次疊加，上限 1）。 */
+  addTrauma(amount) {
+    this.trauma = Math.min(1, this.trauma + amount);
   }
 
   update(target, frameDt) {
     this._desired.copy(target).add(this.offset);
     const k = 1 - Math.exp(-config.camera.followSharpness * frameDt);
-    this.camera.position.lerp(this._desired, k);
+    this._base.lerp(this._desired, k);
+    this.camera.position.copy(this._base);
     this._look(target);
+
+    // 震動：位移量與 trauma² 成正比，在 lookAt 之後平移，不改變鏡頭方向
+    if (this.trauma > 0) {
+      const f = config.feedback;
+      const amp = f.shakeMaxOffset * this.trauma * this.trauma;
+      this.camera.position.x += (Math.random() * 2 - 1) * amp;
+      this.camera.position.y += (Math.random() * 2 - 1) * amp;
+      this.camera.position.z += (Math.random() * 2 - 1) * amp * 0.5;
+      this.trauma = Math.max(0, this.trauma - f.shakeDecay * frameDt);
+    }
   }
 
   _look(target) {

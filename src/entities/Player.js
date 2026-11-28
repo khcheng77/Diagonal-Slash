@@ -1,18 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
-
-function dampFactor(sharpness, dt) {
-  return 1 - Math.exp(-sharpness * dt);
-}
-
-function shortestAngle(from, to) {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
 
 /**
  * 方塊人玩家。
@@ -29,7 +19,36 @@ export class Player {
     this.walkPhase = 0;
     this.walkAmount = 0; // 0..1，目前移動速度佔最大速度比例
 
+    this.maxHp = config.player.maxHp;
+    this.hp = this.maxHp;
+    this.invulnTimer = 0;
+    this.flashTimer = 0;
+
     this.object = this._buildMesh();
+  }
+
+  /**
+   * 受到傷害。回傳是否真的扣血（無敵時間內不扣）。
+   * @param {number} fromX 攻擊來源位置，用來決定擊退方向
+   */
+  takeDamage(amount, fromX, fromZ) {
+    if (this.invulnTimer > 0 || this.hp <= 0) return false;
+    const p = config.player;
+    this.hp = Math.max(0, this.hp - amount);
+    this.invulnTimer = p.invulnTime;
+    this.flashTimer = p.hurtFlashTime;
+    const dx = this.position.x - fromX;
+    const dz = this.position.z - fromZ;
+    const len = Math.hypot(dx, dz) || 1;
+    this.velocity.x += (dx / len) * p.hurtKnockback;
+    this.velocity.z += (dz / len) * p.hurtKnockback;
+    return true;
+  }
+
+  reset() {
+    this.hp = this.maxHp;
+    this.invulnTimer = config.player.invulnTime;
+    this.velocity.set(0, 0, 0);
   }
 
   _buildMesh() {
@@ -37,6 +56,8 @@ export class Player {
     const bodyMat = new THREE.MeshLambertMaterial({ color: p.bodyColor });
     const skinMat = new THREE.MeshLambertMaterial({ color: p.skinColor });
     const legMat = new THREE.MeshLambertMaterial({ color: p.legColor });
+    this.materials = [bodyMat, skinMat, legMat];
+    this._flashColor = new THREE.Color(p.hurtFlashColor);
 
     const root = new THREE.Group();
     root.name = 'player';
@@ -79,6 +100,8 @@ export class Player {
     const p = config.player;
     this.prevPosition.copy(this.position);
     this.prevYaw = this.yaw;
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.flashTimer = Math.max(0, this.flashTimer - dt);
 
     // 速度朝目標速度逼近（有加速度、減速度）
     const targetX = move.x * p.moveSpeed;
@@ -126,5 +149,9 @@ export class Player {
     this.rightArm.rotation.x = -swing;
     this.leftLeg.rotation.x = -swing;
     this.rightLeg.rotation.x = swing;
+
+    // 受傷閃紅
+    const flash = this.flashTimer / config.player.hurtFlashTime;
+    for (const m of this.materials) m.emissive.copy(this._flashColor).multiplyScalar(flash);
   }
 }

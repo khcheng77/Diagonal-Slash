@@ -1,0 +1,96 @@
+import { config } from '../config.js';
+
+/**
+ * 斬擊輸入：滑鼠左鍵拖曳（整個畫面）或手指滑動（螢幕右側斬擊區）。
+ * - 以 pointerId 追蹤，每根手指是獨立的一筆劃，不會和搖桿互相干擾
+ * - 產出兩種資料：
+ *   1. segments：自上次 consume 以來的新線段（給 CombatSystem 判定）
+ *   2. trails：帶時間戳的點（給 SlashTrail 畫刀光）
+ */
+export class SlashInput {
+  constructor(surface) {
+    this.surface = surface;
+    this.active = new Map(); // pointerId -> stroke
+    this.trails = []; // { points: [{x, y, t}], ended }
+    this._segments = [];
+    this._nextStrokeId = 1;
+
+    surface.addEventListener('pointerdown', (e) => this._onDown(e));
+    surface.addEventListener('pointermove', (e) => this._onMove(e));
+    surface.addEventListener('pointerup', (e) => this._onUp(e));
+    surface.addEventListener('pointercancel', (e) => this._onUp(e));
+  }
+
+  _accepts(e) {
+    if (e.pointerType === 'mouse') return e.button === 0;
+    // 觸控／觸控筆：只在右側斬擊區開始的手指才算
+    return e.clientX >= window.innerWidth * config.input.touchSplit;
+  }
+
+  _onDown(e) {
+    if (!this._accepts(e) || this.active.has(e.pointerId)) return;
+    this.surface.setPointerCapture?.(e.pointerId);
+    const t = e.timeStamp / 1000;
+    const trail = { points: [{ x: e.clientX, y: e.clientY, t }], ended: false };
+    this.trails.push(trail);
+    this.active.set(e.pointerId, {
+      id: this._nextStrokeId++,
+      x: e.clientX,
+      y: e.clientY,
+      t,
+      trail,
+    });
+    e.preventDefault();
+  }
+
+  _onMove(e) {
+    const stroke = this.active.get(e.pointerId);
+    if (!stroke) return;
+    // 合併事件（coalesced）讓快速滑動的軌跡更平滑、判定不漏
+    const events = e.getCoalescedEvents?.() ?? [];
+    if (events.length === 0) events.push(e);
+    for (const ev of events) this._addPoint(stroke, ev.clientX, ev.clientY, ev.timeStamp / 1000);
+    e.preventDefault();
+  }
+
+  /**
+   * @param {number} t 事件本身的時間戳（秒）。用事件時間而非處理當下的時間，
+   *   速度才不會受幀率影響（瀏覽器會把 pointer 事件對齊到幀才派送）。
+   */
+  _addPoint(stroke, x, y, t) {
+    const dx = x - stroke.x;
+    const dy = y - stroke.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    // 時間差下限，避免時間戳相同時速度爆大
+    const dt = Math.max(t - stroke.t, 1 / 240);
+    this._segments.push({
+      strokeId: stroke.id,
+      x0: stroke.x,
+      y0: stroke.y,
+      x1: x,
+      y1: y,
+      length: len,
+      speed: len / dt,
+    });
+    stroke.trail.points.push({ x, y, t });
+    stroke.x = x;
+    stroke.y = y;
+    stroke.t = t;
+  }
+
+  _onUp(e) {
+    const stroke = this.active.get(e.pointerId);
+    if (!stroke) return;
+    stroke.trail.ended = true;
+    this.active.delete(e.pointerId);
+    this._segments.push({ strokeId: stroke.id, ended: true });
+  }
+
+  /** 取出並清空累積的線段。 */
+  consumeSegments() {
+    const out = this._segments;
+    this._segments = [];
+    return out;
+  }
+}

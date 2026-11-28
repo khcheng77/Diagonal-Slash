@@ -49,6 +49,80 @@ export const config = {
     legColor: '#4a3b2a',
     walkCycleSpeed: 1.6, // 每公尺擺動幾個相位（弧度倍率）
     walkSwing: 0.7, // 手腳擺動最大角度（弧度）
+    maxHp: 100,
+    invulnTime: 0.6, // 受傷後無敵時間（秒）
+    hurtKnockback: 7, // 受傷時被推開的速度（公尺／秒）
+    hurtFlashTime: 0.25,
+    hurtFlashColor: '#ff3030',
+  },
+
+  monster: {
+    maxAlive: 6, // 同時存在的最大數量
+    spawnInterval: 2.2, // 秒
+    initialCount: 2, // 開場先生成幾隻
+    spawnDistanceMin: 10, // 距玩家多遠生成（公尺）
+    spawnDistanceMax: 15,
+    despawnDistance: 40, // 離玩家太遠就回收
+    spawnRiseTime: 0.45, // 從地面升起的時間（秒）
+    moveSpeed: 2.4, // 公尺／秒
+    turnSpeed: 8,
+    hp: 1,
+    radius: 0.5, // 碰撞半徑（彼此推擠用）
+    contactDistance: 1.1, // 與玩家中心距離小於此值即可攻擊
+    attackDamage: 8,
+    attackCooldown: 1.2, // 秒
+    separationStrength: 5,
+    hitKnockback: 6, // 被砍但沒死時往後退的速度
+    hitFlashTime: 0.12,
+    bobHeight: 0.08, // 走路上下彈跳
+    bobSpeed: 9,
+    colors: {
+      body: '#5d8a3a',
+      head: '#79a84a',
+      eyes: '#ffe14d',
+      legs: '#3d2f22',
+    },
+    blobShadowRadius: 0.55,
+    blobShadowOpacity: 0.35,
+  },
+
+  slash: {
+    // 以下為等級 1 的基礎值；階段 3 會依等級放大
+    maxLength: 0.9, // 一筆劃的有效長度，佔螢幕短邊的比例
+    minSpeed: 350, // 低於此速度（CSS px／秒）的滑動不算斬擊
+    hitPadding: 10, // 判定粗細：包圍盒向外擴張多少 CSS px
+    damage: 1,
+    maxTargets: 3, // 一筆劃最多砍中幾隻
+  },
+
+  trail: {
+    fadeTime: 0.3, // 刀光淡出時間（秒）
+    coreWidth: 5, // CSS px
+    glowWidth: 18,
+    coreColor: '#ffffff',
+    glowColor: '255, 196, 92', // rgb，供 rgba() 使用
+    glowAlpha: 0.55,
+  },
+
+  slice: {
+    lifetime: 1.3, // 兩半存在多久（秒）
+    fadeTime: 0.5, // 最後多久開始淡出
+    pushSpeed: 3.5, // 沿切面法線推開的速度
+    upSpeed: 3.5,
+    spinSpeed: 7, // 弧度／秒
+    gravity: 20,
+    bounce: 0.3,
+    groundFriction: 0.6,
+    capColor: '#8c1c1c', // 切口顏色
+  },
+
+  feedback: {
+    hitStop: 0.07, // 命中停頓（秒）
+    hitStopMax: 0.14, // 連砍時停頓累加的上限
+    killTrauma: 0.35, // 擊殺造成的畫面震動量（0..1）
+    hurtTrauma: 0.5,
+    shakeMaxOffset: 0.35, // trauma=1 時的最大位移（公尺）
+    shakeDecay: 2.2, // 每秒衰減的 trauma
   },
 
   camera: {
@@ -60,12 +134,13 @@ export const config = {
   },
 
   input: {
+    // 觸控分區：螢幕左側這個比例為搖桿區，右側為斬擊區（滑鼠斬擊不受限）
+    touchSplit: 0.5,
     joystick: {
       radius: 56, // 底座半徑（CSS px）
       knobRadius: 26,
       deadZone: 0.12, // 0..1
       restMargin: 36, // 靜止時距左下角的距離（CSS px）
-      activeArea: 0.5, // 螢幕左側多少比例的寬度可以啟動搖桿
     },
   },
 

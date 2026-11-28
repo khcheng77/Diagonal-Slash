@@ -15,7 +15,8 @@
   - `src/entities/`：玩家、怪物、建築等實體
   - `src/systems/`：鏡頭、戰鬥、成長、特效等系統
   - `src/input/`：鍵盤、搖桿、斬擊輸入
-  - `src/ui/`：HUD、FPS、提示
+  - `src/ui/`：HUD、FPS、提示、刀光疊層
+  - `src/utils/`：與遊戲無關的小工具（螢幕空間幾何、角度插值等）
 - **數值集中**：移動速度、斬擊半徑、經驗曲線、怪物血量等一律放在 `src/config.js`，程式碼中不要寫魔術數字。
 - **美術**：先用基本幾何體（方塊、圓柱、球）當角色與怪物，不依賴外部模型；之後再換成 CC0 低多邊形素材。
 - **手機效能優先**：
@@ -49,3 +50,12 @@ npm install
 npm run dev      # 開發伺服器（--host 已開啟，可用手機連同網段測試）
 npm run build    # 產出 dist/
 ```
+
+開發模式下 console 可用 `__game`（遊戲實例）與 `__config`（即時調整數值，例如 `__config.slash.minSpeed = 200`）。
+
+## 實作備忘
+
+- 斬擊速度用 pointer 事件自身的 `timeStamp` 計算，不要用處理當下的 `performance.now()`（事件會對齊幀派送，低幀率時速度會被低估）。
+- 斬擊判定在 `renderer.render` 之後執行，使用這一幀的矩陣；擊殺產生的切片下一幀才出現。
+- 切片材質共用一個 shader program（`customProgramCacheKey`），並在啟動時 `renderer.compile` 預熱，避免第一次擊殺卡頓。
+- headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

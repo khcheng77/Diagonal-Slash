@@ -3,7 +3,7 @@ import { config } from '../config.js';
 /**
  * 手機虛擬搖桿。
  * - 只接受觸控／觸控筆（滑鼠留給之後的斬擊）
- * - 只在螢幕左側 activeArea 比例內按下才會啟動
+ * - 只在螢幕左側 config.input.touchSplit 比例內按下才會啟動
  * - 以 pointerId 追蹤，只回應「抓住搖桿的那根手指」，其他手指不受影響
  * - 靜止時停在左下角；按下時底座移到手指位置（浮動搖桿，比較好按）
  */
@@ -71,7 +71,7 @@ export class VirtualJoystick {
   _onDown(e) {
     if (e.pointerType === 'mouse') return;
     if (this.pointerId !== null) return; // 已有手指在控制
-    if (e.clientX > window.innerWidth * this.cfg.activeArea) return;
+    if (e.clientX > window.innerWidth * config.input.touchSplit) return;
 
     this.show();
     this.pointerId = e.pointerId;
