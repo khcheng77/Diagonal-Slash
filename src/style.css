@@ -747,3 +747,21 @@ body {
   letter-spacing: 0.2em;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
+
+/* 小地圖：桌機在左下角；手機在右側、指引箭頭下方（不攔截觸控） */
+.minimap {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  pointer-events: none;
+  z-index: 10;
+}
+
+@media (max-width: 640px) {
+  .minimap {
+    left: auto;
+    bottom: auto;
+    right: max(8px, env(safe-area-inset-right));
+    top: calc(max(8px, env(safe-area-inset-top)) + 186px);
+  }
+}

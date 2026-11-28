@@ -321,6 +321,21 @@ export const config = {
     },
   },
 
+  // 小地圖：標出所有村莊與玩家位置。範圍自動涵蓋所有村莊（外加 margin），玩家走出範圍時貼在邊緣
+  minimap: {
+    size: 168, // 桌機邊長（CSS px）
+    mobileSize: 112, // 手機（寬度 ≤ 640px）
+    margin: 70, // 村莊外再多涵蓋幾公尺
+    updateInterval: 0.1, // 秒；玩家標記的重繪間隔
+    background: 'rgba(30, 40, 28, 0.62)',
+    border: 'rgba(232, 214, 170, 0.75)',
+    villageColor: '#e8b65c',
+    currentVillageColor: '#ffe39a', // 目前所在的村莊
+    labelColor: '#f6ecd2',
+    playerColor: '#7fd3ff',
+    villageMinRadius: 3.5, // 村莊圓點最小半徑（px）
+  },
+
   // 玩家倒下：畫面漸暗 → 在起始村莊的冒險者公會門口醒來 → 畫面漸亮
   respawn: {
     fadeOut: 1.8, // 秒

@@ -38,6 +38,7 @@ import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
+import { Minimap } from '../ui/Minimap.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 const NO_MOVE = { x: 0, z: 0 };
@@ -137,6 +138,7 @@ export class Game {
       models: assets.characters ?? null,
     });
     this.party = new PartyPanel();
+    this.minimap = new Minimap();
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
@@ -631,6 +633,7 @@ export class Game {
     this.compass.update('shop', shop && { ...shop, label: '商店' });
     this.compass.update('village', this._nearestVillage());
     this.party.update([...this.companions.members.values()]);
+    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({
