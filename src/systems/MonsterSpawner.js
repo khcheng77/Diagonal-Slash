@@ -7,13 +7,19 @@ import { Monster } from '../entities/Monster.js';
  * 怪物不開即時陰影（手機效能）；假影子用一個 InstancedMesh，全部只要 1 個 draw call。
  */
 export class MonsterSpawner {
-  constructor(scene) {
+  /**
+   * @param {THREE.Scene} scene
+   * @param {import('./Progression.js').Progression} progression 依玩家等級決定難度
+   */
+  constructor(scene, progression) {
     this.scene = scene;
+    this.progression = progression;
     this.monsters = []; // 存活中
     this.pool = [];
     this.spawnTimer = 0;
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.eliteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, color: config.elite.tint });
     this.flashMaterial = new THREE.MeshLambertMaterial({
       vertexColors: true,
       emissive: new THREE.Color('#ffffff'),
@@ -43,7 +49,7 @@ export class MonsterSpawner {
       opacity: m.blobShadowOpacity,
       depthWrite: false,
     });
-    const mesh = new THREE.InstancedMesh(geo, mat, m.maxAlive);
+    const mesh = new THREE.InstancedMesh(geo, mat, m.maxAliveCap);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.renderOrder = 1;
@@ -54,12 +60,18 @@ export class MonsterSpawner {
   _spawnNear(player) {
     const m = config.monster;
     const b = config.world.playBounds;
-    const monster = this.pool.pop() ?? new Monster(this.material, this.flashMaterial);
+    const monster = this.pool.pop() ?? new Monster(this.flashMaterial);
+    const diff = this.progression.difficulty();
+    const elite = Math.random() < diff.eliteChance;
     const angle = Math.random() * Math.PI * 2;
     const dist = m.spawnDistanceMin + Math.random() * (m.spawnDistanceMax - m.spawnDistanceMin);
     const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * dist, -b, b);
     const z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * dist, -b, b);
-    monster.spawn(x, z);
+    monster.spawn(x, z, {
+      material: elite ? this.eliteMaterial : this.material,
+      hp: diff.monsterHp,
+      elite,
+    });
     this.monsters.push(monster);
     this.scene.add(monster.mesh);
     return monster;
@@ -89,10 +101,11 @@ export class MonsterSpawner {
    */
   fixedUpdate(dt, player) {
     const m = config.monster;
+    const diff = this.progression.difficulty();
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      this.spawnTimer = m.spawnInterval;
-      if (this.monsters.length < m.maxAlive) this._spawnNear(player);
+      this.spawnTimer = diff.spawnInterval;
+      if (this.monsters.length < diff.maxAlive) this._spawnNear(player);
     }
 
     const attackers = [];
@@ -104,13 +117,21 @@ export class MonsterSpawner {
     return attackers;
   }
 
+  /** 把半徑內的怪物往外推（升級震波） */
+  shockwave(x, z, radius, speed) {
+    for (const monster of this.monsters) {
+      const d = Math.hypot(monster.position.x - x, monster.position.z - z);
+      if (d < radius) monster.knockback(x, z, speed * (1 - d / radius) + speed * 0.3);
+    }
+  }
+
   render(alpha) {
     const blobs = this.blobs;
     let n = 0;
     for (const monster of this.monsters) {
       monster.render(alpha);
       const p = monster.mesh.position;
-      this._m4.makeTranslation(p.x, 0.02, p.z);
+      this._m4.makeScale(monster.size, 1, monster.size).setPosition(p.x, 0.02, p.z);
       blobs.setMatrixAt(n++, this._m4);
     }
     blobs.count = n;

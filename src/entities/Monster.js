@@ -44,10 +44,10 @@ export function getMonsterGeometry() {
 
 /** 怪物：朝玩家走、彼此推擠、接觸時攻擊。 */
 export class Monster {
-  constructor(material, flashMaterial) {
-    this.material = material;
+  constructor(flashMaterial) {
+    this.material = null; // 依種類在 spawn 時指定
     this.flashMaterial = flashMaterial;
-    this.mesh = new THREE.Mesh(getMonsterGeometry(), material);
+    this.mesh = new THREE.Mesh(getMonsterGeometry(), flashMaterial);
     this.mesh.name = 'monster';
     this.mesh.userData.monster = this;
 
@@ -57,6 +57,12 @@ export class Monster {
     this.yaw = 0;
     this.prevYaw = 0;
     this.hp = 0;
+    this.maxHp = 0;
+    this.elite = false;
+    this.size = 1; // 體型倍率
+    this.speed = 0;
+    this.damage = 0;
+    this.xp = 0;
     this.alive = false;
     this.spawnTimer = 0;
     this.attackTimer = 0;
@@ -64,12 +70,27 @@ export class Monster {
     this.bobPhase = 0;
   }
 
-  spawn(x, z) {
+  /**
+   * @param {object} opts
+   * @param {THREE.Material} opts.material
+   * @param {number} opts.hp
+   * @param {boolean} [opts.elite]
+   */
+  spawn(x, z, { material, hp, elite = false }) {
     const m = config.monster;
+    const e = config.elite;
     this.position.set(x, 0, z);
     this.prevPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
-    this.hp = m.hp;
+    this.material = material;
+    this.elite = elite;
+    this.size = elite ? e.scale : 1;
+    this.maxHp = hp * (elite ? e.hpMultiplier : 1);
+    this.hp = this.maxHp;
+    this.speed = m.moveSpeed * (elite ? e.speedMultiplier : 1);
+    this.damage = m.attackDamage * (elite ? e.damageMultiplier : 1);
+    this.xp = m.xp * (elite ? e.xpMultiplier : 1);
+    this.mesh.scale.setScalar(this.size);
     this.alive = true;
     this.spawnTimer = m.spawnRiseTime;
     this.attackTimer = m.attackCooldown * 0.5;
@@ -103,17 +124,18 @@ export class Monster {
     const dist = Math.hypot(dx, dz) || 0.0001;
 
     // 期望速度：朝玩家走，接觸距離內停下
+    const contact = m.contactDistance * this.size;
     let wantX = 0;
     let wantZ = 0;
-    if (!this.rising && dist > m.contactDistance * 0.9) {
-      wantX = (dx / dist) * m.moveSpeed;
-      wantZ = (dz / dist) * m.moveSpeed;
+    if (!this.rising && dist > contact * 0.9) {
+      wantX = (dx / dist) * this.speed;
+      wantZ = (dz / dist) * this.speed;
     }
 
     // 與其他怪物分開
-    const minSep = m.radius * 2;
     for (const o of others) {
       if (o === this || !o.alive) continue;
+      const minSep = m.radius * (this.size + o.size);
       const ox = this.position.x - o.position.x;
       const oz = this.position.z - o.position.z;
       const d = Math.hypot(ox, oz);
@@ -135,7 +157,7 @@ export class Monster {
     const pdx = this.position.x - player.position.x;
     const pdz = this.position.z - player.position.z;
     const pd = Math.hypot(pdx, pdz);
-    const minPlayer = m.contactDistance * 0.8;
+    const minPlayer = contact * 0.8;
     if (pd > 0 && pd < minPlayer) {
       this.position.x = player.position.x + (pdx / pd) * minPlayer;
       this.position.z = player.position.z + (pdz / pd) * minPlayer;
@@ -147,24 +169,29 @@ export class Monster {
     this.bobPhase += Math.hypot(this.velocity.x, this.velocity.z) * dt * m.bobSpeed * 0.4;
 
     // 攻擊
-    if (!this.rising && dist <= m.contactDistance && this.attackTimer === 0) {
+    if (!this.rising && dist <= contact && this.attackTimer === 0) {
       this.attackTimer = m.attackCooldown;
       return true;
     }
     return false;
   }
 
-  /** 被砍但沒死 */
+  /** 從某點往外擊退 */
+  knockback(fromX, fromZ, speed) {
+    const dx = this.position.x - fromX;
+    const dz = this.position.z - fromZ;
+    const len = Math.hypot(dx, dz) || 1;
+    this.velocity.x = (dx / len) * speed;
+    this.velocity.z = (dz / len) * speed;
+  }
+
+  /** 受到斬擊；回傳是否死亡。沒死時閃白並後退。 */
   hit(damage, fromX, fromZ) {
     this.hp -= damage;
     if (this.hp > 0) {
       const m = config.monster;
       this.flashTimer = m.hitFlashTime;
-      const dx = this.position.x - fromX;
-      const dz = this.position.z - fromZ;
-      const len = Math.hypot(dx, dz) || 1;
-      this.velocity.x = (dx / len) * m.hitKnockback;
-      this.velocity.z = (dz / len) * m.hitKnockback;
+      this.knockback(fromX, fromZ, m.hitKnockback / this.size);
     }
     return this.hp <= 0;
   }
@@ -174,7 +201,7 @@ export class Monster {
     this.mesh.position.lerpVectors(this.prevPosition, this.position, alpha);
     // 升起動畫
     const rise = this.spawnTimer / m.spawnRiseTime;
-    this.mesh.position.y = -rise * 1.8 + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight;
+    this.mesh.position.y = -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight;
     this.mesh.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
     this.mesh.material = this.flashTimer > 0 ? this.flashMaterial : this.material;
   }

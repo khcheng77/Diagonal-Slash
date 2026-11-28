@@ -66,7 +66,9 @@ export const config = {
     spawnRiseTime: 0.45, // 從地面升起的時間（秒）
     moveSpeed: 2.4, // 公尺／秒
     turnSpeed: 8,
-    hp: 1,
+    hp: 1, // 等級 1 時的血量
+    hpPerLevel: 0.3, // 玩家每升一級，新生成的怪物血量 +此值（傷害成長比這快）
+    xp: 10, // 擊殺獲得的經驗值
     radius: 0.5, // 碰撞半徑（彼此推擠用）
     contactDistance: 1.1, // 與玩家中心距離小於此值即可攻擊
     attackDamage: 8,
@@ -84,10 +86,50 @@ export const config = {
     },
     blobShadowRadius: 0.55,
     blobShadowOpacity: 0.35,
+    // 難度隨玩家等級上升
+    maxAlivePerLevel: 0.5,
+    maxAliveCap: 14,
+    spawnIntervalPerLevel: -0.08,
+    spawnIntervalMin: 0.8,
+  },
+
+  // 精英怪：體型大、血厚、經驗多。讓傷害成長有意義（需要多刀）
+  elite: {
+    minLevel: 3, // 玩家達到此等級後才會出現
+    chancePerLevel: 0.04, // 每級增加的出現機率（從 minLevel 起算）
+    chanceMax: 0.35,
+    scale: 1.4,
+    hpMultiplier: 5,
+    xpMultiplier: 4,
+    damageMultiplier: 1.5,
+    speedMultiplier: 0.8,
+    tint: '#ff8a7a', // 乘在頂點色上
+  },
+
+  progression: {
+    maxLevel: 30,
+    // 升到下一級所需經驗：round(xpBase * level ^ xpGrowth)
+    xpBase: 30,
+    xpGrowth: 1.45,
+    healOnLevelUp: 1, // 升級時回復最大血量的比例
+    shockwaveRadius: 5, // 升級震波：把附近怪物推開
+    shockwaveSpeed: 12,
+    trauma: 0.3,
+  },
+
+  // 斬擊隨等級成長（以 slash 的基礎值為起點）
+  slashGrowth: {
+    lengthPerLevel: 0.08, // 有效長度（螢幕短邊比例）
+    lengthMax: 2.4,
+    paddingPerLevel: 3, // 判定粗細（CSS px）
+    paddingMax: 60,
+    damagePerLevel: 0.75,
+    targetsEveryLevels: 2, // 每幾級可多砍一隻
+    targetsMax: 12,
   },
 
   slash: {
-    // 以下為等級 1 的基礎值；階段 3 會依等級放大
+    // 以下為等級 1 的基礎值；依 slashGrowth 隨等級放大
     maxLength: 0.9, // 一筆劃的有效長度，佔螢幕短邊的比例
     minSpeed: 350, // 低於此速度（CSS px／秒）的滑動不算斬擊
     hitPadding: 10, // 判定粗細：包圍盒向外擴張多少 CSS px
@@ -100,8 +142,25 @@ export const config = {
     coreWidth: 5, // CSS px
     glowWidth: 18,
     coreColor: '#ffffff',
-    glowColor: '255, 196, 92', // rgb，供 rgba() 使用
     glowAlpha: 0.55,
+    weakAlpha: 0.25, // 太慢或超過有效長度的部分：較暗、無光暈
+    // 依等級改變刀光顏色（rgb，供 rgba() 使用）；粗細隨判定粗細放大
+    tiers: [
+      { level: 1, glow: '255, 196, 92' },
+      { level: 5, glow: '110, 215, 255' },
+      { level: 10, glow: '190, 130, 255' },
+      { level: 20, glow: '255, 80, 80' },
+    ],
+    widthScaleMax: 2.5,
+  },
+
+  levelUpFx: {
+    duration: 1.0, // 秒
+    ringColor: '#ffe27a',
+    ringMaxRadius: 5,
+    beamColor: '#fff2b0',
+    beamHeight: 6,
+    beamRadius: 0.9,
   },
 
   slice: {

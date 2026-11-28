@@ -9,11 +9,14 @@ import { MonsterSpawner } from '../systems/MonsterSpawner.js';
 import { SliceEffects } from '../systems/SliceEffects.js';
 import { CombatSystem } from '../systems/CombatSystem.js';
 import { HitStop } from '../systems/HitStop.js';
+import { Progression } from '../systems/Progression.js';
+import { LevelUpEffect } from '../systems/LevelUpEffect.js';
 import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
-import { StatusText } from '../ui/StatusText.js';
+import { Hud } from '../ui/Hud.js';
+import { Banner } from '../ui/Banner.js';
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
 export class Game {
@@ -38,7 +41,9 @@ export class Game {
 
     this.cameraFollow = new CameraFollow(this.camera);
     this.hitStop = new HitStop();
-    this.spawner = new MonsterSpawner(this.scene);
+    this.progression = new Progression();
+    this.levelUpFx = new LevelUpEffect(this.scene);
+    this.spawner = new MonsterSpawner(this.scene, this.progression);
     this.slices = new SliceEffects(this.scene);
 
     const surface = this.renderer.domElement;
@@ -51,12 +56,15 @@ export class Game {
       spawner: this.spawner,
       slices: this.slices,
       player: this.player,
+      progression: this.progression,
       onHit: (killed) => this.onSlashHit(killed),
+      onKill: (monster) => this.onKill(monster),
     });
 
     this.fps = new FpsCounter();
-    this.status = new StatusText();
-    this.trail = new SlashTrail(this.slashInput);
+    this.hud = new Hud();
+    this.banner = new Banner();
+    this.trail = new SlashTrail(this.slashInput, this.progression);
 
     this._moveWorld = { x: 0, z: 0 };
     this._focus = new THREE.Vector3();
@@ -100,7 +108,7 @@ export class Game {
 
     const attackers = this.spawner.fixedUpdate(dt, this.player);
     for (const m of attackers) {
-      if (this.player.takeDamage(config.monster.attackDamage, m.position.x, m.position.z)) {
+      if (this.player.takeDamage(m.damage, m.position.x, m.position.z)) {
         this.cameraFollow.addTrauma(config.feedback.hurtTrauma);
       }
     }
@@ -114,11 +122,42 @@ export class Game {
     if (killed) this.cameraFollow.addTrauma(config.feedback.killTrauma);
   }
 
-  /** 暫時的死亡處理：回滿血、清掉怪物重來。階段 3 之後再做正式的死亡畫面。 */
+  onKill(monster) {
+    const gained = this.progression.addXp(monster.xp);
+    if (gained > 0) this.onLevelUp(gained);
+  }
+
+  onLevelUp(gained) {
+    const prog = this.progression;
+    const p = config.progression;
+    const player = this.player;
+    player.hp = Math.min(player.maxHp, player.hp + player.maxHp * p.healOnLevelUp);
+    this.spawner.shockwave(player.position.x, player.position.z, p.shockwaveRadius, p.shockwaveSpeed);
+    this.levelUpFx.play();
+    this.cameraFollow.addTrauma(p.trauma);
+    this.hud.pulseLevel();
+
+    // 列出這次升級帶來的斬擊成長
+    const before = prog.slashStats(prog.level - gained);
+    const after = prog.slashStats(prog.level);
+    const lines = [];
+    const lenPct = Math.round((after.maxLength / before.maxLength - 1) * 100);
+    if (lenPct > 0) lines.push(`斬擊長度 +${lenPct}%`);
+    if (after.padding > before.padding) lines.push(`判定粗細 +${after.padding - before.padding}px`);
+    if (after.damage > before.damage) lines.push(`傷害 ${fmt(before.damage)} → ${fmt(after.damage)}`);
+    if (after.maxTargets > before.maxTargets) lines.push(`連砍 ${before.maxTargets} → ${after.maxTargets} 隻`);
+    const diff = prog.difficulty();
+    if (prog.level === config.elite.minLevel) lines.push('⚠ 精英怪開始出現');
+    else if (diff.eliteChance > 0) lines.push(`精英怪機率 ${Math.round(diff.eliteChance * 100)}%`);
+    this.banner.show(`LEVEL UP!  Lv ${prog.level}`, lines);
+  }
+
+  /** 倒下：保留等級與經驗，回滿血、清掉怪物重來。 */
   onPlayerDeath() {
     this.player.reset();
     this.spawner.clear();
     this.spawner.spawnInitial(this.player);
+    this.banner.show('倒下了…', ['等級保留，怪物重新出現'], 'red');
   }
 
   /** 每幀渲染（含插值）。 */
@@ -127,6 +166,7 @@ export class Game {
     this.spawner.render(alpha);
     this.slices.render(alpha);
     this._focus.copy(this.player.object.position);
+    this.levelUpFx.update(frameDt, this._focus);
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
 
@@ -137,9 +177,14 @@ export class Game {
     this.trail.render();
 
     this.fps.tick(frameDt, this.renderer);
-    this.status.update({
+    const prog = this.progression;
+    this.hud.update({
       hp: this.player.hp,
       maxHp: this.player.maxHp,
+      level: prog.level,
+      xp: prog.xp,
+      xpToNext: prog.xpToNext(),
+      maxLevel: prog.isMaxLevel,
       kills: this.combat.kills,
       hurt: this.player.flashTimer > 0,
     });
@@ -153,4 +198,8 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, config.render.maxPixelRatio));
     this.renderer.setSize(w, h);
   }
+}
+
+function fmt(n) {
+  return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, '');
 }

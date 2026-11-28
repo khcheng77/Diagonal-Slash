@@ -39,9 +39,10 @@ export class SliceEffects {
     return mat;
   }
 
-  _acquireMaterial() {
+  _acquireMaterial(tint) {
     const mat = this.materialPool.pop() ?? this._createMaterial();
     mat.opacity = 1;
+    mat.color.copy(tint);
     return mat;
   }
 
@@ -56,8 +57,9 @@ export class SliceEffects {
    * @param {THREE.Mesh} mesh 要切的 mesh
    * @param {THREE.Plane} plane 世界座標下的切割平面
    * @param {THREE.Vector3} baseVelocity 原物體的速度
+   * @param {THREE.Color} tint 原材質的顏色（精英怪的色調）
    */
-  slice(mesh, plane, baseVelocity) {
+  slice(mesh, plane, baseVelocity, tint) {
     const s = config.slice;
     mesh.updateMatrixWorld(true);
     for (const sign of [1, -1]) {
@@ -73,7 +75,7 @@ export class SliceEffects {
       if (_axis.lengthSq() < 1e-4) _axis.set(1, 0, 0);
       _axis.normalize();
 
-      const piece = new SlicedPiece(mesh, this._acquireMaterial(), p, _v, _axis);
+      const piece = new SlicedPiece(mesh, this._acquireMaterial(tint), p, _v, _axis);
       this.pieces.push(piece);
       this.scene.add(piece.mesh);
     }

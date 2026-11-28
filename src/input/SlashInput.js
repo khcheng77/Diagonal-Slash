@@ -31,7 +31,7 @@ export class SlashInput {
     if (!this._accepts(e) || this.active.has(e.pointerId)) return;
     this.surface.setPointerCapture?.(e.pointerId);
     const t = e.timeStamp / 1000;
-    const trail = { points: [{ x: e.clientX, y: e.clientY, t }], ended: false };
+    const trail = { points: [{ x: e.clientX, y: e.clientY, t, weak: false }], ended: false };
     this.trails.push(trail);
     this.active.set(e.pointerId, {
       id: this._nextStrokeId++,
@@ -64,8 +64,10 @@ export class SlashInput {
     if (len < 1) return;
     // 時間差下限，避免時間戳相同時速度爆大
     const dt = Math.max(t - stroke.t, 1 / 240);
+    const point = { x, y, t, weak: false };
     this._segments.push({
       strokeId: stroke.id,
+      point, // CombatSystem 會把不算數的部分標成 weak，刀光畫得較暗
       x0: stroke.x,
       y0: stroke.y,
       x1: x,
@@ -73,7 +75,7 @@ export class SlashInput {
       length: len,
       speed: len / dt,
     });
-    stroke.trail.points.push({ x, y, t });
+    stroke.trail.points.push(point);
     stroke.x = x;
     stroke.y = y;
     stroke.t = t;

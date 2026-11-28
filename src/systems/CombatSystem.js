@@ -18,29 +18,25 @@ const MAX_CUT_OFFSET = 0.2;
  * - 擊殺時用「鏡頭位置 + 螢幕上的斬擊線」決定切割平面，切面看起來就和刀光重合
  */
 export class CombatSystem {
-  constructor({ camera, slashInput, spawner, slices, player, onHit }) {
+  constructor({ camera, slashInput, spawner, slices, player, progression, onHit, onKill }) {
     this.camera = camera;
     this.slashInput = slashInput;
     this.spawner = spawner;
     this.slices = slices;
     this.player = player;
+    this.progression = progression;
     this.onHit = onHit; // (killed: boolean) => void
+    this.onKill = onKill; // (monster) => void
     this.strokes = new Map(); // strokeId -> { length, targets, hit:Set }
     this.kills = 0;
     this._rects = new Map();
   }
 
-  /** 目前斬擊數值（階段 3 會依等級改變）。 */
+  /** 目前等級的斬擊數值，長度換算成 CSS px。 */
   getSlashStats() {
-    const s = config.slash;
-    const shortSide = Math.min(window.innerWidth, window.innerHeight);
-    return {
-      maxLength: s.maxLength * shortSide,
-      minSpeed: s.minSpeed,
-      padding: s.hitPadding,
-      damage: s.damage,
-      maxTargets: s.maxTargets,
-    };
+    const stats = this.progression.slashStats();
+    stats.maxLength *= Math.min(window.innerWidth, window.innerHeight);
+    return stats;
   }
 
   /** 在 renderer.render 之後呼叫：此時鏡頭與怪物的矩陣都是這一幀的。 */
@@ -60,9 +56,12 @@ export class CombatSystem {
         stroke = { length: 0, targets: 0, hit: new Set() };
         this.strokes.set(seg.strokeId, stroke);
       }
-      if (stroke.length >= stats.maxLength) continue;
+      if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
+        seg.point.weak = true; // 超過有效長度或太慢：不算數
+        if (stroke.length < stats.maxLength) stroke.length += seg.length;
+        continue;
+      }
       stroke.length += seg.length;
-      if (seg.speed < stats.minSpeed) continue;
 
       for (const monster of [...this.spawner.monsters]) {
         if (stroke.targets >= stats.maxTargets) break;
@@ -83,9 +82,10 @@ export class CombatSystem {
     const killed = monster.hit(damage, this.player.position.x, this.player.position.z);
     if (killed) {
       const plane = this._cutPlane(seg, monster);
-      if (plane) this.slices.slice(monster.mesh, plane, monster.velocity);
+      if (plane) this.slices.slice(monster.mesh, plane, monster.velocity, monster.material.color);
       this.spawner.remove(monster);
       this.kills++;
+      this.onKill?.(monster);
     }
     this.onHit?.(killed);
   }
