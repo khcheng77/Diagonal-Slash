@@ -60,4 +60,8 @@ npm run build    # 產出 dist/
 - 切片材質共用一個 shader program（`customProgramCacheKey`），並在啟動時 `renderer.compile` 預熱，避免第一次擊殺卡頓。
 - 與等級有關的數值（斬擊長度／粗細／傷害／連砍數、怪物數量／生成間隔／血量／精英機率）一律由 `systems/Progression.js` 換算，其他模組不要自己套成長公式。
 - 精英怪用同一個幾何體，靠 `mesh.scale` 與材質 `color`（乘在頂點色上）區分；切片會沿用原材質顏色。
+- 建築：全村方塊共用一個 InstancedMesh（per-instance color）。Rapier 在 `systems/Physics.js` 動態載入（約 4.3 MB 的獨立 chunk），載入前建築仍會顯示與擋路，只是不能切。
+- 建築切下的部分是一個複合剛體；切下後 `slideTime` 內用低摩擦（CombineRule.Min）讓它沿切面滑落。消失用「方塊依序縮小」，不要用下沉（會穿過底下的廢墟）。
+- 玩家／怪物與建築的碰撞是簡單的 XZ 矩形推出（`BuildingSystem.resolveCircle`），不經過 Rapier。
+- 測試物理或動畫時，可以 `__game.loop.stop()` 後手動呼叫 `__game.update(1/60)`／`__game.render(1, 1/60)` 逐步推進再截圖，避免軟體渲染太慢拍不到。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

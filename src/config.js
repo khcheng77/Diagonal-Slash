@@ -154,6 +154,64 @@ export const config = {
     widthScaleMax: 2.5,
   },
 
+  physics: {
+    gravity: -18, // 比真實重力強一點，倒塌比較俐落
+    blockFriction: 0.8,
+    blockRestitution: 0.05,
+  },
+
+  village: {
+    blockSize: 0.5, // 建築方塊邊長（公尺）
+    // 建築擺放：type 對應 game/buildingTemplates.js；rot 為 0 或 90（度）
+    layout: [
+      { type: 'cottage', x: -7, z: -16, rot: 0 },
+      { type: 'longhouse', x: 6, z: -18, rot: 0 },
+      { type: 'tower', x: 0, z: -27, rot: 0 },
+      { type: 'shed', x: -12, z: -24, rot: 90 },
+      { type: 'cottage', x: 13, z: -8, rot: 90 },
+    ],
+    colors: {
+      stone: '#8f8b84',
+      plaster: '#e4d5b0',
+      timber: '#5b3a24',
+      roof: '#9a3a28',
+      door: '#4a2c18',
+    },
+    colorJitter: 0.06, // 每塊顏色的隨機明暗，讓牆面不死板
+    collisionRadius: 0.35, // 玩家與建築碰撞時的半徑
+  },
+
+  building: {
+    cutMinLevel: 5, // 達到此等級才能斬斷建築
+    tooLowCooldown: 3, // 「等級不足」提示的間隔（秒）
+    minMovingBlocks: 2, // 切下的部分少於此數就不算切開
+    slidePush: 5, // 切下部分沿切面滑落的初速度
+    outwardPush: 2.5, // 沿法線離開的初速度
+    tipSpin: 1.2, // 往外翻倒的角速度（弧度／秒）
+    // 刀切面很光滑：切下後一小段時間內摩擦力很低，讓上半部滑得下來；落地或時間到才恢復
+    slideFriction: 0.08,
+    slideTime: 2,
+    settleTime: 2.5, // 碎塊靜止後多久開始消失
+    maxLifetime: 10, // 碎塊最多存在多久
+    vanishTime: 1.2, // 消失動畫：方塊依序縮小
+    maxDebris: 6, // 同時存在的碎塊上限，超過時最舊的提早消失
+    hitStop: 0.12,
+    trauma: 0.6,
+  },
+
+  dust: {
+    maxParticles: 500,
+    color: '#cdbb9a',
+    size: 0.9, // 公尺
+    lifetime: 1.4,
+    riseSpeed: 1.2,
+    spread: 1.6,
+    drag: 1.8,
+    cutParticlesPerBlock: 1, // 沿切口每塊方塊噴出幾顆
+    maxCutParticles: 140,
+    impactParticles: 40,
+  },
+
   levelUpFx: {
     duration: 1.0, // 秒
     ringColor: '#ffe27a',

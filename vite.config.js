@@ -7,6 +7,7 @@ export default defineConfig({
   },
   build: {
     target: 'es2020',
-    chunkSizeWarningLimit: 800, // three.js 本身約 500 kB
+    // 主程式（含 three.js）約 600 kB；Rapier（含 wasm）約 4.3 MB，但它是動態載入的獨立 chunk，不影響首次顯示
+    chunkSizeWarningLimit: 4500,
   },
 });

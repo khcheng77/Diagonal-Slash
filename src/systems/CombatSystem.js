@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { segmentIntersectsRect } from '../utils/screenMath.js';
+import { segmentIntersectsRect, projectBoxToScreen } from '../utils/screenMath.js';
 
 const _corner = new THREE.Vector3();
 const _a = new THREE.Vector3();
@@ -16,9 +16,10 @@ const MAX_CUT_OFFSET = 0.2;
  * - 把滑動軌跡視為螢幕空間線段，與怪物投影後的包圍盒（再外擴 hitPadding）做相交
  * - 每一筆劃有長度上限、命中目標數上限，同一隻怪一筆劃只會被砍一次
  * - 擊殺時用「鏡頭位置 + 螢幕上的斬擊線」決定切割平面，切面看起來就和刀光重合
+ * - 建築：等級足夠時，斬擊線碰到建築的投影範圍就用同樣的平面把它切開（不佔連砍數）
  */
 export class CombatSystem {
-  constructor({ camera, slashInput, spawner, slices, player, progression, onHit, onKill }) {
+  constructor({ camera, slashInput, spawner, slices, player, progression, buildings, onHit, onKill, onBuildingCut, onBuildingTooLow }) {
     this.camera = camera;
     this.slashInput = slashInput;
     this.spawner = spawner;
@@ -27,6 +28,9 @@ export class CombatSystem {
     this.progression = progression;
     this.onHit = onHit; // (killed: boolean) => void
     this.onKill = onKill; // (monster) => void
+    this.buildings = buildings;
+    this.onBuildingCut = onBuildingCut;
+    this.onBuildingTooLow = onBuildingTooLow;
     this.strokes = new Map(); // strokeId -> { length, targets, hit:Set }
     this.kills = 0;
     this._rects = new Map();
@@ -53,7 +57,7 @@ export class CombatSystem {
       }
       let stroke = this.strokes.get(seg.strokeId);
       if (!stroke) {
-        stroke = { length: 0, targets: 0, hit: new Set() };
+        stroke = { length: 0, targets: 0, hit: new Set(), warned: false };
         this.strokes.set(seg.strokeId, stroke);
       }
       if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
@@ -75,6 +79,28 @@ export class CombatSystem {
         stroke.targets++;
         this._strike(monster, seg, stats.damage);
       }
+
+      this._slashBuildings(stroke, seg, stats);
+    }
+  }
+
+  _slashBuildings(stroke, seg, stats) {
+    if (!this.buildings) return;
+    const canCut = this.progression.level >= config.building.cutMinLevel;
+    for (const group of this.buildings.standing) {
+      if (stroke.hit.has(group)) continue;
+      const r = projectBoxToScreen(group.bounds, null, this.camera, _corner);
+      if (!r) continue;
+      if (!segmentIntersectsRect(seg.x0, seg.y0, seg.x1, seg.y1, r[0], r[1], r[2], r[3])) continue;
+      stroke.hit.add(group);
+      if (!canCut) {
+        if (!stroke.warned) this.onBuildingTooLow?.();
+        stroke.warned = true;
+        continue;
+      }
+      if (!this.buildings.ready) continue; // 物理引擎還在載入
+      const plane = this._screenLinePlane(seg);
+      if (plane && this.buildings.cut(group, plane)) this.onBuildingCut?.();
     }
   }
 
@@ -94,37 +120,25 @@ export class CombatSystem {
   _screenRect(monster) {
     if (this._rects.has(monster)) return this._rects.get(monster);
     const mesh = monster.mesh;
-    const box = mesh.geometry.boundingBox;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let rect = null;
-    for (let i = 0; i < 8; i++) {
-      _corner
-        .set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)
-        .applyMatrix4(mesh.matrixWorld)
-        .project(this.camera);
-      if (_corner.z > 1) {
-        minX = NaN;
-        break;
-      }
-      const x = ((_corner.x + 1) / 2) * w;
-      const y = ((1 - _corner.y) / 2) * h;
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-    }
-    if (!Number.isNaN(minX)) rect = [minX, minY, maxX, maxY];
+    const rect = projectBoxToScreen(mesh.geometry.boundingBox, mesh.matrixWorld, this.camera, _corner);
     this._rects.set(monster, rect);
     return rect;
   }
 
-  /** 由螢幕上的斬擊方向建立世界座標切割平面：通過鏡頭位置與斬擊線。 */
+  /** 怪物用的切割平面：斬擊線平面，並平移到靠近怪物中心確保切得開。 */
   _cutPlane(seg, monster) {
+    const plane = this._screenLinePlane(seg);
+    if (!plane) return null;
+    // 斬擊線可能只擦過外擴的判定框而沒碰到模型：把平面平移到離中心不超過 MAX_CUT_OFFSET
+    monster.mesh.geometry.boundingBox.getCenter(_center).applyMatrix4(monster.mesh.matrixWorld);
+    const d = plane.distanceToPoint(_center);
+    const target = THREE.MathUtils.clamp(d, -MAX_CUT_OFFSET, MAX_CUT_OFFSET);
+    plane.constant -= d - target;
+    return plane;
+  }
+
+  /** 由螢幕上的斬擊方向建立世界座標平面：通過鏡頭位置與斬擊線（與刀光重合）。 */
+  _screenLinePlane(seg) {
     const dx = seg.x1 - seg.x0;
     const dy = seg.y1 - seg.y0;
     const len = Math.hypot(dx, dy);
@@ -141,14 +155,7 @@ export class CombatSystem {
     _b.sub(eye);
     _n.crossVectors(_a, _b).normalize();
     if (_n.lengthSq() < 0.5) return null;
-    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(_n, eye);
-
-    // 斬擊線可能只擦過外擴的判定框而沒碰到模型：把平面平移到離中心不超過 MAX_CUT_OFFSET
-    monster.mesh.geometry.boundingBox.getCenter(_center).applyMatrix4(monster.mesh.matrixWorld);
-    const d = plane.distanceToPoint(_center);
-    const target = THREE.MathUtils.clamp(d, -MAX_CUT_OFFSET, MAX_CUT_OFFSET);
-    plane.constant -= d - target;
-    return plane;
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(_n, eye);
   }
 
   _screenToWorld(x, y, out) {

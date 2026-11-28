@@ -11,6 +11,9 @@ import { CombatSystem } from '../systems/CombatSystem.js';
 import { HitStop } from '../systems/HitStop.js';
 import { Progression } from '../systems/Progression.js';
 import { LevelUpEffect } from '../systems/LevelUpEffect.js';
+import { BuildingSystem } from '../systems/BuildingSystem.js';
+import { DustParticles } from '../systems/DustParticles.js';
+import { createPhysics } from '../systems/Physics.js';
 import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
@@ -44,6 +47,10 @@ export class Game {
     this.progression = new Progression();
     this.levelUpFx = new LevelUpEffect(this.scene);
     this.spawner = new MonsterSpawner(this.scene, this.progression);
+    this.dust = new DustParticles(this.scene);
+    this.buildings = new BuildingSystem(this.scene, this.dust);
+    this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z);
+    this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
 
     const surface = this.renderer.domElement;
@@ -57,8 +64,11 @@ export class Game {
       slices: this.slices,
       player: this.player,
       progression: this.progression,
+      buildings: this.buildings,
       onHit: (killed) => this.onSlashHit(killed),
       onKill: (monster) => this.onKill(monster),
+      onBuildingCut: () => this.onBuildingCut(),
+      onBuildingTooLow: () => this.onBuildingTooLow(),
     });
 
     this.fps = new FpsCounter();
@@ -81,8 +91,17 @@ export class Game {
     this.player.render(1);
     this.cameraFollow.snap(this.player.object.position);
     this._warmupShaders();
+    this.dust.resize(this.renderer, this.camera);
     this.spawner.spawnInitial(this.player);
     this.loop.start();
+
+    // 物理引擎非同步載入；載入前建築照常顯示與擋路，只是還不能切
+    createPhysics()
+      .then((physics) => {
+        this.physics = physics;
+        this.buildings.attachPhysics(physics);
+      })
+      .catch((err) => console.error('Rapier 載入失敗：', err));
   }
 
   /** 先編譯之後才會用到的 shader（切片、受擊閃白），避免第一次擊殺時卡頓。 */
@@ -103,10 +122,15 @@ export class Game {
   update(dt) {
     if (this.hitStop.consume(dt)) return;
 
+    this._tooLowTimer = Math.max(0, this._tooLowTimer - dt);
     const move = this.cameraFollow.screenToWorldDir(this.input.getMove(), this._moveWorld);
     this.player.fixedUpdate(dt, move);
+    this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
 
     const attackers = this.spawner.fixedUpdate(dt, this.player);
+    for (const m of this.spawner.monsters) {
+      this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
+    }
     for (const m of attackers) {
       if (this.player.takeDamage(m.damage, m.position.x, m.position.z)) {
         this.cameraFollow.addTrauma(config.feedback.hurtTrauma);
@@ -115,11 +139,24 @@ export class Game {
     if (this.player.hp <= 0) this.onPlayerDeath();
 
     this.slices.fixedUpdate(dt);
+    this.buildings.fixedUpdate(dt);
   }
 
   onSlashHit(killed) {
     this.hitStop.trigger();
     if (killed) this.cameraFollow.addTrauma(config.feedback.killTrauma);
+  }
+
+  onBuildingCut() {
+    const b = config.building;
+    this.hitStop.trigger(b.hitStop);
+    this.cameraFollow.addTrauma(b.trauma);
+  }
+
+  onBuildingTooLow() {
+    if (this._tooLowTimer > 0) return;
+    this._tooLowTimer = config.building.tooLowCooldown;
+    this.banner.show('砍不動！', [`Lv ${config.building.cutMinLevel} 才能斬斷建築`], 'red');
   }
 
   onKill(monster) {
@@ -165,8 +202,10 @@ export class Game {
     this.player.render(alpha);
     this.spawner.render(alpha);
     this.slices.render(alpha);
+    this.buildings.render(alpha);
     this._focus.copy(this.player.object.position);
     this.levelUpFx.update(frameDt, this._focus);
+    this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
 
@@ -197,6 +236,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, config.render.maxPixelRatio));
     this.renderer.setSize(w, h);
+    this.dust.resize(this.renderer, this.camera);
   }
 }
 

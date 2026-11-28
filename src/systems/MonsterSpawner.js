@@ -17,6 +17,8 @@ export class MonsterSpawner {
     this.monsters = []; // 存活中
     this.pool = [];
     this.spawnTimer = 0;
+    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築） */
+    this.isBlocked = () => false;
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.eliteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, color: config.elite.tint });
@@ -63,10 +65,15 @@ export class MonsterSpawner {
     const monster = this.pool.pop() ?? new Monster(this.flashMaterial);
     const diff = this.progression.difficulty();
     const elite = Math.random() < diff.eliteChance;
-    const angle = Math.random() * Math.PI * 2;
-    const dist = m.spawnDistanceMin + Math.random() * (m.spawnDistanceMax - m.spawnDistanceMin);
-    const x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * dist, -b, b);
-    const z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * dist, -b, b);
+    let x = 0;
+    let z = 0;
+    for (let tries = 0; tries < 8; tries++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = m.spawnDistanceMin + Math.random() * (m.spawnDistanceMax - m.spawnDistanceMin);
+      x = THREE.MathUtils.clamp(player.position.x + Math.cos(angle) * dist, -b, b);
+      z = THREE.MathUtils.clamp(player.position.z + Math.sin(angle) * dist, -b, b);
+      if (!this.isBlocked(x, z)) break;
+    }
     monster.spawn(x, z, {
       material: elite ? this.eliteMaterial : this.material,
       hp: diff.monsterHp,
@@ -89,6 +96,8 @@ export class MonsterSpawner {
   clear() {
     for (const m of [...this.monsters]) this.remove(m);
     this.spawnTimer = 0;
+    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築） */
+    this.isBlocked = () => false;
   }
 
   /** 開場先生成幾隻 */
