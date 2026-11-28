@@ -171,6 +171,9 @@ export class Game {
     this.player.render(1);
     this.cameraFollow.snap(this.player.object.position);
     this._warmupShaders();
+    // 遠景投影：為每個村莊拍一張投影圖（方塊建築版沒有這個功能）
+    this.buildings.createImpostors?.(this.renderer);
+    this._village = this.buildings.villageAt?.(this.player.position) ?? null;
     this.dust.resize(this.renderer, this.camera);
     this.spawner.spawnInitial(this.player);
     this.loop.start();
@@ -399,6 +402,12 @@ export class Game {
     if (this.player.hp <= 0) this.onPlayerDeath();
 
     this.shops.fixedUpdate(dt, this.player);
+    // 走進村莊時顯示村名
+    const village = this.buildings.villageAt?.(this.player.position) ?? null;
+    if (village !== this._village) {
+      if (village) this.banner.show(village);
+      this._village = village;
+    }
     this.companions.fixedUpdate(dt, (pos, r) => {
       this.buildings.resolveCircle(pos, r);
       this.chunks.resolveCircle(pos, r);
@@ -515,6 +524,7 @@ export class Game {
     this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
+    this.buildings.updateView?.(this._focus);
 
     this.renderer.render(this.scene, this.camera);
 

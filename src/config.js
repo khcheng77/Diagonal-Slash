@@ -7,6 +7,64 @@ const SHOP_LOCATIONS = [
   { x: -128, z: -118, rot: 0 }, // 西北方的森林
 ];
 
+/** 把相對於村莊中心的配置換成世界座標：[種類, x, z, 旋轉] */
+const around = (cx, cz, list) => list.map(([type, x, z, rot]) => ({ type, x: cx + x, z: cz + z, rot }));
+
+// 村莊：中心、半徑（地形在半徑內整平）、房子配置（房子之間至少留 3 公尺巷道）
+// 遠方的村莊以「投影圖」顯示（見 villageModels.lod），走近才換成完整模型
+const VILLAGES = [
+  {
+    name: '晨風村',
+    x: -2,
+    z: -24,
+    radius: 36,
+    layout: [
+        { type: 'cottage', x: -8, z: -15, rot: 0 },
+        { type: 'longhouse', x: 7, z: -18, rot: 0 },
+        { type: 'tower', x: -1, z: -29, rot: 0 },
+        { type: 'shed', x: -14, z: -26, rot: 90 },
+        { type: 'cottage', x: 15, z: -6, rot: 90 },
+        { type: 'townhouse', x: -20, z: -14, rot: 90 },
+        { type: 'smallCottage', x: -19, z: -37, rot: 0 },
+        { type: 'brickHouse', x: 22, z: -20, rot: 90 },
+        { type: 'townhouse', x: -8, z: -41, rot: 0 },
+        { type: 'cottage', x: 5, z: -41, rot: 0 },
+        { type: 'longhouse', x: -27, z: -27, rot: 90 },
+        { type: 'smallCottage', x: 24, z: -10, rot: 0 },
+        { type: 'brickHouse', x: 21, z: -41, rot: 0 },
+    ],
+  },
+  {
+    name: '松林村',
+    x: 210,
+    z: -200,
+    radius: 28,
+    layout: around(210, -200, [
+      ['townhouse', 0, -6, 0],
+      ['cottage', -11, -4, 90],
+      ['smallCottage', 10, -8, 0],
+      ['brickHouse', -6, 8, 90],
+      ['longhouse', 8, 9, 90],
+      ['tower', -14, -16, 0],
+      ['shed', 14, -18, 0],
+    ]),
+  },
+  {
+    name: '河谷村',
+    x: -240,
+    z: 150,
+    radius: 28,
+    layout: around(-240, 150, [
+      ['longhouse', -8, -4, 0],
+      ['cottage', 4, -8, 0],
+      ['townhouse', 14, 0, 90],
+      ['smallCottage', -2, 8, 0],
+      ['brickHouse', -16, 10, 90],
+      ['shed', 9, 12, 90],
+    ]),
+  },
+];
+
 export const config = {
   render: {
     maxPixelRatio: 2, // 手機效能：devicePixelRatio 上限
@@ -51,7 +109,7 @@ export const config = {
     // 平地區（出生點、村莊）：半徑內完全平坦，再往外 falloff 公尺內漸漸接回地形
     flatZones: [
       { x: 0, z: 0, radius: 14, falloff: 22 },
-      { x: -2, z: -24, radius: 36, falloff: 24 }, // 村莊（13 棟房子＋商店）
+      ...VILLAGES.map((v) => ({ x: v.x, z: v.z, radius: v.radius, falloff: 24 })),
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
     ],
     colors: {
@@ -527,22 +585,16 @@ export const config = {
     gridSize: 2, // 牆面模組寬度（公尺）
     storyHeight: 3.12, // 一層樓高（牆面模組高度）
     // 建築擺放：type 對應 game/villageTemplates.js；rot 為 0 或 90（度）
-    // 房子之間至少留 3 公尺的巷道；全部落在村莊平地區內
-    layout: [
-      { type: 'cottage', x: -8, z: -15, rot: 0 },
-      { type: 'longhouse', x: 7, z: -18, rot: 0 },
-      { type: 'tower', x: -1, z: -29, rot: 0 },
-      { type: 'shed', x: -14, z: -26, rot: 90 },
-      { type: 'cottage', x: 15, z: -6, rot: 90 },
-      { type: 'townhouse', x: -20, z: -14, rot: 90 },
-      { type: 'smallCottage', x: -19, z: -37, rot: 0 },
-      { type: 'brickHouse', x: 22, z: -20, rot: 90 },
-      { type: 'townhouse', x: -8, z: -41, rot: 0 },
-      { type: 'cottage', x: 5, z: -41, rot: 0 },
-      { type: 'longhouse', x: -27, z: -27, rot: 90 },
-      { type: 'smallCottage', x: 24, z: -10, rot: 0 },
-      { type: 'brickHouse', x: 21, z: -41, rot: 0 },
-    ],
+    villages: VILLAGES,
+    // 遠景投影（impostor）：離村莊中心超過 fullDetailDistance 就只畫一張預先拍好的投影圖（1 個 draw call）
+    lod: {
+      fullDetailDistance: 100, // 公尺（從村莊中心算）
+      hysteresis: 10, // 切換的緩衝，避免在邊界來回切換
+      maxDistance: 380, // 超過這個距離連投影圖都不畫（鏡頭的 far 是 400）
+      resolution: 1024, // 投影圖寬度（px），高度依村莊比例
+      hazeNear: 0.25, // 投影圖混入天空色的比例：fullDetailDistance 時
+      hazeFar: 0.8, // maxDistance 時（越遠越淡，像遠山）
+    },
     maxCutsPerBuilding: 3, // 同一棟最多被切幾次（每次切都會多一個 clipping plane）
     minColliderHalf: 0.06, // 很薄的零件（地板）碰撞盒的最小半厚度
   },

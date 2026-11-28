@@ -20,7 +20,13 @@ const _m = new THREE.Matrix4();
  * - 每個零件一個方塊碰撞體（零件包圍盒）。完整／站著的部分是固定剛體
  * - 切下的那一側：依碰撞體中心點分群，變成一個複合動態剛體，沿切面滑落、翻倒；畫面跟著剛體移動
  *
- * 對外介面與方塊版 BuildingSystem 相同（standing、cut、resolveCircle、isBlocked…）。
+ * 多個村莊（config.villageModels.villages）
+ * - 每個村莊（以及村外的商店）是一個「聚落」，有自己的合併 mesh
+ * - 遠景投影（impostor）：離聚落太遠時只畫一張預先拍好的投影圖（1 個 draw call），
+ *   依距離混入天空色，像遠山的剪影；走近才換回完整模型。只有顯示完整模型的聚落可以被斬擊
+ *
+ * 對外介面與方塊版 BuildingSystem 相同（standing、cut、resolveCircle、isBlocked…），
+ * 另外有 createImpostors()、updateView()、villageAt()。
  */
 export class ModelBuildingSystem {
   /**
@@ -37,26 +43,48 @@ export class ModelBuildingSystem {
     this.debris = [];
     this.onImpact = null;
 
-    this.intactMeshes = [];
+    this.clusters = [];
+    this.renderer = null;
     this._build();
-    this._rebuildIntact();
+    for (const c of this.clusters) this._rebuildIntact(c);
+  }
+
+  /** 所有聚落的完整 mesh（除錯與測試用） */
+  get intactMeshes() {
+    return this.clusters.flatMap((c) => c.intactMeshes);
   }
 
   get ready() {
     return this.physics !== null;
   }
 
-  /** 可以被斬擊的部分（不含商店小屋） */
+  /** 可以被斬擊的部分：不含商店小屋，也不含正以投影圖顯示的遠方聚落 */
   get standing() {
-    return this.groups.filter((g) => g.colliders.length > 0 && !g.indestructible);
+    return this.groups.filter((g) => g.colliders.length > 0 && !g.indestructible && g.cluster.full);
   }
 
   // ---------- 建立 ----------
 
+  _newCluster(name, x, z, radius) {
+    const c = { name, x, z, radius, groups: [], intactMeshes: [], full: true, dirty: false, impostor: null, target: null };
+    this.clusters.push(c);
+    return c;
+  }
+
   _build() {
     const v = config.villageModels;
-    const shops = config.shop.locations.map((s) => ({ ...s, type: 'shop', indestructible: true }));
-    for (const place of [...v.layout, ...shops]) {
+    const places = [];
+    for (const village of v.villages) {
+      const cluster = this._newCluster(village.name, village.x, village.z, village.radius);
+      for (const p of village.layout) places.push({ ...p, cluster });
+    }
+    // 商店：在村莊範圍內就併入該村，否則自成一個（沒有名字的）聚落
+    for (const s of config.shop.locations) {
+      const cluster =
+        this.clusters.find((c) => c.name && Math.hypot(s.x - c.x, s.z - c.z) < c.radius) ?? this._newCluster(null, s.x, s.z, 6);
+      places.push({ ...s, type: 'shop', indestructible: true, cluster });
+    }
+    for (const place of places) {
       const template = villageTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const buildingRot = THREE.MathUtils.degToRad(place.rot ?? 0);
@@ -88,6 +116,7 @@ export class ModelBuildingSystem {
 
       const group = {
         type: place.type,
+        cluster: place.cluster,
         indestructible: !!place.indestructible, // 商店小屋：不能被斬斷
         geometries, // 材質 → 世界座標合併幾何體（不論被切幾次都共用）
         colliders,
@@ -106,18 +135,19 @@ export class ModelBuildingSystem {
       };
       this._refreshBounds(group);
       this.groups.push(group);
+      place.cluster.groups.push(group);
     }
   }
 
-  /** 完整建築依材質合併成全村共用的 mesh；有建築被切開時重建（不含該棟） */
-  _rebuildIntact() {
-    for (const m of this.intactMeshes) {
+  /** 聚落裡完整的建築依材質合併成共用 mesh；有建築被切開時重建（不含該棟） */
+  _rebuildIntact(cluster) {
+    for (const m of cluster.intactMeshes) {
       this.scene.remove(m);
       m.geometry.dispose();
     }
-    this.intactMeshes = [];
+    cluster.intactMeshes = [];
     const byMat = new Map();
-    for (const g of this.groups) {
+    for (const g of cluster.groups) {
       if (!g.intact) continue;
       for (const [mat, geo] of g.geometries) {
         const list = byMat.get(mat) ?? [];
@@ -134,9 +164,142 @@ export class ModelBuildingSystem {
       mesh.castShadow = mat.userData.castShadow;
       mesh.receiveShadow = true;
       mesh.name = `village-${mat.name}`;
+      mesh.visible = cluster.full;
       this.scene.add(mesh);
-      this.intactMeshes.push(mesh);
+      cluster.intactMeshes.push(mesh);
     }
+  }
+
+  // ---------- 遠景投影（impostor） ----------
+
+  /** 啟動時呼叫：為每個聚落拍一張投影圖 */
+  createImpostors(renderer) {
+    this.renderer = renderer;
+    for (const c of this.clusters) this._capture(c);
+  }
+
+  /**
+   * 用與遊戲鏡頭相同的方向（鏡頭方位固定）把聚落目前的樣子拍成透明背景的圖，
+   * 貼在一張面向鏡頭的平面上。平面往鏡頭方向挪，讓底邊剛好在地面上，不會被地形吃掉。
+   */
+  _capture(cluster) {
+    const lod = config.villageModels.lod;
+    const renderer = this.renderer;
+    const temp = new THREE.Scene();
+    for (const m of cluster.intactMeshes) temp.add(m.clone());
+    for (const g of cluster.groups) if (g.object) temp.add(g.object.clone());
+    const l = config.lights;
+    temp.add(new THREE.HemisphereLight(l.hemiSkyColor, l.hemiGroundColor, l.hemiIntensity));
+    const sun = new THREE.DirectionalLight(l.sunColor, l.sunIntensity);
+    sun.position.set(...l.sunOffset);
+    temp.add(sun);
+
+    const box = new THREE.Box3();
+    for (const g of cluster.groups) if (g.colliders.length) box.union(g.bounds);
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const dir = new THREE.Vector3(...config.camera.offset).normalize(); // 從村莊指向鏡頭
+    const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+    cam.position.copy(center).addScaledVector(dir, 500);
+    cam.lookAt(center);
+    cam.updateMatrixWorld(true);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      _v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(cam.matrixWorldInverse);
+      minX = Math.min(minX, _v.x);
+      maxX = Math.max(maxX, _v.x);
+      minY = Math.min(minY, _v.y);
+      maxY = Math.max(maxY, _v.y);
+    }
+    const w = maxX - minX;
+    const h = maxY - minY;
+    Object.assign(cam, { left: minX, right: maxX, top: maxY, bottom: minY });
+    cam.updateProjectionMatrix();
+
+    const pxW = lod.resolution;
+    const pxH = Math.min(2048, Math.max(64, Math.round((pxW * h) / w)));
+    cluster.target?.dispose();
+    const target = new THREE.WebGLRenderTarget(pxW, pxH, { samples: 4 });
+    target.texture.colorSpace = THREE.SRGBColorSpace;
+    const prevTarget = renderer.getRenderTarget();
+    const prevColor = renderer.getClearColor(new THREE.Color());
+    const prevAlpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(temp, cam);
+    renderer.setRenderTarget(prevTarget);
+    renderer.setClearColor(prevColor, prevAlpha);
+    cluster.target = target;
+
+    // 投影平面：位置在村莊中心的深度，必要時往鏡頭方向挪到底邊貼地
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const pos = cam.position.clone().addScaledVector(dir, -500);
+    pos.addScaledVector(right, (minX + maxX) / 2).addScaledVector(up, (minY + maxY) / 2);
+    const bottomY = pos.y - (up.y * h) / 2;
+    if (bottomY < 0) pos.addScaledVector(dir, -bottomY / dir.y);
+
+    if (!cluster.impostor) {
+      const haze = { value: 0 };
+      const fogColor = new THREE.Color(config.world.fogColor);
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, fog: false, depthWrite: false });
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.haze = haze;
+        shader.uniforms.hazeColor = { value: fogColor };
+        shader.fragmentShader = shader.fragmentShader
+          .replace('void main() {', 'uniform float haze;\nuniform vec3 hazeColor;\nvoid main() {')
+          .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor, haze);');
+      };
+      mat.customProgramCacheKey = () => 'village-impostor';
+      cluster.impostor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      cluster.impostor.userData.haze = haze;
+      cluster.impostor.name = `impostor-${cluster.name ?? 'shop'}`;
+      cluster.impostor.visible = false;
+      cluster.impostor.renderOrder = -0.5; // 在天空之後、其他透明物之前
+      this.scene.add(cluster.impostor);
+    }
+    const imp = cluster.impostor;
+    imp.material.map = target.texture;
+    imp.material.needsUpdate = true;
+    imp.position.copy(pos);
+    imp.quaternion.copy(cam.quaternion);
+    imp.scale.set(w, h, 1);
+    cluster.dirty = false;
+  }
+
+  _setFull(cluster, full) {
+    cluster.full = full;
+    for (const m of cluster.intactMeshes) m.visible = full;
+    for (const g of cluster.groups) if (g.object) g.object.visible = full;
+  }
+
+  /** 每幀呼叫：依玩家距離切換完整模型／投影圖，並更新投影圖的霧化程度 */
+  updateView(playerPos) {
+    if (!this.renderer) return;
+    const lod = config.villageModels.lod;
+    for (const c of this.clusters) {
+      const d = Math.hypot(playerPos.x - c.x, playerPos.z - c.z);
+      if (c.full && d > lod.fullDetailDistance + lod.hysteresis) {
+        if (c.dirty) this._capture(c); // 被切過：重拍，遠景也顯示切過的樣子
+        this._setFull(c, false);
+      } else if (!c.full && d < lod.fullDetailDistance - lod.hysteresis) {
+        this._setFull(c, true);
+      }
+      if (!c.impostor) continue;
+      c.impostor.visible = !c.full && d < lod.maxDistance;
+      const t = THREE.MathUtils.clamp((d - lod.fullDetailDistance) / (lod.maxDistance - lod.fullDetailDistance), 0, 1);
+      c.impostor.userData.haze.value = THREE.MathUtils.lerp(lod.hazeNear, lod.hazeFar, t);
+    }
+  }
+
+  /** 玩家所在的村莊名稱（不在任何村莊內則為 null） */
+  villageAt(pos) {
+    const c = this.clusters.find((k) => k.name && Math.hypot(pos.x - k.x, pos.z - k.z) < k.radius);
+    return c ? c.name : null;
   }
 
   /** 站著的部分：包圍盒（斬擊判定）與擋路矩形（人物高度內的碰撞體） */
@@ -279,9 +442,10 @@ export class ModelBuildingSystem {
     // 站著的部分：多一個平面
     group.planes = [...group.planes, stayPlane];
     group.cuts++;
+    group.cluster.dirty = true;
     if (group.intact) {
       group.intact = false;
-      this._rebuildIntact();
+      this._rebuildIntact(group.cluster);
     } else {
       this.scene.remove(group.object);
       group.materials.forEach((m) => m.dispose());
