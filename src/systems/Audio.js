@@ -176,6 +176,14 @@ const SOUNDS = {
     s.hiss(t, { type: 'lowpass', f0: 1800, f1: 300, dur: 0.35, gain: 0.3 });
     s.tone(t, { f0: 110, f1: 45, dur: 0.25, gain: 0.25 });
   },
+  // 同伴倒下、復活
+  down: (s, t) => {
+    s.tone(t, { type: 'triangle', f0: 392, f1: 196, dur: 0.5, gain: 0.15 });
+    s.hiss(t, { type: 'lowpass', f0: 600, dur: 0.25, gain: 0.2 });
+  },
+  revive: (s, t) => {
+    [523, 784, 1047, 1319].forEach((f, i) => s.tone(t + i * 0.08, { type: 'triangle', f0: f, dur: 0.35, gain: 0.14 }));
+  },
   heal: (s, t) => {
     [659, 880, 1175].forEach((f, i) => s.tone(t + i * 0.07, { f0: f, dur: 0.4, gain: 0.12 }));
   },

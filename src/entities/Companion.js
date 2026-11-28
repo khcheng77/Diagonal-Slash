@@ -4,9 +4,13 @@ import { heightAt } from '../game/terrain.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { createCompanionModel } from './companionModels.js';
 
+/** 受傷時身體換成這個紅色發光材質（與頂點色相乘） */
+const FLASH_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#ff2a2a', emissiveIntensity: 0.7 });
+
 /**
- * 一位同伴：位置、朝向、移動與揮武器的動畫。
+ * 一位同伴：位置、朝向、移動與揮武器的動畫、血量。
  * 怎麼找目標、怎麼攻擊由 CompanionSystem 決定（依職業）。
+ * 血量歸零就倒下（躺在原地一陣子後消失），等級保留，回商店付費復活。
  */
 export class Companion {
   constructor(kind, level, slot) {
@@ -27,6 +31,20 @@ export class Companion {
     this.swing = 0; // 揮武器動畫剩餘時間
     this.walkPhase = 0;
     this.target = null;
+
+    this.hp = this.maxHp;
+    this.downed = false;
+    this.downTimer = 0; // 倒下後經過的時間
+    this.flashTimer = 0;
+    this._baseColor = null;
+  }
+
+  get maxHp() {
+    return this.def.maxHp * this.levelMultiplier;
+  }
+
+  get alive() {
+    return !this.downed;
   }
 
   /** 等級帶來的倍率 */
@@ -71,6 +89,7 @@ export class Companion {
     this.prevYaw = this.yaw;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.swing = Math.max(0, this.swing - dt);
+    this.flashTimer = Math.max(0, this.flashTimer - dt);
   }
 
   endStep(dt) {
@@ -81,6 +100,23 @@ export class Companion {
   }
 
   render(alpha) {
+    const c = config.companions;
+    // 受傷閃紅：身體暫時換成紅色發光材質（武器維持原本的共用材質）
+    const body = this.object.children[0];
+    if (this.flashTimer > 0) body.material = FLASH_MATERIAL;
+    else body.material = this.weaponPivot.children[0].material;
+
+    if (this.downed) {
+      // 往後倒下，躺一陣子後縮小消失
+      const t = Math.min(this.downTimer / 0.5, 1);
+      this.object.position.copy(this.position);
+      this.object.rotation.set(-t * Math.PI * 0.5, this.yaw, 0, 'YXZ');
+      const fade = Math.max(0, (this.downTimer - c.downedLingerTime + 0.5) / 0.5);
+      this.object.scale.setScalar(1 - Math.min(fade, 1));
+      return;
+    }
+    this.object.scale.setScalar(1);
+    this.object.rotation.x = 0;
     this.object.position.lerpVectors(this.prevPosition, this.position, alpha);
     this.object.position.y += Math.abs(Math.sin(this.walkPhase)) * 0.06;
     this.object.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;

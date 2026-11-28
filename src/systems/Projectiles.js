@@ -53,10 +53,10 @@ export class Projectiles {
 
   /**
    * @param {number} dt
-   * @param {import('../entities/Player.js').Player} player
-   * @param {(damage:number, from:THREE.Vector3) => void} onHitPlayer
+   * @param {{position: THREE.Vector3}[]} targets 可以被箭打中的對象（玩家與還站著的同伴）
+   * @param {(target: object, damage:number, from:THREE.Vector3) => void} onHit
    */
-  fixedUpdate(dt, player, onHitPlayer) {
+  fixedUpdate(dt, targets, onHit) {
     const p = config.projectile;
     for (const it of this.items) {
       if (!it.alive) continue;
@@ -67,12 +67,15 @@ export class Projectiles {
         it.alive = false;
         continue;
       }
-      const dx = it.pos.x - player.position.x;
-      const dz = it.pos.z - player.position.z;
-      const dy = it.pos.y - player.position.y;
-      if (dx * dx + dz * dz < p.hitRadius * p.hitRadius && dy > 0 && dy < 2) {
-        it.alive = false;
-        onHitPlayer(it.damage, it.pos.clone().sub(it.vel));
+      for (const target of targets) {
+        const dx = it.pos.x - target.position.x;
+        const dz = it.pos.z - target.position.z;
+        const dy = it.pos.y - target.position.y;
+        if (dx * dx + dz * dz < p.hitRadius * p.hitRadius && dy > 0 && dy < 2) {
+          it.alive = false;
+          onHit(target, it.damage, it.pos.clone().sub(it.vel));
+          break;
+        }
       }
     }
   }

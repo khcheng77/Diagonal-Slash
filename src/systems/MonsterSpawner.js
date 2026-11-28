@@ -205,9 +205,10 @@ export class MonsterSpawner {
   }
 
   /**
-   * @returns {{monster: Monster, event: object}[]} 這一步怪物產生的事件
+   * @param {object[]} allies 還站著的同伴（怪物也可能改打他們）
+   * @returns {{monster: Monster, event: object, target: object}[]} 這一步怪物產生的事件與當時的攻擊目標
    */
-  fixedUpdate(dt, player) {
+  fixedUpdate(dt, player, allies = []) {
     const m = config.monster;
     const diff = this.progression.difficulty();
     const cap = this.boss ? Math.floor(diff.maxAlive * config.boss.spawnCapFactor) : diff.maxAlive;
@@ -219,12 +220,28 @@ export class MonsterSpawner {
 
     const events = [];
     for (const monster of [...this.monsters]) {
-      const event = monster.fixedUpdate(dt, player, this.monsters);
-      if (event) events.push({ monster, event });
+      const target = this._chooseTarget(monster, player, allies);
+      const event = monster.fixedUpdate(dt, target, this.monsters);
+      if (event) events.push({ monster, event, target });
       const far = monster.position.distanceTo(player.position) > m.despawnDistance;
       if (far && !monster.isBoss) this.remove(monster);
     }
     return events;
+  }
+
+  /** 預設打玩家；有同伴明顯比玩家近時改打同伴 */
+  _chooseTarget(monster, player, allies) {
+    const p = monster.position;
+    let target = player;
+    let best = Math.hypot(player.position.x - p.x, player.position.z - p.z) * config.monster.targetCompanionFactor;
+    for (const a of allies) {
+      const d = Math.hypot(a.position.x - p.x, a.position.z - p.z);
+      if (d < best) {
+        best = d;
+        target = a;
+      }
+    }
+    return target;
   }
 
   /** 把半徑內的怪物往外推（升級震波）；Boss 不受影響 */

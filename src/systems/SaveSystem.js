@@ -43,9 +43,11 @@ export function loadProgress() {
       if (config.companions.types[k] && isNum(lv) && lv >= 1) companions[k] = Math.min(Math.floor(lv), config.companions.maxLevel);
     }
   }
+  const downed = Array.isArray(d.downed) ? d.downed.filter((k) => companions[k]) : [];
   return {
     gold: isNum(d.gold) ? Math.max(0, Math.floor(d.gold)) : 0,
     companions,
+    downed,
     level: Math.min(Math.max(Math.floor(d.level), 1), config.progression.maxLevel),
     xp: Math.max(0, d.xp),
     totalXp: Math.max(0, d.totalXp),

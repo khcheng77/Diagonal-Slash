@@ -32,6 +32,7 @@ import { PauseMenu } from '../ui/PauseMenu.js';
 import { ShopMenu } from '../ui/ShopMenu.js';
 import { GoldPopups } from '../ui/GoldPopups.js';
 import { Compass } from '../ui/Compass.js';
+import { PartyPanel } from '../ui/PartyPanel.js';
 import { Economy } from '../systems/Economy.js';
 import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
@@ -120,7 +121,9 @@ export class Game {
       progression: this.progression,
       dust: this.dust,
       sfx: this.sfx,
+      onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回商店可以復活'], 'red'),
     });
+    this.party = new PartyPanel();
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
@@ -198,7 +201,7 @@ export class Game {
     this.player.position.set(p.x, 0, p.z);
     this.player.prevPosition.copy(this.player.position);
     this.economy.gold = p.gold;
-    this.companions.restore(p.companions);
+    this.companions.restore(p.companions, p.downed);
     return true;
   }
 
@@ -213,6 +216,7 @@ export class Game {
       playTime: this.playTime,
       gold: this.economy.gold,
       companions: this.companions.levels,
+      downed: this.companions.downedKinds,
       x: this.player.position.x,
       z: this.player.position.z,
     });
@@ -278,11 +282,24 @@ export class Game {
         kind,
         level: this.companions.levelOf(kind),
         price: this.companions.priceOf(kind),
+        downed: this.companions.isDowned(kind),
+        revivePrice: this.companions.revivePriceOf(kind),
       })),
     };
   }
 
   buyCompanion(kind) {
+    const name = config.companions.types[kind].name;
+    // 倒下的同伴：付費復活
+    if (this.companions.isDowned(kind)) {
+      if (!this.economy.spend(this.companions.revivePriceOf(kind))) return this.sfx.play('denied');
+      this.companions.revive(kind);
+      this.sfx.play('revive');
+      this.saveNow();
+      this.shopMenu.render(this._shopState());
+      this.banner.show(`${name} 復活了！`);
+      return;
+    }
     const price = this.companions.priceOf(kind);
     if (price == null || !this.economy.spend(price)) {
       this.sfx.play('denied');
@@ -292,7 +309,6 @@ export class Game {
     this.sfx.play('buy');
     this.saveNow();
     this.shopMenu.render(this._shopState());
-    const name = config.companions.types[kind].name;
     this.banner.show(level === 1 ? `${name} 加入隊伍！` : `${name} 升到 Lv ${level}`);
   }
 
@@ -304,13 +320,13 @@ export class Game {
     const dmg = (this.progression.slashStats().damage * (def.damageRatio ?? 0) * mult).toFixed(1);
     switch (kind) {
       case 'wizard':
-        return `火球傷害 ${dmg}（爆炸範圍 ${def.blastRadius}m）`;
+        return `生命 ${Math.round(def.maxHp * mult)}，火球傷害 ${dmg}（爆炸範圍 ${def.blastRadius}m）`;
       case 'priest':
-        return `每秒回血 ${(def.regenPerSecond * mult).toFixed(1)}，每 ${def.healInterval} 秒治療 ${Math.round(def.healFraction * mult * 100)}%`;
+        return `生命 ${Math.round(def.maxHp * mult)}，你與同伴每秒回血 ${(def.regenPerSecond * mult).toFixed(1)}，每 ${def.healInterval} 秒治療 ${Math.round(def.healFraction * mult * 100)}%`;
       case 'hero':
-        return `攻擊力 ${dmg}，你的斬擊傷害 +${Math.round(def.auraDamage * mult * 100)}%`;
+        return `生命 ${Math.round(def.maxHp * mult)}，攻擊力 ${dmg}，你的斬擊傷害 +${Math.round(def.auraDamage * mult * 100)}%`;
       default:
-        return `攻擊力 ${dmg}`;
+        return `生命 ${Math.round(def.maxHp * mult)}，攻擊力 ${dmg}`;
     }
   }
 
@@ -370,13 +386,15 @@ export class Game {
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
     this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
 
-    const events = this.spawner.fixedUpdate(dt, this.player);
+    const events = this.spawner.fixedUpdate(dt, this.player, this.companions.alive);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
     }
     this.director.handleEvents(events);
-    this.projectiles.fixedUpdate(dt, this.player, (damage, from) => this.director.hurtPlayer(damage, from.x, from.z));
+    this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive], (target, damage, from) =>
+      this.director.hurt(target, damage, from.x, from.z),
+    );
     this.director.fixedUpdate(dt);
     if (this.player.hp <= 0) this.onPlayerDeath();
 
@@ -452,6 +470,7 @@ export class Game {
     this.levelUpFx.play();
     this.cameraFollow.addTrauma(p.trauma);
     this.hud.pulseLevel();
+    this.companions.healAll();
     this.sfx.play('levelup');
     this.director.onLevelUp(prog.level);
 
@@ -505,6 +524,7 @@ export class Game {
 
     this.goldPopups.update(frameDt, this.camera);
     this.compass.update(this.shops.nearest(this.player.position));
+    this.party.update([...this.companions.members.values()]);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({

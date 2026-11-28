@@ -36,13 +36,13 @@ export class ShopMenu {
   }
 
   /**
-   * @param {{gold:number, items:{kind:string, level:number, price:number|null}[]}} state
+   * @param {{gold:number, items:{kind:string, level:number, price:number|null, downed:boolean, revivePrice:number}[]}} state
    */
   render(state) {
     this.goldEl.textContent = String(state.gold);
     const max = config.companions.maxLevel;
     this.list.replaceChildren(
-      ...state.items.map(({ kind, level, price }) => {
+      ...state.items.map(({ kind, level, price, downed, revivePrice }) => {
         const def = config.companions.types[kind];
         const row = document.createElement('div');
         row.className = 'shop-item';
@@ -51,7 +51,7 @@ export class ShopMenu {
         row.innerHTML = `
           <div class="shop-swatch" style="background:${def.color}"></div>
           <div class="shop-info">
-            <div class="shop-name">${def.name}<span class="shop-level">${level === 0 ? '未雇用' : `Lv ${level}${level >= max ? '（滿級）' : ''}`}</span></div>
+            <div class="shop-name">${def.name}<span class="shop-level">${level === 0 ? '未雇用' : `Lv ${level}${level >= max ? '（滿級）' : ''}`}</span>${downed ? '<span class="shop-downed">倒下</span>' : ''}</div>
             <div class="shop-role">${def.role}</div>
             <div class="shop-stat">${info}${level > 0 && level < max ? `<br>升級後：${this.handlers.describe(kind, nextLevel)}` : ''}</div>
           </div>
@@ -59,7 +59,13 @@ export class ShopMenu {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'shop-buy';
-        if (price == null) {
+        if (downed) {
+          // 倒下：只能復活（復活後才能再升級）
+          btn.classList.add('revive');
+          btn.innerHTML = `復活<br><i class="coin"></i> ${revivePrice}`;
+          btn.disabled = state.gold < revivePrice;
+          btn.addEventListener('click', () => this.handlers.onBuy(kind));
+        } else if (price == null) {
           btn.textContent = '滿級';
           btn.disabled = true;
         } else {

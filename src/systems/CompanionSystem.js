@@ -18,7 +18,8 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
  * - 神官：留在玩家身邊，持續回血並定時大量治療
  * - 勇者：強力近戰；在場時玩家斬擊傷害提高
  *
- * 同伴不會受傷；造成的擊殺透過 combat.damageMonster 處理（一樣會一刀兩段，經驗與金幣歸玩家）。
+ * 同伴有血量：怪物、箭、Boss 重踏都打得到；血量歸零就倒下（等級保留），回商店付費復活。
+ * 造成的擊殺透過 combat.damageMonster 處理（一樣會一刀兩段，經驗與金幣歸玩家）。
  */
 export class CompanionSystem {
   /**
@@ -31,8 +32,8 @@ export class CompanionSystem {
    * @param {import('./DustParticles.js').DustParticles} deps.dust
    * @param {import('./Audio.js').Sfx} deps.sfx
    */
-  constructor({ scene, player, spawner, combat, progression, dust, sfx }) {
-    Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx });
+  constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned }) {
+    Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** @type {Map<string, Companion>} */
     this.members = new Map();
     this.healTimer = 0;
@@ -44,6 +45,21 @@ export class CompanionSystem {
 
   levelOf(kind) {
     return this.members.get(kind)?.level ?? 0;
+  }
+
+  /** 還站著的同伴（怪物的攻擊目標候選） */
+  get alive() {
+    return [...this.members.values()].filter((m) => m.alive);
+  }
+
+  isDowned(kind) {
+    return !!this.members.get(kind)?.downed;
+  }
+
+  /** 復活價格 */
+  revivePriceOf(kind) {
+    const c = config.companions;
+    return Math.round(c.types[kind].price * c.reviveCostFactor * this.levelOf(kind));
   }
 
   /** 雇用（等級 0 → 1）或升級的價格；已滿級回傳 null */
@@ -60,15 +76,20 @@ export class CompanionSystem {
     const member = this.members.get(kind);
     if (member) {
       member.level = Math.min(member.level + 1, config.companions.maxLevel);
+      member.hp = member.maxHp; // 升級順便補滿
       return member.level;
     }
     this._add(kind, 1);
     return 1;
   }
 
-  /** 讀檔時直接設定成員與等級 */
-  restore(levels) {
-    for (const [kind, lv] of Object.entries(levels)) if (!this.members.has(kind)) this._add(kind, lv);
+  /** 讀檔時直接設定成員、等級與倒下狀態 */
+  restore(levels, downed = []) {
+    for (const [kind, lv] of Object.entries(levels)) {
+      if (this.members.has(kind)) continue;
+      this._add(kind, lv, false);
+      if (downed.includes(kind)) this._setDowned(this.members.get(kind), true);
+    }
   }
 
   /** 存檔用：{ 職業: 等級 } */
@@ -76,14 +97,72 @@ export class CompanionSystem {
     return Object.fromEntries([...this.members].map(([k, m]) => [k, m.level]));
   }
 
-  _add(kind, level) {
+  /** 存檔用：倒下中的職業 */
+  get downedKinds() {
+    return [...this.members.values()].filter((m) => m.downed).map((m) => m.kind);
+  }
+
+  /** 在商店復活：回滿血，出現在玩家身邊 */
+  revive(kind) {
+    const m = this.members.get(kind);
+    if (!m?.downed) return false;
+    m.downed = false;
+    m.downTimer = 0;
+    m.hp = m.maxHp;
+    m.target = null;
+    const h = this._home(m);
+    m.placeAt(h.x, h.z);
+    if (!m.object.parent) this.scene.add(m.object);
+    this.dust.burst(m.position.x, m.position.y + 0.3, m.position.z, 0.6, 14, 0.6);
+    return true;
+  }
+
+  /** 受到傷害；回傳是否真的扣血 */
+  hurt(m, damage, fromX, fromZ, extraKnockback = 0) {
+    if (!m || m.downed) return false;
+    m.hp = Math.max(0, m.hp - damage);
+    m.flashTimer = config.companions.hurtFlashTime;
+    const dx = m.position.x - fromX;
+    const dz = m.position.z - fromZ;
+    const len = Math.hypot(dx, dz) || 1;
+    const push = 4 + extraKnockback;
+    m.velocity.x += (dx / len) * push;
+    m.velocity.z += (dz / len) * push;
+    this.sfx.play('hit');
+    if (m.hp <= 0) this._setDowned(m, false);
+    return true;
+  }
+
+  /** 全部回滿血（玩家升級時） */
+  healAll() {
+    for (const m of this.alive) m.hp = m.maxHp;
+  }
+
+  _setDowned(m, silent) {
+    m.downed = true;
+    m.hp = 0;
+    m.target = null;
+    m.velocity.set(0, 0, 0);
+    if (silent) {
+      // 讀檔時已經倒下：不顯示倒地動畫
+      m.downTimer = Infinity;
+      this.scene.remove(m.object);
+      return;
+    }
+    m.downTimer = 0;
+    this.dust.burst(m.position.x, m.position.y + 0.2, m.position.z, 0.8, 16, 0.6);
+    this.sfx.play('down');
+    this.onDowned?.(m);
+  }
+
+  _add(kind, level, effect = true) {
     const slot = Object.keys(config.companions.types).indexOf(kind);
     const m = new Companion(kind, level, slot);
     const home = this._home(m);
     m.placeAt(home.x, home.z);
     this.members.set(kind, m);
     this.scene.add(m.object);
-    this.dust.burst(m.position.x, m.position.y + 0.3, m.position.z, 0.6, 14, 0.6);
+    if (effect) this.dust.burst(m.position.x, m.position.y + 0.3, m.position.z, 0.6, 14, 0.6);
   }
 
   /** 待命位置：圍繞在玩家身後的半圈 */
@@ -113,6 +192,12 @@ export class CompanionSystem {
     const c = config.companions;
     const p = this.player.position;
     for (const m of this.members.values()) {
+      if (m.downed) {
+        // 倒下：躺一陣子後從場景移除（等級保留，回商店復活）
+        m.downTimer += dt;
+        if (m.downTimer > c.downedLingerTime && m.object.parent) this.scene.remove(m.object);
+        continue;
+      }
       m.beginStep(dt);
       const toPlayer = Math.hypot(m.position.x - p.x, m.position.z - p.z);
       if (toPlayer > c.teleportDistance) {
@@ -219,19 +304,21 @@ export class CompanionSystem {
     this.sfx.play('fire');
   }
 
-  /** 神官：留在玩家身邊回血 */
+  /** 神官：留在玩家身邊，幫玩家與還站著的同伴回血 */
   _priest(dt, m) {
     this._returnHome(dt, m);
     m.face(dt, this.player.position.x, this.player.position.z);
     const player = this.player;
     if (player.hp <= 0) return;
     const mult = m.levelMultiplier;
-    player.hp = Math.min(player.maxHp, player.hp + m.def.regenPerSecond * mult * dt);
+    // 對象：玩家（hp/maxHp）與同伴（hp/maxHp getter）
+    const targets = [player, ...this.alive];
+    for (const t of targets) t.hp = Math.min(t.maxHp, t.hp + m.def.regenPerSecond * mult * dt);
     this.healTimer += dt;
     if (this.healTimer >= m.def.healInterval) {
       this.healTimer = 0;
-      if (player.hp < player.maxHp) {
-        player.hp = Math.min(player.maxHp, player.hp + player.maxHp * m.def.healFraction * mult);
+      if (targets.some((t) => t.hp < t.maxHp)) {
+        for (const t of targets) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * m.def.healFraction * mult);
         m.swing = 0.3;
         this._playHealRing();
         this.sfx.play('heal');
@@ -342,7 +429,7 @@ export class CompanionSystem {
   // ---------- 繪製 ----------
 
   render(alpha) {
-    for (const m of this.members.values()) m.render(alpha);
+    for (const m of this.members.values()) if (m.object.parent) m.render(alpha);
     this.balls.forEach((b, i) => {
       if (!b.alive) return this.fireballs.setMatrixAt(i, ZERO);
       _v.lerpVectors(b.prev, b.pos, alpha);

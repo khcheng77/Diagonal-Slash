@@ -32,16 +32,22 @@ export class EncounterDirector {
     return true;
   }
 
-  /** @param {{monster: import('../entities/Monster.js').Monster, event: object}[]} events */
+  /** 打中玩家或同伴 */
+  hurt(target, damage, fromX, fromZ, extraKnockback = 0) {
+    if (target === this.game.player) return this.hurtPlayer(damage, fromX, fromZ, extraKnockback);
+    return this.game.companions.hurt(target, damage, fromX, fromZ, extraKnockback);
+  }
+
+  /** @param {{monster: import('../entities/Monster.js').Monster, event: object, target: object}[]} events */
   handleEvents(events) {
     const g = this.game;
-    for (const { monster, event } of events) {
+    for (const { monster, event, target } of events) {
       switch (event.type) {
         case 'melee':
-          this.hurtPlayer(event.damage, monster.position.x, monster.position.z);
+          this.hurt(target ?? g.player, event.damage, monster.position.x, monster.position.z);
           break;
         case 'shoot': {
-          const p = g.player.position;
+          const p = (target ?? g.player).position;
           _target.set(p.x, p.y + 1.1, p.z);
           g.projectiles.fire(event.from, _target, monster.damage);
           g.sfx.play('bow');
@@ -55,8 +61,11 @@ export class EncounterDirector {
           break;
         case 'slam': {
           const b = config.boss;
-          const d = Math.hypot(g.player.position.x - event.x, g.player.position.z - event.z);
-          if (d <= event.radius) this.hurtPlayer(event.damage, event.x, event.z, b.slamKnockback);
+          // 重踏打中範圍內的玩家與所有同伴
+          for (const t of [g.player, ...g.companions.alive]) {
+            const d = Math.hypot(t.position.x - event.x, t.position.z - event.z);
+            if (d <= event.radius) this.hurt(t, event.damage, event.x, event.z, b.slamKnockback);
+          }
           g.dust.burst(event.x, heightAt(event.x, event.z) + 0.2, event.z, event.radius * 0.8, 50, 1.6);
           g.cameraFollow.addTrauma(b.slamTrauma);
           g.sfx.play('slam');

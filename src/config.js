@@ -126,6 +126,8 @@ export const config = {
     xp: 10, // 基礎經驗值（乘上各種類的 xpMultiplier）
     radius: 0.5, // 碰撞半徑（彼此推擠用，乘上體型）
     separationStrength: 5,
+    // 怪物的攻擊目標：同伴比玩家近到「玩家距離 × 此倍率」以內時，改打同伴
+    targetCompanionFactor: 0.75,
     hitKnockback: 6, // 被砍但沒死時往後退的速度
     hitFlashTime: 0.12,
     bobHeight: 0.08, // 走路上下彈跳
@@ -270,12 +272,16 @@ export const config = {
     followDistance: 2.6, // 待命時圍在玩家身邊的距離
     aggroRange: 11, // 以玩家為中心，這個範圍內的敵人才會被同伴攻擊
     leashDistance: 16, // 離玩家太遠就回來
+    reviveCostFactor: 0.25, // 復活價格 = 雇用價格 × 此值 × 等級（設成 0 就是免費復活）
+    downedLingerTime: 2.5, // 倒下後躺在原地多久才消失（秒）
+    hurtFlashTime: 0.2,
     teleportDistance: 40, // 卡住太遠直接傳回玩家身邊
     types: {
       warrior: {
         name: '大劍戰士',
         role: '衝向敵人，大劍橫掃前方，一次打中多隻',
         price: 120,
+        maxHp: 120, // Lv1 的血量（乘上等級加成）
         color: '#8a5a3a',
         speed: 5,
         attackRange: 2.2,
@@ -288,6 +294,7 @@ export const config = {
         name: '盜賊',
         role: '動作很快，連續刺擊單一目標，優先處理弓手',
         price: 100,
+        maxHp: 70,
         color: '#3d3d4a',
         speed: 7,
         attackRange: 1.5,
@@ -298,6 +305,7 @@ export const config = {
         name: '巫師',
         role: '待在你身邊，朝遠處的敵人丟火球，範圍爆炸',
         price: 200,
+        maxHp: 60,
         color: '#4a3a9a',
         speed: 5,
         attackRange: 12,
@@ -310,6 +318,7 @@ export const config = {
         name: '神官',
         role: '持續幫你回血，每隔一段時間大量治療',
         price: 180,
+        maxHp: 70,
         color: '#e8e2cf',
         speed: 5,
         regenPerSecond: 1.2, // 每秒回血（乘上等級加成）
@@ -320,6 +329,7 @@ export const config = {
         name: '勇者',
         role: '強力近戰，並讓你的斬擊傷害提高',
         price: 500,
+        maxHp: 150,
         color: '#d9b23a',
         speed: 6,
         attackRange: 2.3,
