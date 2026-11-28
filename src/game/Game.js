@@ -633,7 +633,7 @@ export class Game {
     this.compass.update('shop', shop && { ...shop, label: '商店' });
     this.compass.update('village', this._nearestVillage());
     this.party.update([...this.companions.members.values()]);
-    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village);
+    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({

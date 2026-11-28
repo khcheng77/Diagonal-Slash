@@ -1,9 +1,9 @@
 import { config } from '../config.js';
 
 /**
- * 小地圖：村莊（圓點＋名稱）與玩家（朝向箭頭）。
+ * 小地圖：村莊（圓點＋名稱）、區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後變灰）與玩家（朝向箭頭）。
  * 鏡頭方位固定（畫面上方 = 世界 -z），所以地圖不用旋轉：世界 x → 右、世界 z → 下。
- * 村莊是靜態的，先畫在離屏 canvas；每 updateInterval 秒只重畫玩家標記。
+ * 村莊是靜態的，先畫在離屏 canvas；每 updateInterval 秒只重畫巢穴與玩家標記。
  * 不攔截指標事件（手機上蓋在斬擊區也不影響操作）。
  */
 export class Minimap {
@@ -103,13 +103,46 @@ export class Minimap {
     }
   }
 
+  /** 巢穴：紅色菱形；開戰中閃爍放大、已擊敗（等待重生）變灰 */
+  _drawLairs(lairs, state) {
+    const m = config.minimap;
+    const ctx = this.ctx;
+    const base = Math.max(5, m.lairSize * (this.css / m.size));
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(20, 0, 0, 0.85)';
+    lairs.forEach((l, i) => {
+      const st = state[i];
+      const [x, y] = this._toMap(l.x, l.z, 4);
+      const r = st === 'E' ? base * 1.45 : base;
+      ctx.fillStyle = st === 'd' ? m.lairDefeatedColor : st === 'E' || st === 'e' ? m.lairEngagedColor : m.lairColor;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y);
+      ctx.lineTo(x, y + r);
+      ctx.lineTo(x - r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (st === 'd') {
+        // 打叉：已擊敗
+        ctx.beginPath();
+        ctx.moveTo(x - r * 0.45, y - r * 0.45);
+        ctx.lineTo(x + r * 0.45, y + r * 0.45);
+        ctx.moveTo(x + r * 0.45, y - r * 0.45);
+        ctx.lineTo(x - r * 0.45, y + r * 0.45);
+        ctx.stroke();
+      }
+    });
+  }
+
   /**
    * @param {number} dt 實際經過秒數
    * @param {{x:number, z:number}} pos 玩家位置
    * @param {number} yaw 玩家朝向（atan2(dx, dz)）
    * @param {string|null} currentVillage 目前所在的村莊名稱
+   * @param {{x:number, z:number, monster: object|null, respawnTimer: number}[]} lairs 區域魔王巢穴狀態
    */
-  update(dt, pos, yaw, currentVillage) {
+  update(dt, pos, yaw, currentVillage, lairs = []) {
     if (currentVillage !== this._current) {
       this._current = currentVillage;
       this._drawBase(currentVillage);
@@ -118,8 +151,10 @@ export class Minimap {
     this._timer -= dt;
     if (this._timer > 0 && this._px >= 0) return;
     this._timer = config.minimap.updateInterval;
+    this._blink = !this._blink;
     const [x, y] = this._toMap(pos.x, pos.z, 5);
-    const key = Math.round(x * 4) * 10000 + Math.round(y * 4) + Math.round(yaw * 8) * 1e8;
+    const lairState = lairs.map((l) => (l.respawnTimer > 0 ? 'd' : l.monster?.engaged ? (this._blink ? 'E' : 'e') : 'a')).join('');
+    const key = `${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(yaw * 8)},${lairState}`;
     if (key === this._px) return;
     this._px = key;
 
@@ -129,6 +164,7 @@ export class Minimap {
     ctx.clearRect(0, 0, this.el.width, this.el.height);
     ctx.drawImage(this.base, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this._drawLairs(lairs, lairState);
     // 玩家：朝向箭頭（世界方向 (sin yaw, cos yaw) → 地圖 (x 右, z 下)）
     const size = Math.max(7, s / 14);
     ctx.translate(x, y);

@@ -77,7 +77,7 @@ npm run build    # 產出 dist/
 - 冒險者公會：起始村莊（`VILLAGES[0]`）裡 `guild: true` 的建築（不可破壞），`systems/GuildSystem.js` 算出門口的醒來位置並掛招牌（Sprite）。
 - 音效全部在 `systems/Audio.js` 用 Web Audio 合成；AudioContext 在第一次觸控／按鍵時才建立（避免自動播放警告）。新增音效：在 SOUNDS 加一個配方，呼叫 `game.sfx.play(name)`。
 - 背景音樂：`public/assets/music/`（使用者提供，已重新編碼成 128 kbps）：平常 `steel_against_the_sky.mp3`、Boss 戰 `crown_of_broken_blades.mp3`（`config.audio.music.tracks`）。`Game.render` 依 `spawner.boss` 呼叫 `sfx.setMusic('boss'|'main')` 交叉淡入淡出；Boss 曲每次從頭播，主曲從停下處接著播。新增曲目時加進 tracks 再呼叫 `setMusic`。`Sfx` 在解鎖 AudioContext 時為每首曲子建一個 `<audio>`（loop）＋`createMediaElementSource`＋自己的 GainNode（手機 Safari 要在使用者操作中先播過一次才能之後切換，所以解鎖時每首都先播一下再停），音量一律走 GainNode（手機 Safari 不理會 `audio.volume`）；暫停時壓低（`setDucked`），切到背景時停播。數值在 `config.audio.music`，玩家設定多一個 `musicVolume`（選填欄位）。
-- 小地圖（`ui/Minimap.js`）：範圍自動涵蓋所有村莊（`config.minimap.margin`），玩家走出範圍時貼邊。鏡頭方位固定（畫面上方 = 世界 -z），地圖不旋轉。村莊畫在離屏 canvas（只在進出村莊時重畫），每 `updateInterval` 秒重畫玩家箭頭。桌機在左下、手機在右側指引箭頭下方，不攔截觸控。
+- 小地圖（`ui/Minimap.js`）：範圍自動涵蓋所有村莊（`config.minimap.margin`），玩家走出範圍時貼邊。鏡頭方位固定（畫面上方 = 世界 -z），地圖不旋轉。村莊畫在離屏 canvas（只在進出村莊時重畫），每 `updateInterval` 秒重畫區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後灰色打叉，讀 `spawner.lairs`）與玩家箭頭。桌機在左下、手機在右側指引箭頭下方，不攔截觸控。
 - 橫幅（`ui/Banner.js`）會排隊，連續觸發時依序播放。
 - 存檔：`systems/SaveSystem.js`，進度與設定分兩個 localStorage key（「重新開始」只清進度）。所有讀寫包 try/catch；讀取時驗證欄位，格式或 `config.save.version` 不符就當作沒有存檔。改存檔格式時遞增 version。
 - 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。

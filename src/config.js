@@ -334,6 +334,10 @@ export const config = {
     labelColor: '#f6ecd2',
     playerColor: '#7fd3ff',
     villageMinRadius: 3.5, // 村莊圓點最小半徑（px）
+    lairColor: '#e0443a', // 區域魔王巢穴（菱形）
+    lairEngagedColor: '#ff7a5c', // 開戰中（閃爍）
+    lairDefeatedColor: 'rgba(150, 150, 150, 0.6)', // 已擊敗、等待重生
+    lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
   },
 
   // 玩家倒下：畫面漸暗 → 在起始村莊的冒險者公會門口醒來 → 畫面漸亮
