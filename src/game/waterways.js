@@ -4,7 +4,8 @@ import { baseHeight, smoothstep } from './baseTerrain.js';
 
 /**
  * 河流、道路與橋（純資料＋查詢，決定性）：
- * - 河流：控制點 → Catmull-Rom 取樣成折線；水位沿河取地形移動平均、從高處往低處只降不升，
+ * - 河流：控制點 → Catmull-Rom 取樣成折線；水位沿河取地形移動平均、往下游只降不升，
+ *   支流在匯流處接上主流的水位，
  *   地形在河道內挖成河床、兩側接成河岸斜坡（carvedHeight）。
  * - 道路：同樣取樣成折線；只畫在地面上（WaterwaySystem），植被避開。
  * - 橋：道路與河流相交處自動產生；橋面高度由兩端橋頭地面決定，中央不夠高就拱起來。
@@ -68,15 +69,15 @@ const RC = W.river;
 
 // ---------- 河流 ----------
 
-/** @type {{name:string, halfWidth:number, pts:{x:number,z:number}[], level:number[]}[]} */
-export const rivers = W.rivers.map((def) => {
-  let pts = samplePath(def.points, RC.sampleStep);
-  let raw = pts.map((p) => baseHeight(p.x, p.z));
-  // 從高的一端往低的一端流
-  if (raw[0] < raw[raw.length - 1]) {
-    pts = pts.reverse();
-    raw = raw.reverse();
-  }
+/**
+ * 河流：控制點從源頭寫到下游。支流（joins: 另一條河的名字）要寫在主流之後，
+ * 最後一點落在主流上；主流在匯流點之後的水位會降到不高於支流，支流末段再降到主流水位。
+ * @type {{name:string, halfWidth:number, pts:{x:number,z:number}[], level:number[], joins:object|null, wetTo:number}[]}
+ */
+export const rivers = [];
+for (const def of W.rivers) {
+  const pts = samplePath(def.points, RC.sampleStep);
+  const raw = pts.map((p) => baseHeight(p.x, p.z));
   const k = Math.max(1, Math.round(RC.levelSmoothing / RC.sampleStep / 2));
   const smooth = raw.map((_, i) => {
     let sum = 0;
@@ -90,11 +91,42 @@ export const rivers = W.rivers.map((def) => {
   const level = [];
   let cur = Infinity;
   for (const h of smooth) {
-    cur = Math.min(cur, h); // 只降不升
+    cur = Math.min(cur, h); // 往下游只降不升
     level.push(cur - RC.levelDrop);
   }
-  return { name: def.name, halfWidth: def.width / 2, pts, level };
-});
+  const joins = def.joins ? rivers.find((r) => r.name === def.joins) : null;
+  let wetTo = pts.length;
+  if (joins) {
+    // 匯流處：主流從匯流點往下游的水位不能高於支流的水位（水往低處流），
+    // 支流最後一段再平順降到主流的水位，兩邊水面接得起來
+    const end = pts[pts.length - 1];
+    let best = Infinity;
+    let ji = 0;
+    joins.pts.forEach((p, i) => {
+      const d = Math.hypot(p.x - end.x, p.z - end.z);
+      if (d < best) {
+        best = d;
+        ji = i;
+      }
+    });
+    const tribEnd = level[level.length - 1];
+    for (let i = ji; i < joins.level.length; i++) joins.level[i] = Math.min(joins.level[i], tribEnd);
+    const lj = joins.level[ji];
+    const ramp = Math.min(level.length, Math.round(RC.joinRamp / RC.sampleStep));
+    for (let i = level.length - ramp; i < level.length; i++) {
+      const t = (i - (level.length - ramp) + 1) / ramp;
+      level[i] = Math.min(level[i], level[i] + (lj - level[i]) * t);
+    }
+    // 水面只畫到主流的岸邊為止（避免兩層半透明水面重疊）
+    while (wetTo > 1) {
+      const p = pts[wetTo - 1];
+      const near = joins.pts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < joins.halfWidth * 0.8);
+      if (!near) break;
+      wetTo--;
+    }
+  }
+  rivers.push({ name: def.name, halfWidth: def.width / 2, pts, level, joins, wetTo });
+}
 
 const riverGrid = new SegmentGrid();
 for (const river of rivers) {

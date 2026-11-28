@@ -38,7 +38,7 @@ export class WaterwaySystem {
       const w = river.halfWidth + 0.8; // 稍微伸進河岸，邊緣不會露縫
       let along = 0;
       const base = positions.length / 3;
-      for (let i = 0; i < pts.length; i++) {
+      for (let i = 0; i < river.wetTo; i++) {
         const a = pts[Math.max(0, i - 1)];
         const b = pts[Math.min(pts.length - 1, i + 1)];
         const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
