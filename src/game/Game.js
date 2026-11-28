@@ -40,7 +40,7 @@ import { GuildSystem } from '../systems/GuildSystem.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
-import { waterDepthAt } from './terrain.js';
+import { resolveWater, inWater, crossesWater } from './waterways.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 const NO_MOVE = { x: 0, z: 0 };
@@ -83,8 +83,12 @@ export class Game {
     this.buildings = assets.village
       ? new ModelBuildingSystem(this.scene, this.dust, assets.village)
       : new BuildingSystem(this.scene, this.dust);
-    this.spawner.isBlocked = (x, z) =>
-      this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z) || waterDepthAt(x, z) > 0; // 不在河裡生成
+    // 生成點：不在建築、樹、河裡，也不能隔著河（cx, cz 是參考點：玩家或 Boss）
+    this.spawner.isBlocked = (x, z, cx, cz) =>
+      this.buildings.isBlocked(x, z) ||
+      this.chunks.isBlocked(x, z) ||
+      inWater(x, z, 1) ||
+      (cx !== undefined && crossesWater(cx, cz, x, z));
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
     this.projectiles = new Projectiles(this.scene);
@@ -190,6 +194,7 @@ export class Game {
       // 讀檔位置可能剛好在樹或建築裡：推出來
       this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
       this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
+      resolveWater(this.player.position, this.player.position.clone(), config.village.collisionRadius); // 舊存檔可能在河裡
       this.player.prevPosition.copy(this.player.position);
     }
     this.player.render(1);
@@ -431,11 +436,13 @@ export class Game {
     this.player.fixedUpdate(dt, move);
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
     this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
+    resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
 
     const events = this.spawner.fixedUpdate(dt, this.player, this.companions.alive);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
+      resolveWater(m.position, m.prevPosition, config.monster.radius * m.size);
     }
     this.director.handleEvents(events);
     this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive], (target, damage, from) =>
@@ -451,9 +458,10 @@ export class Game {
       if (village) this.banner.show(village);
       this._village = village;
     }
-    this.companions.fixedUpdate(dt, (pos, r) => {
+    this.companions.fixedUpdate(dt, (pos, r, prev) => {
       this.buildings.resolveCircle(pos, r);
       this.chunks.resolveCircle(pos, r);
+      if (prev) resolveWater(pos, prev, r);
     });
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);

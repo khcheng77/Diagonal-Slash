@@ -1,5 +1,4 @@
-import { carvedHeight, bridgeDeckAt, riverAt } from './waterways.js';
-import { config } from '../config.js';
+import { carvedHeight, bridgeDeckAt } from './waterways.js';
 
 export { flatMask, forestAt } from './baseTerrain.js';
 
@@ -14,19 +13,6 @@ export const terrainHeight = carvedHeight;
 
 export function heightAt(x, z) {
   return bridgeDeckAt(x, z) ?? carvedHeight(x, z);
-}
-
-/** 某點的水深（在橋上或不在河裡是 0） */
-export function waterDepthAt(x, z) {
-  const r = riverAt(x, z);
-  if (!r || r.d > r.halfWidth + 1) return 0;
-  return Math.max(0, r.level - heightAt(x, z));
-}
-
-/** 涉水時的移動速度倍率 */
-export function wadeFactor(x, z) {
-  const rc = config.waterways.river;
-  return waterDepthAt(x, z) > rc.wadeDepth ? rc.slowdown : 1;
 }
 
 function normalOf(fn, x, z, out) {

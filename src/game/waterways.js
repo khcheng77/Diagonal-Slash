@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { baseHeight, smoothstep } from './baseTerrain.js';
+import { samplePath, segDist2, SegmentGrid } from '../utils/polyline.js';
 
 /**
  * 河流、道路與橋（純資料＋查詢，決定性）：
@@ -12,58 +13,6 @@ import { baseHeight, smoothstep } from './baseTerrain.js';
  * 查詢用 32 公尺的格子索引，只檢查附近的線段。
  */
 
-const CELL = 32;
-const EMPTY = [];
-
-function samplePath(points, step) {
-  const curve = new THREE.CatmullRomCurve3(
-    points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
-    false,
-    'centripetal',
-  );
-  const n = Math.max(2, Math.ceil(curve.getLength() / step));
-  return curve.getSpacedPoints(n).map((p) => ({ x: p.x, z: p.z }));
-}
-
-/** 線段的格子索引：每格記下「影響範圍（pad）碰得到這格」的線段 */
-class SegmentGrid {
-  constructor() {
-    this.cells = new Map();
-  }
-
-  add(seg, pad) {
-    const x0 = Math.floor((Math.min(seg.ax, seg.bx) - pad) / CELL);
-    const x1 = Math.floor((Math.max(seg.ax, seg.bx) + pad) / CELL);
-    const z0 = Math.floor((Math.min(seg.az, seg.bz) - pad) / CELL);
-    const z1 = Math.floor((Math.max(seg.az, seg.bz) + pad) / CELL);
-    for (let i = x0; i <= x1; i++) {
-      for (let j = z0; j <= z1; j++) {
-        const key = i * 100003 + j;
-        let list = this.cells.get(key);
-        if (!list) this.cells.set(key, (list = []));
-        list.push(seg);
-      }
-    }
-  }
-
-  query(x, z) {
-    return this.cells.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) ?? EMPTY;
-  }
-}
-
-/** 點到線段：回傳距離平方，參數 t 寫入 out.t */
-function segDist2(seg, x, z, out) {
-  const dx = seg.bx - seg.ax;
-  const dz = seg.bz - seg.az;
-  const len2 = dx * dx + dz * dz || 1;
-  let t = ((x - seg.ax) * dx + (z - seg.az) * dz) / len2;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const px = seg.ax + dx * t - x;
-  const pz = seg.az + dz * t - z;
-  out.t = t;
-  return px * px + pz * pz;
-}
-
 const W = config.waterways;
 const RC = W.river;
 
@@ -74,8 +23,7 @@ const RC = W.river;
  * 最後一點落在主流上；主流在匯流點之後的水位會降到不高於支流，支流末段再降到主流水位。
  * @type {{name:string, halfWidth:number, pts:{x:number,z:number}[], level:number[], joins:object|null, wetTo:number}[]}
  */
-export const rivers = [];
-for (const def of W.rivers) {
+export const rivers = W.rivers.map((def) => {
   const pts = samplePath(def.points, RC.sampleStep);
   const raw = pts.map((p) => baseHeight(p.x, p.z));
   const k = Math.max(1, Math.round(RC.levelSmoothing / RC.sampleStep / 2));
@@ -94,38 +42,40 @@ for (const def of W.rivers) {
     cur = Math.min(cur, h); // 往下游只降不升
     level.push(cur - RC.levelDrop);
   }
-  const joins = def.joins ? rivers.find((r) => r.name === def.joins) : null;
-  let wetTo = pts.length;
-  if (joins) {
-    // 匯流處：主流從匯流點往下游的水位不能高於支流的水位（水往低處流），
-    // 支流最後一段再平順降到主流的水位，兩邊水面接得起來
-    const end = pts[pts.length - 1];
-    let best = Infinity;
-    let ji = 0;
-    joins.pts.forEach((p, i) => {
-      const d = Math.hypot(p.x - end.x, p.z - end.z);
-      if (d < best) {
-        best = d;
-        ji = i;
-      }
-    });
-    const tribEnd = level[level.length - 1];
-    for (let i = ji; i < joins.level.length; i++) joins.level[i] = Math.min(joins.level[i], tribEnd);
-    const lj = joins.level[ji];
-    const ramp = Math.min(level.length, Math.round(RC.joinRamp / RC.sampleStep));
-    for (let i = level.length - ramp; i < level.length; i++) {
-      const t = (i - (level.length - ramp) + 1) / ramp;
-      level[i] = Math.min(level[i], level[i] + (lj - level[i]) * t);
+  return { name: def.name, halfWidth: def.width / 2, pts, level, joinsName: def.joins ?? null, joins: null, wetTo: pts.length };
+});
+
+// 匯流：從最上游的支流開始處理（設定裡越後面的越上游），水位一路往下游傳
+for (const trib of [...rivers].reverse()) {
+  if (!trib.joinsName) continue;
+  const main = rivers.find((r) => r.name === trib.joinsName);
+  trib.joins = main;
+  const { pts, level } = trib;
+  // 主流在匯流點之後的水位不能高於支流（水往低處流），支流最後一段再平順降到主流的水位
+  const end = pts[pts.length - 1];
+  let best = Infinity;
+  let ji = 0;
+  main.pts.forEach((p, i) => {
+    const d = Math.hypot(p.x - end.x, p.z - end.z);
+    if (d < best) {
+      best = d;
+      ji = i;
     }
-    // 水面只畫到主流的岸邊為止（避免兩層半透明水面重疊）
-    while (wetTo > 1) {
-      const p = pts[wetTo - 1];
-      const near = joins.pts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < joins.halfWidth * 0.8);
-      if (!near) break;
-      wetTo--;
-    }
+  });
+  const tribEnd = level[level.length - 1];
+  for (let i = ji; i < main.level.length; i++) main.level[i] = Math.min(main.level[i], tribEnd);
+  const lj = main.level[ji];
+  const ramp = Math.min(level.length, Math.round(RC.joinRamp / RC.sampleStep));
+  for (let i = level.length - ramp; i < level.length; i++) {
+    const t = (i - (level.length - ramp) + 1) / ramp;
+    level[i] = Math.min(level[i], level[i] + (lj - level[i]) * t);
   }
-  rivers.push({ name: def.name, halfWidth: def.width / 2, pts, level, joins, wetTo });
+  // 水面只畫到主流的岸邊為止（避免兩層半透明水面重疊）
+  while (trib.wetTo > 1) {
+    const p = pts[trib.wetTo - 1];
+    if (!main.pts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < main.halfWidth * 0.8)) break;
+    trib.wetTo--;
+  }
 }
 
 const riverGrid = new SegmentGrid();
@@ -139,7 +89,7 @@ for (const river of rivers) {
 }
 
 const _q = { t: 0 };
-const _hit = { d: 0, level: 0, halfWidth: 0, river: null };
+const _hit = { d: 0, level: 0, halfWidth: 0, river: null, px: 0, pz: 0 };
 
 /** 最近的河：{ d 到河中心線的距離, level 水位, halfWidth }；附近沒有河回傳 null（回傳的物件會被重用） */
 export function riverAt(x, z) {
@@ -160,6 +110,9 @@ export function riverAt(x, z) {
   _hit.level = river.level[i] + (river.level[i + 1] - river.level[i]) * bestT;
   _hit.halfWidth = river.halfWidth;
   _hit.river = river;
+  // 河中心線上最近的點
+  _hit.px = bestSeg.ax + (bestSeg.bx - bestSeg.ax) * bestT;
+  _hit.pz = bestSeg.az + (bestSeg.bz - bestSeg.az) * bestT;
   return _hit;
 }
 
@@ -254,8 +207,10 @@ export function deckHeight(b, t) {
   return b.hA + (b.hB - b.hA) * t + b.arch * Math.sin(Math.PI * t);
 }
 
-/** 某點在橋上時回傳橋面高度，否則 null */
-export function bridgeDeckAt(x, z, margin = 0) {
+const _local = { along: 0, across: 0 };
+
+/** 某點所在的橋（含 margin），寫入 _local；沒有回傳 null */
+function bridgeAt(x, z, margin = 0) {
   for (const b of bridges) {
     const dx = x - b.x;
     const dz = z - b.z;
@@ -263,7 +218,69 @@ export function bridgeDeckAt(x, z, margin = 0) {
     if (Math.abs(along) > b.half + margin) continue;
     const across = -dx * b.uz + dz * b.ux;
     if (Math.abs(across) > b.halfWidth + margin) continue;
-    return deckHeight(b, Math.min(Math.max((along + b.half) / (2 * b.half), 0), 1));
+    _local.along = along;
+    _local.across = across;
+    return b;
   }
   return null;
+}
+
+/** 某點在橋上時回傳橋面高度，否則 null */
+export function bridgeDeckAt(x, z, margin = 0) {
+  const b = bridgeAt(x, z, margin);
+  if (!b) return null;
+  return deckHeight(b, Math.min(Math.max((_local.along + b.half) / (2 * b.half), 0), 1));
+}
+
+/** 是否在水裡（河道內、不在橋上），radius 為身體半徑 */
+export function inWater(x, z, radius = 0) {
+  const r = riverAt(x, z);
+  if (!r || r.d >= r.halfWidth + radius) return false;
+  return bridgeAt(x, z) === null;
+}
+
+/**
+ * 河水不能走：把圓推回岸上（寫回 pos）。
+ * 上一步還在橋上的話，只能沿著橋走（不能從橋側跨過欄杆進水裡）。回傳是否有推。
+ */
+export function resolveWater(pos, prev, radius) {
+  if (bridgeAt(pos.x, pos.z)) return false; // 在橋上
+  const r = riverAt(pos.x, pos.z);
+  const limit = r ? r.halfWidth + radius : 0;
+  if (!r || r.d >= limit) return false;
+  const b = bridgeAt(prev.x, prev.z, radius);
+  if (b) {
+    // 從橋上要跨出去：留在橋面上
+    const lim = b.halfWidth - radius;
+    const dx = pos.x - b.x;
+    const dz = pos.z - b.z;
+    const along = Math.min(Math.max(dx * b.ux + dz * b.uz, -b.half), b.half);
+    const across = Math.min(Math.max(-dx * b.uz + dz * b.ux, -lim), lim);
+    pos.x = b.x + b.ux * along - b.uz * across;
+    pos.z = b.z + b.uz * along + b.ux * across;
+    return true;
+  }
+  // 推回較近的那一岸（以上一步所在的一側為準）
+  let dx = prev.x - r.px;
+  let dz = prev.z - r.pz;
+  let len = Math.hypot(dx, dz);
+  if (len < 1e-3) {
+    dx = pos.x - r.px;
+    dz = pos.z - r.pz;
+    len = Math.hypot(dx, dz) || 1;
+  }
+  pos.x = r.px + (dx / len) * limit;
+  pos.z = r.pz + (dz / len) * limit;
+  return true;
+}
+
+/** 兩點之間的直線是否跨過河（橋上不算）；生成怪物、同伴判斷兩邊用 */
+export function crossesWater(ax, az, bx, bz) {
+  const len = Math.hypot(bx - ax, bz - az);
+  const n = Math.ceil(len / 2);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (inWater(ax + (bx - ax) * t, az + (bz - az) * t)) return true;
+  }
+  return false;
 }

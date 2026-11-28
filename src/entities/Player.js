@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
-import { heightAt, wadeFactor } from '../game/terrain.js';
+import { heightAt } from '../game/terrain.js';
 import { AnimatedModel } from './AnimatedModel.js';
 import { characterModelOptions } from '../game/characterAssets.js';
 
@@ -158,9 +158,8 @@ export class Player {
     this.flashTimer = Math.max(0, this.flashTimer - dt);
 
     // 速度朝目標速度逼近（有加速度、減速度）
-    const speed0 = p.moveSpeed * wadeFactor(this.position.x, this.position.z); // 涉水變慢
-    const targetX = move.x * speed0;
-    const targetZ = move.z * speed0;
+    const targetX = move.x * p.moveSpeed;
+    const targetZ = move.z * p.moveSpeed;
     const hasInput = move.x !== 0 || move.z !== 0;
     const maxDelta = (hasInput ? p.acceleration : p.deceleration) * dt;
     const dx = targetX - this.velocity.x;

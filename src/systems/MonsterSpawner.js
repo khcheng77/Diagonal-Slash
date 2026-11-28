@@ -37,7 +37,7 @@ export class MonsterSpawner {
     this.boss = null;
     /** 區域魔王的巢穴狀態 */
     this.lairs = config.areaBoss.lairs.map((l) => ({ ...l, monster: null, respawnTimer: 0 }));
-    /** @type {(x:number, z:number) => boolean} 生成點是否被擋住（建築、樹、石頭） */
+    /** @type {(x:number, z:number, cx?:number, cz?:number) => boolean} 生成點是否被擋住（建築、樹、石頭、河），或與參考點 (cx, cz) 隔著河 */
     this.isBlocked = () => false;
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -135,7 +135,7 @@ export class MonsterSpawner {
       const dist = min + Math.random() * (max - min);
       x = THREE.MathUtils.clamp(cx + Math.cos(angle) * dist, -b, b);
       z = THREE.MathUtils.clamp(cz + Math.sin(angle) * dist, -b, b);
-      if (!this.isBlocked(x, z)) break;
+      if (!this.isBlocked(x, z, cx, cz)) break;
     }
     return [x, z];
   }
@@ -169,7 +169,7 @@ export class MonsterSpawner {
     const level = this.progression.level;
     let x = player.position.x + forward.x * b.spawnDistance;
     let z = player.position.z + forward.y * b.spawnDistance;
-    if (this.isBlocked(x, z)) [x, z] = this._findSpot(x, z, 2, 8);
+    if (this.isBlocked(x, z, player.position.x, player.position.z)) [x, z] = this._findSpot(player.position.x, player.position.z, b.spawnDistance * 0.6, b.spawnDistance);
     const boss = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
     boss.spawn(x, z, { type: 'boss', material: this.material, hp: b.hpBase + b.hpPerLevel * level });
     boss.xp = b.xpBase + b.xpPerLevel * level;

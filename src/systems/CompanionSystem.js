@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { crossesWater, inWater } from '../game/waterways.js';
 import { Companion } from '../entities/Companion.js';
 import { heightAt } from '../game/terrain.js';
 
@@ -178,6 +179,15 @@ export class CompanionSystem {
     if (effect) this.dust.burst(m.position.x, m.position.y + 0.3, m.position.z, 0.6, 14, 0.6);
   }
 
+  /** 傳回玩家身邊（待命位置在河裡或隔著河時，直接放在玩家腳邊） */
+  _placeNearPlayer(m) {
+    const p = this.player.position;
+    const h = this._home(m);
+    if (inWater(h.x, h.z, 0.5) || crossesWater(p.x, p.z, h.x, h.z)) m.placeAt(p.x, p.z);
+    else m.placeAt(h.x, h.z);
+    m.target = null;
+  }
+
   /** 待命位置：圍繞在玩家身後的半圈 */
   _home(m) {
     const n = Object.keys(config.companions.types).length;
@@ -213,9 +223,15 @@ export class CompanionSystem {
       }
       m.beginStep(dt);
       const toPlayer = Math.hypot(m.position.x - p.x, m.position.z - p.z);
-      if (toPlayer > c.teleportDistance) {
-        const h = this._home(m);
-        m.placeAt(h.x, h.z);
+      // 太遠，或被河隔開（河過不去，同伴不會自己找橋）：傳回玩家身邊
+      m.waterCheck = (m.waterCheck ?? 0) - dt;
+      let across = false;
+      if (m.waterCheck <= 0 && toPlayer > c.followDistance * 2) {
+        m.waterCheck = c.waterCheckInterval;
+        across = crossesWater(m.position.x, m.position.z, p.x, p.z);
+      }
+      if (toPlayer > c.teleportDistance || across) {
+        this._placeNearPlayer(m);
         continue;
       }
       switch (m.kind) {
@@ -228,7 +244,7 @@ export class CompanionSystem {
         default:
           this._melee(dt, m, toPlayer);
       }
-      resolveCircle(m.position, 0.4);
+      resolveCircle(m.position, 0.4, m.prevPosition);
       m.endStep(dt);
     }
     this._updateFireballs(dt);
@@ -246,6 +262,7 @@ export class CompanionSystem {
       if (Math.hypot(mon.position.x - p.x, mon.position.z - p.z) > aggro) continue;
       const d = Math.hypot(mon.position.x - from.x, mon.position.z - from.z);
       if (d > range) continue;
+      if (crossesWater(from.x, from.z, mon.position.x, mon.position.z)) continue; // 隔著河打不到
       const score = d - (prefer && mon.type === prefer ? 100 : 0);
       if (score < bestScore) {
         best = mon;

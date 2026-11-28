@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
-import { heightAt, wadeFactor } from '../game/terrain.js';
+import { heightAt } from '../game/terrain.js';
 import { getMonsterGeometry } from './monsterModels.js';
 import { AnimatedModel } from './AnimatedModel.js';
 
@@ -179,11 +179,6 @@ export class Monster {
       wantZ = r.wantZ;
       event = r.event;
     }
-
-    // 涉水變慢
-    const wade = wadeFactor(this.position.x, this.position.z);
-    wantX *= wade;
-    wantZ *= wade;
 
     // ---- 與其他怪物分開 ----
     for (const o of others) {
