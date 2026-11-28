@@ -765,3 +765,16 @@ body {
     top: calc(max(8px, env(safe-area-inset-top)) + 186px);
   }
 }
+
+/* 修繕費：紅色的「-N」浮字、HUD 上的欠款 */
+.gold-popup.cost {
+  color: #ff8a80;
+  -webkit-text-stroke: 0.5px #6b0000;
+}
+
+.hud-debt {
+  margin-left: 6px;
+  font-style: normal;
+  font-weight: 700;
+  color: #ff8a80;
+}

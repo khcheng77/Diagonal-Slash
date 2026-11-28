@@ -4,7 +4,7 @@ import { config } from '../config.js';
 const _v = new THREE.Vector3();
 const POOL_SIZE = 16;
 
-/** 殺怪時在怪物位置浮出「+N」金幣字樣（DOM 物件池）。 */
+/** 殺怪時在怪物位置浮出「+N」金幣字樣；付修繕費時是紅色的「-N」（DOM 物件池）。 */
 export class GoldPopups {
   constructor() {
     this.items = [];
@@ -22,7 +22,8 @@ export class GoldPopups {
     this.next = (this.next + 1) % POOL_SIZE;
     it.pos.copy(worldPos);
     it.age = 0;
-    it.el.textContent = `+${amount}`;
+    it.el.textContent = amount < 0 ? `${amount}` : `+${amount}`;
+    it.el.classList.toggle('cost', amount < 0);
     it.el.style.display = 'block';
   }
 

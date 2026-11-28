@@ -10,7 +10,7 @@ export class Hud {
       <div class="hud-level"><span class="hud-level-label">Lv</span><span class="hud-level-num">1</span></div>
       <div class="bar hp"><div class="bar-fill"></div><div class="bar-text"></div></div>
       <div class="bar xp"><div class="bar-fill"></div><div class="bar-text"></div></div>
-      <div class="hud-row"><span class="hud-gold"><i class="coin"></i><b></b></span><span class="hud-kills"></span></div>
+      <div class="hud-row"><span class="hud-gold"><i class="coin"></i><b></b><em class="hud-debt"></em></span><span class="hud-kills"></span></div>
     `;
     document.body.appendChild(this.el);
     this.levelEl = this.el.querySelector('.hud-level-num');
@@ -20,6 +20,7 @@ export class Hud {
     this.xpText = this.el.querySelector('.xp .bar-text');
     this.killsEl = this.el.querySelector('.hud-kills');
     this.goldEl = this.el.querySelector('.hud-gold b');
+    this.debtEl = this.el.querySelector('.hud-debt');
     this._cache = {};
   }
 
@@ -42,6 +43,7 @@ export class Hud {
     this._set('xpText', s.maxLevel ? 'MAX' : `${s.xp} / ${s.xpToNext} XP`, (v) => (this.xpText.textContent = v));
     this._set('kills', s.kills, (v) => (this.killsEl.textContent = `擊殺 ${v}`));
     this._set('gold', s.gold ?? 0, (v) => (this.goldEl.textContent = String(v)));
+    this._set('debt', s.debt ?? 0, (v) => (this.debtEl.textContent = v > 0 ? `欠 ${v}` : ''));
     this._set('hurt', s.hurt, (v) => this.el.classList.toggle('hurt', v));
   }
 

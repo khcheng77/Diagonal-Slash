@@ -257,7 +257,7 @@ export class CombatSystem {
       }
       if (!this.buildings.ready) continue; // 物理引擎還在載入
       const plane = this._screenLinePlane(seg);
-      if (plane && this.buildings.cut(group, plane)) this.onBuildingCut?.();
+      if (plane && this.buildings.cut(group, plane)) this.onBuildingCut?.(group);
     }
   }
 

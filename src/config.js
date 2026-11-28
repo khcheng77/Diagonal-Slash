@@ -508,6 +508,14 @@ export const config = {
     bossGoldBase: 120,
     bossGoldPerLevel: 20,
     popupDuration: 0.9, // 「+N」浮字顯示時間（秒）
+    // 修繕費：砍壞村莊的房屋、城牆或圍欄要付錢讓村民修（當場扣；金幣不夠就記成欠款，之後賺的金幣先拿去還）
+    repairCosts: {
+      building: 30, // 每切開一次房屋
+      buildingPerLevel: 6, // 每一級多收（等級越高越有錢）
+      stone: 20, // 城牆一段
+      fence: 6, // 圍欄一段
+    },
+    repairNoticeCooldown: 8, // 修繕費提示橫幅的最短間隔（秒）
   },
 
   shop: {

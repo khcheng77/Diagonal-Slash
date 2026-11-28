@@ -122,7 +122,7 @@ export class Game {
       projectiles: this.projectiles,
       chunks: this.chunks,
       walls: this.walls,
-      onWallCut: () => this.onWallCut(),
+      onWallCut: (seg) => this.onWallCut(seg),
       onTreeCut: (entry, plane, matrix) => this.onTreeCut(entry, plane, matrix),
       onSwing: () => {
         this.sfx.play('swing');
@@ -131,7 +131,7 @@ export class Game {
       onHit: (killed, monster) => this.onSlashHit(killed, monster),
       onKill: (monster) => this.onKill(monster),
       onDeflect: (pos) => this.onDeflect(pos),
-      onBuildingCut: () => this.onBuildingCut(),
+      onBuildingCut: (group) => this.onBuildingCut(group),
       onBuildingTooLow: () => this.onBuildingTooLow(),
     });
 
@@ -248,6 +248,7 @@ export class Game {
     this.player.position.set(p.x, 0, p.z);
     this.player.prevPosition.copy(this.player.position);
     this.economy.gold = p.gold;
+    this.economy.debt = p.debt ?? 0;
     this.companions.restore(p.companions, p.downed);
     return true;
   }
@@ -264,6 +265,7 @@ export class Game {
       kills: this.combat.kills,
       playTime: this.playTime,
       gold: this.economy.gold,
+      debt: this.economy.debt,
       companions: this.companions.levels,
       downed: this.companions.downedKinds,
       x: pos.x,
@@ -516,15 +518,43 @@ export class Game {
     this.sfx.play('chop');
   }
 
-  /** 砍斷一段圍欄／城牆 */
-  onWallCut() {
+  /** 砍斷一段圍欄／城牆：要付修繕費 */
+  onWallCut(seg) {
     const t = config.trees;
     this.hitStop.trigger(t.hitStop);
     this.cameraFollow.addTrauma(t.trauma);
     this.sfx.play('chop');
+    if (seg) this._chargeRepair(seg.ring.kind, new THREE.Vector3(seg.x, seg.y + seg.ring.cfg.height + 0.5, seg.z));
   }
 
-  onBuildingCut() {
+  /**
+   * 修繕費：當場扣金幣（浮出紅色的 -N），不夠就記成欠款。
+   * 第一次付、或欠款增加時用橫幅提示（有冷卻，連砍時不會一直跳）
+   */
+  _chargeRepair(kind, pos) {
+    const e = this.economy;
+    const cost = e.repairCost(kind, this.progression.level);
+    if (cost <= 0) return;
+    const { owed } = e.charge(cost);
+    this.goldPopups.show(pos, -cost);
+    const now = this.playTime;
+    const quiet = now - (this._repairNoticeAt ?? -Infinity) < config.economy.repairNoticeCooldown;
+    if (owed > 0 && !quiet) {
+      this._repairNoticeAt = now;
+      this.banner.show(`欠下修繕費 ${e.debt} 金幣`, ['之後賺到的金幣會先拿去還'], 'red');
+    } else if (!this._repairNoticed) {
+      this._repairNoticeAt = now;
+      this.banner.show(`修繕費 -${cost} 金幣`, ['砍壞村莊的房屋、城牆或圍欄要付錢給村民修理']);
+    }
+    this._repairNoticed = true;
+  }
+
+  onBuildingCut(group) {
+    if (group) {
+      const c = group.bounds.getCenter(new THREE.Vector3());
+      c.y = group.bounds.max.y + 0.8;
+      this._chargeRepair('building', c);
+    }
     const b = config.building;
     this.hitStop.trigger(b.hitStop);
     this.cameraFollow.addTrauma(b.trauma);
@@ -688,6 +718,7 @@ export class Game {
       maxLevel: prog.isMaxLevel,
       kills: this.combat.kills,
       gold: this.economy.gold,
+      debt: this.economy.debt,
       hurt: this.player.flashTimer > 0,
     });
     this.bossBar.update(boss ? { name: boss.def.name, hp: boss.hp, maxHp: boss.maxHp } : null);

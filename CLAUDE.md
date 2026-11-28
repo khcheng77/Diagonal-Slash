@@ -96,11 +96,12 @@ npm run build    # 產出 dist/
 - 動畫怪物（Quaternius Ultimate Monsters，CC0）：原始 .gltf 放在 `assets-src/ultimate-monsters/`（不部署）；`node scripts/prepare-monster-assets.mjs` 只轉用到的模型（腳本的 MODELS）與動作成 `.glb` 到 `public/assets/monsters/`。種類↔模型對應與身高在 `config.monsterModels`。
 - `game/monsterAssets.js` 載入並換成共用 Lambert（共用 Atlas 貼圖），包圍盒用「待機動作第一格」量（綁定姿勢是 T-pose，太寬）。每隻怪物一個 `entities/AnimatedModel.js`（SkeletonUtils.clone＋自己的材質與 AnimationMixer）；`Monster.animate(dt)` 依狀態選動作。
 - 砍死動畫怪物：`SliceEffects.sliceAnimated` 複製目前姿勢（定格，不再播放動作）再用 clipping plane 切成兩半。怪物用 `monster.mesh`（根物件）＋`monster.localBox` 做判定，不要再讀 `mesh.geometry`。
-- 金幣：`systems/Economy.js`（殺怪入帳，數值在 `config.economy`）；「+N」浮字 `ui/GoldPopups.js`。
+- 金幣：`systems/Economy.js`（殺怪入帳，數值在 `config.economy`）；「+N」浮字 `ui/GoldPopups.js`（負數是紅色的「-N」）。
+- 修繕費：砍開房屋（`Game.onBuildingCut(group)`）或砍斷牆段（`onWallCut(seg)`）時 `Game._chargeRepair(kind, pos)` 依 `config.economy.repairCosts` 當場扣金幣；不夠的部分記在 `economy.debt`，之後 `economy.add()` 先還欠款。HUD 顯示「欠 N」；存檔多一個選填欄位 `debt`。商店只能用手上的金幣。
 - 商店小屋：位置在 `config.js` 開頭的 `SHOP_LOCATIONS`（地形自動在那裡整平）。建築系統把它們建成 `indestructible` 群組：會畫、會擋路，但不在 `standing` 清單裡、`cut()` 也會拒絕。`systems/ShopSystem.js` 管門口觸發（要先走出觸發區才會再開）、屋頂金幣標記（fog: false）。三間商店分別在三個村莊裡。`ui/Compass.js` 是多行指引箭頭：商店（最近的一間）與村莊（最近的、不含目前所在的村莊）。
 - 同伴：`systems/CompanionSystem.js`（AI、巫師火球、神官治療、勇者光環），模型 `entities/companionModels.js`（身體＋武器各一個 mesh）。攻擊力 = 玩家斬擊傷害 × damageRatio × 等級加成；擊殺走 `combat.damageMonster()`（一樣切成兩半、經驗金幣歸玩家，但不觸發命中停頓）。勇者光環透過 `combat.damageMultiplier` 注入。
 - 同伴血量：`MonsterSpawner._chooseTarget` 讓怪物在同伴明顯比玩家近時改打同伴（`config.monster.targetCompanionFactor`）；事件帶 `target`，由 `EncounterDirector.hurt()` 分派給玩家或 `companions.hurt()`。箭與 Boss 重踏也會打到同伴。血量歸零就倒下（等級保留），只能在商店付費復活（`config.companions.reviveCostFactor`）。神官的回血對同伴也有效；玩家升級時同伴回滿血。
-- 存檔裡的 `gold`、`companions`、`downed`（倒下中的職業）是選填欄位：舊存檔沒有就用預設值，所以沒有升 `save.version`。
+- 存檔裡的 `gold`、`debt`（欠下的修繕費）、`companions`、`downed`（倒下中的職業）是選填欄位：舊存檔沒有就用預設值，所以沒有升 `save.version`。
 - 主角與同伴模型（Quaternius RPG Characters，CC0，原檔只有 FBX）：`node scripts/prepare-character-assets.mjs <「RPG Characters - Nov 2020」資料夾>` 在無頭 Chromium 裡用 three.js 的 FBXLoader 讀、GLTFExporter 匯出，依材質名稱補上貼圖（縮成 512px JPG 內嵌），只留用到的動作，再用 gltf-transform 精簡（resample／dedup／量化），輸出到 `public/assets/characters/`。需要 Playwright。
 - 角色↔模型對應在 `config.characterModels`（主角 Warrior；大劍戰士 Warrior＋鋼灰色調＋劍放大；盜賊 Rogue；巫師 Wizard；神官 Cleric；勇者 Monk＋金色調）。`AnimatedModel` 在 entry 沒有共用材質時保留每個 mesh 自己的材質（各複製一份），可依角色身高縮放、放大指定的武器 mesh。主角與同伴依速度切換待機／走／跑，攻擊、受擊、倒下各有動作；模型載入失敗時退回方塊人。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。
