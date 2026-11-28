@@ -95,12 +95,17 @@ export class Game {
     this.slices = new SliceEffects(this.scene);
     // 村莊的圍欄／城牆：牆內安全，砍出缺口後怪物才進得來
     this.walls = new WallSystem(this.scene, { slices: this.slices, dust: this.dust });
+    this.walls.onRepair = (seg) => this.buildings.onRepair?.(seg);
     this.spawner.route = (monster, target) =>
       this.walls.waypoint(monster.position.x, monster.position.z, target.position.x, target.position.z);
     this.projectiles = new Projectiles(this.scene);
     this.sfx = new Sfx();
     this.director = new EncounterDirector(this);
     this.buildings.onImpact = () => this.sfx.play('impact');
+    // 建築被村民修好：玩家在附近才播放音效
+    this.buildings.onRepair = (pos) => {
+      if (Math.hypot(pos.x - this.player.position.x, pos.z - this.player.position.z) < config.building.repairSoundDistance) this.sfx.play('repair');
+    };
 
     const surface = this.renderer.domElement;
     this.input = new InputManager(surface);

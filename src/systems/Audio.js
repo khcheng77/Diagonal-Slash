@@ -223,6 +223,13 @@ export class Sfx {
 
 /** 各音效的配方 */
 const SOUNDS = {
+  // 村民修好建築／牆：木槌敲三下
+  repair: (s, t) => {
+    [0, 0.16, 0.32].forEach((d, i) => {
+      s.tone(t + d, { type: 'triangle', f0: 420 - i * 30, f1: 260, dur: 0.09, gain: 0.16 });
+      s.hiss(t + d, { type: 'bandpass', f0: 1600, q: 2, dur: 0.05, gain: 0.12 });
+    });
+  },
   // 揮刀破風
   swing: (s, t) => s.hiss(t, { f0: 700, f1: 3200, q: 1.4, dur: 0.18, gain: 0.35, attack: 0.02 }),
   // 砍中但沒死：悶響

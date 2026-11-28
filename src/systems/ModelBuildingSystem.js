@@ -122,6 +122,9 @@ export class ModelBuildingSystem {
         colliders,
         planes: [], // 保留這些平面的正側
         cuts: 0,
+        // 自動修復：原本的碰撞體（切開時碰撞體物件會被搬到碎塊上，所以另外存一份）
+        original: colliders.map((c) => ({ center: c.center.clone(), half: c.half.clone() })),
+        repairTimer: 0,
         intact: true,
         object: null, // 被切過後自己的 mesh 群組
         materials: [],
@@ -442,6 +445,7 @@ export class ModelBuildingSystem {
     // 站著的部分：多一個平面
     group.planes = [...group.planes, stayPlane];
     group.cuts++;
+    group.repairTimer = cfg.repairTime; // 每切一次重新計時
     group.cluster.dirty = true;
     if (group.intact) {
       group.intact = false;
@@ -557,10 +561,51 @@ export class ModelBuildingSystem {
     this.debris.splice(i, 1);
   }
 
+  // ---------- 自動修復 ----------
+
+  /** 被切過的建築倒數修復 */
+  _updateRepairs(dt) {
+    if (config.building.repairTime <= 0) return;
+    for (const group of this.groups) {
+      if (group.intact) continue;
+      group.repairTimer -= dt;
+      if (group.repairTimer <= 0) this._repair(group);
+    }
+  }
+
+  /** 修好：恢復原本的碰撞體與完整外觀（併回聚落共用的 mesh） */
+  _repair(group) {
+    const world = this.physics.world;
+    for (const c of group.colliders) if (c.collider) world.removeCollider(c.collider, false);
+    group.colliders = group.original.map((o) => ({
+      center: o.center.clone(),
+      half: o.half.clone(),
+      collider: this._createCollider(o.center, o.half, group.body),
+    }));
+    group.planes = [];
+    group.cuts = 0;
+    group.intact = true;
+    if (group.object) {
+      this.scene.remove(group.object);
+      group.materials.forEach((m) => m.dispose());
+      group.object = null;
+      group.materials = [];
+    }
+    group.cluster.dirty = true; // 遠景投影圖要重拍
+    this._rebuildIntact(group.cluster);
+    this._refreshBounds(group);
+    const c = group.bounds.getCenter(_v);
+    const size = group.bounds.getSize(new THREE.Vector3());
+    this.dust.burst(c.x, 0.4, c.z, Math.max(size.x, size.z) * 0.6, 40, 0.7);
+    this.onRepair?.(c.clone());
+  }
+
   // ---------- 更新 ----------
 
   fixedUpdate(dt) {
-    if (!this.ready || this.debris.length === 0) return;
+    if (!this.ready) return;
+    this._updateRepairs(dt);
+    if (this.debris.length === 0) return;
     const cfg = config.building;
     for (const d of this.debris) {
       d.prevPos.copy(d.pos);

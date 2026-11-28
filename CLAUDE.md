@@ -65,6 +65,7 @@ npm run build    # 產出 dist/
 - 精英怪用同一個幾何體，靠 `mesh.scale` 與材質 `color`（乘在頂點色上）區分；切片會沿用原材質顏色。
 - 建築：全村方塊共用一個 InstancedMesh（per-instance color）。Rapier 在 `systems/Physics.js` 動態載入（約 4.3 MB 的獨立 chunk），載入前建築仍會顯示與擋路，只是不能切。
 - 建築切下的部分是一個複合剛體；切下後 `slideTime` 內用低摩擦（CombineRule.Min）讓它沿切面滑落。消失用「方塊依序縮小」，不要用下沉（會穿過底下的廢墟）。
+- 建築自動修復：被切過的建築 `config.building.repairTime` 秒後修好（每切一次重新計時）。模型版存一份原本的碰撞體（`group.original`，切開時碰撞體物件會被搬到碎塊上），修好時重建碰撞體、清掉切割平面、併回聚落共用 mesh、標記遠景投影重拍；方塊版等切下的碎塊都消失了才把方塊放回原位。修好時呼叫 `onRepair(pos)`（Game 在玩家附近時播放 'repair' 音效；牆段修好也用它）。
 - 玩家／怪物與建築的碰撞是簡單的 XZ 矩形推出（`BuildingSystem.resolveCircle`），不經過 Rapier。
 - 測試物理或動畫時，可以 `__game.loop.stop()` 後手動呼叫 `__game.update(1/60)`／`__game.render(1, 1/60)` 逐步推進再截圖，避免軟體渲染太慢拍不到。
 - 地形高度一律用 `game/terrain.js` 的 `heightAt(x, z)`（純函式、決定性；在橋上回傳橋面高度）；地形網格用 `terrainHeight`／`terrainNormalAt`（地面本身，不含橋）。不要對地形網格做射線檢測。原始丘陵噪聲、山脊與平地區在 `game/baseTerrain.js`。山脊（`config.terrain.ridges`）沿指定道路隆起：稜線高度 `peak·sin(πs)^profilePower`（兩端村莊為 0、中間最高），往兩側 `halfWidth` 以餘弦降為 0，並壓低原本的丘陵起伏讓道路走在稜線上；河流不要穿過山脊。折線工具（Catmull-Rom 取樣、格子索引）在 `utils/polyline.js`。平地區（出生點、村莊）在 `config.terrain.flatZones`，Rapier 地面仍是 y=0 的平面，所以建築只能放在平地區內。

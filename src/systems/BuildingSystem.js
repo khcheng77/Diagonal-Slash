@@ -66,6 +66,7 @@ export class BuildingSystem {
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const group = this._newGroup(false);
       group.indestructible = !!place.indestructible;
+      group.repairTimer = 0;
       const rot = place.rot === 90;
       for (const raw of template()) {
         const x = rot ? raw.z : raw.x;
@@ -84,6 +85,7 @@ export class BuildingSystem {
         this.blocks.push(block);
         group.blocks.push(block);
       }
+      group.original = [...group.blocks]; // 自動修復用
       this._refreshFixedBounds(group);
     }
   }
@@ -203,6 +205,7 @@ export class BuildingSystem {
       b.collider = null;
     }
     group.blocks = staying;
+    group.repairTimer = cfg.repairTime; // 每切一次重新計時
     this._refreshFixedBounds(group);
 
     // 初速度：沿切面往下滑 + 沿法線離開；角速度：往外翻倒
@@ -265,8 +268,40 @@ export class BuildingSystem {
     this.dust.burst(group.pos.x, Math.max(group.pos.y - 0.5, 0.2), group.pos.z, group.extent, 14, 0.5);
   }
 
+  /** 被切過的建築倒數修復（等切下來的碎塊都消失了才修） */
+  _updateRepairs(dt) {
+    if (config.building.repairTime <= 0) return;
+    for (const group of this.groups) {
+      if (group.dynamic || !group.original || group.blocks.length === group.original.length) continue;
+      group.repairTimer -= dt;
+      if (group.repairTimer > 0) continue;
+      if (group.original.some((b) => b.group !== group && !b.hidden)) {
+        group.repairTimer = 1; // 碎塊還在：等一下再試
+        continue;
+      }
+      const size = config.village.blockSize;
+      _s.setScalar(size);
+      for (const b of group.original) {
+        if (b.group === group) continue;
+        b.group = group;
+        b.hidden = false;
+        b.collider = this._createCollider(b.pos, group.body);
+        _m.compose(b.pos, _q.identity(), _s);
+        this.mesh.setMatrixAt(b.index, _m);
+      }
+      this.mesh.instanceMatrix.needsUpdate = true;
+      group.blocks = [...group.original];
+      this._refreshFixedBounds(group);
+      const c = group.bounds.getCenter(_v).clone();
+      this.dust.burst(c.x, 0.4, c.z, 3, 40, 0.7);
+      this.onRepair?.(c);
+    }
+  }
+
   fixedUpdate(dt) {
-    if (!this.ready || this.debris.length === 0) return;
+    if (!this.ready) return;
+    this._updateRepairs(dt);
+    if (this.debris.length === 0) return;
     const cfg = config.building;
 
     for (const g of this.debris) {

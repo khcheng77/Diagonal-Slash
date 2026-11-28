@@ -854,6 +854,8 @@ export const config = {
     maxLifetime: 10, // 碎塊最多存在多久
     vanishTime: 1.2, // 消失動畫：方塊依序縮小
     maxDebris: 6, // 同時存在的碎塊上限，超過時最舊的提早消失
+    repairTime: 180, // 被切過的建築幾秒後由村民修好（每切一次重新計時；0 = 不修，重新載入才恢復）
+    repairSoundDistance: 40, // 修好時玩家在這個距離內才播放音效
     hitStop: 0.12,
     trauma: 0.6,
   },
