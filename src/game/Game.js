@@ -112,7 +112,10 @@ export class Game {
     // 金幣、商店、同伴
     this.economy = new Economy();
     this.goldPopups = new GoldPopups();
-    this.compass = new Compass();
+    this.compass = new Compass([
+      { key: 'shop', color: config.shop.markerColor },
+      { key: 'village', color: config.shop.villageCompassColor },
+    ]);
     this.companions = new CompanionSystem({
       scene: this.scene,
       player: this.player,
@@ -257,6 +260,20 @@ export class Game {
     this.pauseMenu.close();
     this.input.keyboard.down.clear(); // 暫停期間放開的按鍵不要卡住
     this.loop.start();
+  }
+
+  /** 最近的村莊（不含目前所在的村莊）：給指引箭頭 */
+  _nearestVillage() {
+    const p = this.player.position;
+    let best = null;
+    for (const v of config.villageModels.villages) {
+      const dx = v.x - p.x;
+      const dz = v.z - p.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < v.radius) continue; // 已經在這個村莊裡
+      if (!best || distance < best.distance) best = { label: v.name, dx, dz, distance };
+    }
+    return best;
   }
 
   // ---------- 商店 ----------
@@ -533,7 +550,9 @@ export class Game {
     this.trail.render();
 
     this.goldPopups.update(frameDt, this.camera);
-    this.compass.update(this.shops.nearest(this.player.position));
+    const shop = this.shops.nearest(this.player.position);
+    this.compass.update('shop', shop && { ...shop, label: '商店' });
+    this.compass.update('village', this._nearestVillage());
     this.party.update([...this.companions.members.values()]);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;

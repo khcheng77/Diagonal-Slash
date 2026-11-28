@@ -89,7 +89,7 @@ npm run build    # 產出 dist/
 - `game/monsterAssets.js` 載入並換成共用 Lambert（共用 Atlas 貼圖），包圍盒用「待機動作第一格」量（綁定姿勢是 T-pose，太寬）。每隻怪物一個 `entities/AnimatedModel.js`（SkeletonUtils.clone＋自己的材質與 AnimationMixer）；`Monster.animate(dt)` 依狀態選動作。
 - 砍死動畫怪物：`SliceEffects.sliceAnimated` 複製目前姿勢（定格，不再播放動作）再用 clipping plane 切成兩半。怪物用 `monster.mesh`（根物件）＋`monster.localBox` 做判定，不要再讀 `mesh.geometry`。
 - 金幣：`systems/Economy.js`（殺怪入帳，數值在 `config.economy`）；「+N」浮字 `ui/GoldPopups.js`。
-- 商店小屋：位置在 `config.js` 開頭的 `SHOP_LOCATIONS`（地形自動在那裡整平）。建築系統把它們建成 `indestructible` 群組：會畫、會擋路，但不在 `standing` 清單裡、`cut()` 也會拒絕。`systems/ShopSystem.js` 管門口觸發（要先走出觸發區才會再開）、屋頂金幣標記（fog: false）、最近商店方向（`ui/Compass.js`）。
+- 商店小屋：位置在 `config.js` 開頭的 `SHOP_LOCATIONS`（地形自動在那裡整平）。建築系統把它們建成 `indestructible` 群組：會畫、會擋路，但不在 `standing` 清單裡、`cut()` 也會拒絕。`systems/ShopSystem.js` 管門口觸發（要先走出觸發區才會再開）、屋頂金幣標記（fog: false）。三間商店分別在三個村莊裡。`ui/Compass.js` 是多行指引箭頭：商店（最近的一間）與村莊（最近的、不含目前所在的村莊）。
 - 同伴：`systems/CompanionSystem.js`（AI、巫師火球、神官治療、勇者光環），模型 `entities/companionModels.js`（身體＋武器各一個 mesh）。攻擊力 = 玩家斬擊傷害 × damageRatio × 等級加成；擊殺走 `combat.damageMonster()`（一樣切成兩半、經驗金幣歸玩家，但不觸發命中停頓）。勇者光環透過 `combat.damageMultiplier` 注入。
 - 同伴血量：`MonsterSpawner._chooseTarget` 讓怪物在同伴明顯比玩家近時改打同伴（`config.monster.targetCompanionFactor`）；事件帶 `target`，由 `EncounterDirector.hurt()` 分派給玩家或 `companions.hurt()`。箭與 Boss 重踏也會打到同伴。血量歸零就倒下（等級保留），只能在商店付費復活（`config.companions.reviveCostFactor`）。神官的回血對同伴也有效；玩家升級時同伴回滿血。
 - 存檔裡的 `gold`、`companions`、`downed`（倒下中的職業）是選填欄位：舊存檔沒有就用預設值，所以沒有升 `save.version`。

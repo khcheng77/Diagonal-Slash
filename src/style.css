@@ -499,25 +499,31 @@ body {
   white-space: nowrap;
 }
 
-/* ---------- 商店指引 ---------- */
+/* ---------- 指引箭頭（商店、村莊） ---------- */
 .compass {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));
   top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.compass-row {
   display: none;
   align-items: center;
   gap: 6px;
   padding: 4px 10px 4px 6px;
   border-radius: 14px;
   background: rgba(0, 0, 0, 0.45);
-  color: #ffe08a;
   font-size: 12px;
   font-weight: 700;
-  pointer-events: none;
-  z-index: 10;
 }
 
-.compass.visible {
+.compass-row.visible {
   display: flex;
 }
 
@@ -641,7 +647,7 @@ body {
 .party {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));
-  top: calc(max(8px, env(safe-area-inset-top)) + 84px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 114px);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -706,5 +712,16 @@ body {
   .party {
     top: auto;
     bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+
+/* 手機：HUD 在左上且較寬，指引箭頭移到 HUD 下方；Boss 血條讓出右側給箭頭 */
+@media (max-width: 640px) {
+  .compass {
+    top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+  }
+
+  .boss-bar {
+    width: min(320px, calc(100vw - 150px));
   }
 }

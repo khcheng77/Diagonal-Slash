@@ -3,8 +3,8 @@
 // 商店小屋位置（不可破壞）。地形會在這些位置自動整平（見 terrain.flatZones）
 const SHOP_LOCATIONS = [
   { x: 14, z: -32, rot: 0 }, // 村莊北側
-  { x: 96, z: 72, rot: 90 }, // 東南方的丘陵
-  { x: -128, z: -118, rot: 0 }, // 西北方的森林
+  { x: 210, z: -183, rot: 0 }, // 松林村南側（門朝村子中央）
+  { x: -246, z: 133, rot: 0 }, // 河谷村北側
 ];
 
 /** 把相對於村莊中心的配置換成世界座標：[種類, x, z, 旋轉] */
@@ -319,6 +319,7 @@ export const config = {
     markerSize: 0.8,
     markerColor: '#ffd34d',
     compassHideDistance: 14, // 離商店這麼近時隱藏指引箭頭
+    villageCompassColor: '#9fd8ff', // 「最近的村莊」箭頭顏色
   },
 
   // 同伴：每種職業雇用一位，之後可以升級（最高 maxLevel）
