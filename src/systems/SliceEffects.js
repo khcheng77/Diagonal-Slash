@@ -158,7 +158,7 @@ export class SliceEffects {
    * @param {THREE.Vector3} playerPos 玩家位置（決定倒下方向）
    * @param {(tip: THREE.Vector3) => void} onLand 倒地時呼叫
    */
-  sliceTree(geometry, treeMatrix, plane, playerPos, onLand) {
+  sliceTree(geometry, treeMatrix, plane, playerPos, onLand, capColor = this.woodColor) {
     const white = new THREE.Color(1, 1, 1);
     _base.setFromMatrixPosition(treeMatrix);
     const vertical = Math.abs(plane.normal.y) < config.trees.splitThreshold;
@@ -169,7 +169,7 @@ export class SliceEffects {
         if (sign < 0) p.negate();
         _away.set(p.normal.x, 0, p.normal.z).normalize();
         const axis = new THREE.Vector3().crossVectors(_up, _away).normalize();
-        const mat = this._acquireMaterial(white, this.woodColor);
+        const mat = this._acquireMaterial(white, capColor);
         this._add(new TreePiece(geometry, treeMatrix, mat, p, { mode: 'hinge', pivot: _base.clone(), axis, onLand }));
       }
       return;
@@ -190,8 +190,8 @@ export class SliceEffects {
     _away.normalize();
     const axis = new THREE.Vector3().crossVectors(_up, _away).normalize();
 
-    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, this.woodColor), stumpPlane, { mode: 'static' }));
-    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, this.woodColor), topPlane, { mode: 'hinge', pivot, axis, onLand }));
+    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, capColor), stumpPlane, { mode: 'static' }));
+    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, capColor), topPlane, { mode: 'hinge', pivot, axis, onLand }));
   }
 
   fixedUpdate(dt) {

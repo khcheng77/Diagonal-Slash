@@ -7,7 +7,7 @@ const VALE = { x: -210, z: -230 }; // 河谷村中心
 // 商店小屋位置（不可破壞）。地形會在這些位置自動整平（見 terrain.flatZones）
 const SHOP_LOCATIONS = [
   { x: 14, z: -32, rot: 0 }, // 晨風村北側
-  { x: PINE.x, z: PINE.z + 17, rot: 0 }, // 松林村南側（門朝村子中央）
+  { x: PINE.x + 8, z: PINE.z + 17, rot: 0 }, // 松林村南側（讓出南門的通道）
   { x: VALE.x - 6, z: VALE.z - 17, rot: 0 }, // 河谷村北側
 ];
 
@@ -22,7 +22,8 @@ const VILLAGES = [
     x: -2,
     z: -24,
     radius: 36,
-    areaBoss: { type: 'skullWarlord', x: -2, z: -78 }, // 村北的巢穴
+    walls: 'stone', // 主要的大村莊：石造城牆（其他村莊是木圍欄）
+    areaBoss: { type: 'skullWarlord', x: -58, z: 26 }, // 村西南的巢穴（避開四個城門與道路）
     layout: [
         { type: 'cottage', x: -8, z: -15, rot: 0 },
         { type: 'longhouse', x: 7, z: -18, rot: 0, guild: true, indestructible: true }, // 冒險者公會（不可破壞）
@@ -31,10 +32,10 @@ const VILLAGES = [
         { type: 'cottage', x: 15, z: -6, rot: 90 },
         { type: 'townhouse', x: -20, z: -14, rot: 90 },
         { type: 'smallCottage', x: -19, z: -37, rot: 0 },
-        { type: 'brickHouse', x: 22, z: -20, rot: 90 },
+        { type: 'brickHouse', x: 26, z: -32, rot: 90 }, // 讓出東門的通道
         { type: 'townhouse', x: -8, z: -41, rot: 0 },
         { type: 'cottage', x: 5, z: -41, rot: 0 },
-        { type: 'longhouse', x: -27, z: -27, rot: 90 },
+        { type: 'longhouse', x: -30, z: -38, rot: 90 }, // 讓出西門的通道
         { type: 'smallCottage', x: 24, z: -10, rot: 0 },
         { type: 'brickHouse', x: 21, z: -41, rot: 0 },
     ],
@@ -43,7 +44,8 @@ const VILLAGES = [
     name: '松林村',
     ...PINE,
     radius: 28,
-    areaBoss: { type: 'frostDemon', x: PINE.x, z: PINE.z - 44 }, // 村北的巢穴
+    walls: 'fence',
+    areaBoss: { type: 'frostDemon', x: PINE.x + 42, z: PINE.z - 44 }, // 村東北的巢穴
     layout: around(PINE.x, PINE.z, [
       ['townhouse', 0, -6, 0],
       ['cottage', -11, -4, 90],
@@ -58,11 +60,12 @@ const VILLAGES = [
     name: '河谷村',
     ...VALE,
     radius: 28,
-    areaBoss: { type: 'mushroomKing', x: VALE.x - 44, z: VALE.z }, // 村西的巢穴
+    walls: 'fence',
+    areaBoss: { type: 'mushroomKing', x: VALE.x - 48, z: VALE.z - 54 }, // 村西北的巢穴
     layout: around(VALE.x, VALE.z, [
       ['longhouse', -8, -4, 0],
       ['cottage', 4, -8, 0],
-      ['townhouse', 14, 0, 90],
+      ['townhouse', 15, -9, 90], // 讓出東門的通道
       ['smallCottage', -2, 8, 0],
       ['brickHouse', -16, 10, 90],
       ['shed', 9, 12, 90],
@@ -166,21 +169,22 @@ export const config = {
       },
     ],
     roads: [
+      // 道路從村莊的城門／圍欄門出發（四個門在東南西北，見 walls）
       {
-        name: '晨風村 → 河谷村',
-        points: [[-30, -46], [-70, -70], [-110, -96], [-150, -110], [-170, -128], [-178, -158], [-186, -188], [-194, -208]],
+        name: '晨風村 → 河谷村', // 晨風村西門 → 過長河 → 河谷村南門
+        points: [[-46, -24], [-76, -36], [-106, -62], [-136, -94], [-162, -118], [-176, -140], [-180, -164], [-192, -184], [-208, -196]],
       },
       {
-        name: '晨風村 → 松林村',
-        points: [[26, -52], [44, -84], [52, -118], [60, -164], [88, -196], [122, -214], [146, -240], [164, -252]],
+        name: '晨風村 → 松林村', // 晨風村北門 → 過長河 → 松林村西門
+        points: [[-2, -68], [10, -94], [30, -116], [44, -140], [50, -160], [66, -182], [100, -204], [128, -224], [146, -244], [156, -250]],
       },
       {
-        name: '河谷村 → 松林村',
-        points: [[-190, -252], [-178, -276], [-160, -300], [-140, -330], [-100, -352], [-50, -340], [0, -318], [46, -324], [80, -304], [124, -292], [150, -276], [168, -266]],
+        name: '河谷村 → 松林村', // 河谷村北門 → 山脊稜線 → 松林村北門
+        points: [[-210, -264], [-198, -290], [-172, -312], [-140, -330], [-100, -352], [-50, -340], [0, -318], [46, -324], [86, -306], [124, -298], [160, -294], [188, -286]],
       },
       {
-        name: '松林村東小徑', // 從松林村往東、過東溪的小路
-        points: [[216, -250], [244, -262], [270, -286], [302, -300], [334, -296], [362, -312]],
+        name: '松林村東小徑', // 松林村東門 → 過東溪
+        points: [[224, -250], [248, -262], [270, -286], [302, -300], [334, -296], [362, -312]],
       },
     ],
     river: {
@@ -388,6 +392,7 @@ export const config = {
     summonRadius: 3,
     spawnCapFactor: 0.5, // Boss 在場時，一般怪物上限乘以此倍率
     respawnDelay: 8, // 玩家倒下清場後，幾秒後 Boss 重新出現
+    retryDelay: 3, // 附近找不到出現位置（玩家在村莊牆內）時，幾秒後再試
     telegraphColor: '#ff3b2a',
   },
 
@@ -427,12 +432,51 @@ export const config = {
     playerColor: '#7fd3ff',
     riverColor: '#4f9fd8',
     ridgeColor: 'rgba(120, 92, 60, 0.35)',
+    stoneWallColor: 'rgba(225, 222, 214, 0.9)',
+    fenceColor: 'rgba(170, 120, 70, 0.9)',
     roadColor: 'rgba(214, 182, 128, 0.85)',
     villageMinRadius: 3.5, // 村莊圓點最小半徑（px）
     lairColor: '#e0443a', // 區域魔王巢穴（菱形）
     lairEngagedColor: '#ff7a5c', // 開戰中（閃爍）
     lairDefeatedColor: 'rgba(150, 150, 150, 0.6)', // 已擊敗、等待重生
     lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
+  },
+
+  // 村莊的防護：主要的大村莊是石造城牆，其他是木圍欄（VILLAGES[].walls）。
+  // 一圈分成許多段，每段可以被玩家砍斷（出現缺口，怪物可以從缺口進來）；東南西北各有一道門，
+  // 玩家與同伴可以通過（門會自動打開），怪物不能。牆內不會被攻擊（箭、重踏、近戰都擋住）。
+  walls: {
+    offset: 4, // 牆的半徑 = 村莊半徑 + offset
+    doorOpenDistance: 7, // 玩家或同伴離門多近時門會打開
+    doorSpeed: 2.2, // 開關門的速度（每秒，0..1）
+    repairTime: 150, // 缺口幾秒後由村民修好（0 = 不修，重新載入才恢復）
+    waypointInterval: 0.25, // 怪物每隔幾秒重新判斷要不要繞去缺口
+    cutRange: 18, // 只判定玩家周圍這個距離內的牆段
+    maxPerStroke: 2, // 一筆劃最多砍斷幾段
+    fence: {
+      segmentLength: 3, // 每段長度（公尺）
+      height: 2.3,
+      thickness: 0.6, // 碰撞厚度
+      gateWidth: 4.4,
+      stakeSpacing: 0.42,
+      stakeColor: '#7a5634',
+      railColor: '#5e4329',
+      capColor: '#d9b47a', // 砍斷時切口顏色
+      cutMinLevel: 1, // 幾級可以砍斷
+    },
+    stone: {
+      segmentLength: 4,
+      height: 3.6,
+      thickness: 1.4,
+      gateWidth: 5,
+      towerSize: 3.2,
+      towerHeight: 5.6,
+      stoneColor: '#9a958c',
+      stoneDarkColor: '#7d7870',
+      capColor: '#c9c3b6',
+      woodColor: '#6b4a2b', // 城門
+      cutMinLevel: 5, // 跟建築一樣，等級夠才能打破城牆
+    },
   },
 
   // 玩家倒下：畫面漸暗 → 在起始村莊的冒險者公會門口醒來 → 畫面漸亮

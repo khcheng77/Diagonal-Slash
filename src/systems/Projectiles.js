@@ -63,7 +63,8 @@ export class Projectiles {
       it.prev.copy(it.pos);
       it.age += dt;
       it.pos.addScaledVector(it.vel, dt);
-      if (it.age > p.lifetime || it.pos.y < heightAt(it.pos.x, it.pos.z)) {
+      // 撞到地面，或被村莊的牆擋下（blocked 由 Game 注入）
+      if (it.age > p.lifetime || it.pos.y < heightAt(it.pos.x, it.pos.z) || this.blocked?.(it.prev, it.pos)) {
         it.alive = false;
         continue;
       }

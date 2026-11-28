@@ -20,6 +20,7 @@ const _pt = new THREE.Vector3();
  * - 擊殺時用「鏡頭位置 + 螢幕上的斬擊線」決定切割平面，切面看起來就和刀光重合
  * - 建築：等級足夠時，斬擊線碰到建築的投影範圍就用同樣的平面把它切開（不佔連砍數）
  * - 樹木：斬擊線碰到附近樹木的投影範圍就砍倒（另有每筆劃上限，不佔怪物連砍數）
+ * - 村莊的圍欄／城牆：斬擊線碰到附近牆段的投影範圍就砍斷，出現缺口（城牆要等級夠）
  */
 export class CombatSystem {
   constructor({
@@ -32,7 +33,9 @@ export class CombatSystem {
     buildings,
     projectiles,
     chunks,
+    walls,
     onTreeCut,
+    onWallCut,
     onSwing,
     onHit,
     onKill,
@@ -48,6 +51,8 @@ export class CombatSystem {
     this.progression = progression;
     this.projectiles = projectiles;
     this.chunks = chunks;
+    this.walls = walls;
+    this.onWallCut = onWallCut; // (segment) => void
     this.onTreeCut = onTreeCut; // (entry, plane, matrix) => void
     this._trees = null; // 這一幀的樹木候選（有斬擊時才計算）
     this.onSwing = onSwing; // () => void：一筆劃第一次有效揮動
@@ -90,7 +95,7 @@ export class CombatSystem {
       }
       let stroke = this.strokes.get(seg.strokeId);
       if (!stroke) {
-        stroke = { length: 0, targets: 0, trees: 0, hit: new Set(), warned: false, swung: false };
+        stroke = { length: 0, targets: 0, trees: 0, walls: 0, hit: new Set(), warned: false, swung: false };
         this.strokes.set(seg.strokeId, stroke);
       }
       if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
@@ -121,7 +126,51 @@ export class CombatSystem {
 
       this._slashBuildings(stroke, seg, stats);
       this._slashTrees(stroke, seg);
+      this._slashWalls(stroke, seg);
     }
+  }
+
+  /** 砍村莊的圍欄／城牆：每段一筆劃只算一次，城牆等級不夠時提示砍不動 */
+  _slashWalls(stroke, seg) {
+    if (!this.walls) return;
+    const cfg = config.walls;
+    const p = this.player.position;
+    for (const ws of this.walls.segmentsNear(p.x, p.z, cfg.cutRange)) {
+      if (stroke.walls >= cfg.maxPerStroke) return;
+      if (stroke.hit.has(ws)) continue;
+      const box = this.walls.geometryOf(ws).boundingBox;
+      const r = projectBoxToScreen(box, ws.matrix, this.camera, _corner);
+      if (!r || !segmentIntersectsRect(seg.x0, seg.y0, seg.x1, seg.y1, r[0], r[1], r[2], r[3])) continue;
+      stroke.hit.add(ws);
+      if (this.progression.level < this.walls.cutMinLevel(ws)) {
+        if (!stroke.warned) this.onBuildingTooLow?.();
+        stroke.warned = true;
+        continue;
+      }
+      const plane = this._wallCutPlane(seg, ws, box);
+      if (!plane) continue;
+      stroke.walls++;
+      if (this.walls.cut(ws, plane, p)) this.onWallCut?.(ws);
+    }
+  }
+
+  /** 牆段的切割平面：同樹，橫砍時把切口壓在牆的下半部（斷口要低，看得出缺口） */
+  _wallCutPlane(seg, ws, box) {
+    const plane = this._screenLinePlane(seg);
+    if (!plane) return null;
+    const height = box.max.y;
+    _base.setFromMatrixPosition(ws.matrix);
+    const n = plane.normal;
+    if (Math.abs(n.y) >= config.trees.splitThreshold) {
+      const h = THREE.MathUtils.clamp(-plane.distanceToPoint(_base) / n.y, height * 0.12, height * 0.4);
+      _pt.copy(_base).y += h;
+      plane.constant = -n.dot(_pt);
+    } else {
+      _pt.copy(_base).y += height * 0.5;
+      const d = plane.distanceToPoint(_pt);
+      plane.constant -= d - THREE.MathUtils.clamp(d, -0.3, 0.3);
+    }
+    return plane;
   }
 
   /** 玩家附近樹木的螢幕投影（每幀最多算一次） */

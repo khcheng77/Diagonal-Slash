@@ -34,6 +34,8 @@ export class EncounterDirector {
 
   /** 打中玩家或同伴 */
   hurt(target, damage, fromX, fromZ, extraKnockback = 0) {
+    // 村莊的牆（含門）擋住攻擊：牆內是安全的，除非牆被砍出缺口
+    if (this.game.walls?.blocks(fromX, fromZ, target.position.x, target.position.z, 'attack')) return false;
     if (target === this.game.player) return this.hurtPlayer(damage, fromX, fromZ, extraKnockback);
     return this.game.companions.hurt(target, damage, fromX, fromZ, extraKnockback);
   }
@@ -114,6 +116,10 @@ export class EncounterDirector {
     const g = this.game;
     if (g.spawner.boss) return;
     const boss = g.spawner.spawnBoss(g.player, g.cameraFollow.forward);
+    if (!boss) {
+      this.bossTimer = config.boss.retryDelay; // 玩家在村莊牆內：等出村再出現
+      return;
+    }
     g.dust.burst(boss.position.x, boss.position.y + 0.3, boss.position.z, 2.5, 60, 1.4);
     g.cameraFollow.addTrauma(0.5);
     g.sfx.play('roar');

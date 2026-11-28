@@ -111,9 +111,19 @@ export class Minimap {
     ctx.font = `bold ${font}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    // 村莊的城牆／圍欄（圓圈）
+    for (const v of this.villages) {
+      if (!v.walls) continue;
+      const [x, y] = this._toMap(v.x, v.z);
+      ctx.strokeStyle = v.walls === 'stone' ? m.stoneWallColor : m.fenceColor;
+      ctx.lineWidth = Math.max(1.5, s / (v.walls === 'stone' ? 60 : 80));
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(m.villageMinRadius + 2, ((v.radius + config.walls.offset) / this.span) * s), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     for (const v of this.villages) {
       const [x, y] = this._toMap(v.x, v.z);
-      const r = Math.max(m.villageMinRadius, (v.radius / this.span) * s);
+      const r = Math.max(m.villageMinRadius, ((v.radius * 0.65) / this.span) * s); // 比牆小一圈，牆的圓圈才看得到
       const current = v.name === currentVillage;
       ctx.fillStyle = current ? m.currentVillageColor : m.villageColor;
       ctx.globalAlpha = 0.85;

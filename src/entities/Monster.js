@@ -54,6 +54,8 @@ export class Monster {
     this.isBoss = false; // Boss 與區域魔王（重踏＋召喚的行為）
     /** 區域魔王的巢穴 { x, z, type, village }；一般怪物與 Boss 為 null */
     this.lair = null;
+    /** @type {{x:number, z:number}|null} 繞路點（MonsterSpawner 依牆的狀態設定） */
+    this.waypoint = null;
     this.engaged = true; // 區域魔王：是否已開戰
     this.provoked = false; // 區域魔王：沒開戰時被砍到
     this.elite = false;
@@ -90,6 +92,8 @@ export class Monster {
     const e = config.elite;
     this.type = type;
     this.lair = lair;
+    this.waypoint = null;
+    this.routeTimer = 0;
     this.engaged = !lair;
     this.provoked = false;
     this.isBoss = type === 'boss' || !!lair;
@@ -173,8 +177,20 @@ export class Monster {
     let wantX = 0;
     let wantZ = 0;
     let event = null;
+    // 繞路點（村莊的牆擋住時去缺口，或在牆外等）：往那裡走，不攻擊
+    let bx = ux;
+    let bz = uz;
+    let bdist = dist;
+    if (this.waypoint) {
+      const wx = this.waypoint.x - this.position.x;
+      const wz = this.waypoint.z - this.position.z;
+      const wd = Math.hypot(wx, wz);
+      bdist = Infinity;
+      bx = wd > 0.6 ? wx / wd : 0;
+      bz = wd > 0.6 ? wz / wd : 0;
+    }
     if (!this.rising) {
-      const r = this.behave(dt, dist, ux, uz, player);
+      const r = this.behave(dt, bdist, bx, bz, player);
       wantX = r.wantX;
       wantZ = r.wantZ;
       event = r.event;

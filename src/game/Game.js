@@ -41,6 +41,7 @@ import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
 import { resolveWater, inWater, crossesWater } from './waterways.js';
+import { WallSystem } from '../systems/WallSystem.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 const NO_MOVE = { x: 0, z: 0 };
@@ -88,9 +89,14 @@ export class Game {
       this.buildings.isBlocked(x, z) ||
       this.chunks.isBlocked(x, z) ||
       inWater(x, z, 1) ||
-      (cx !== undefined && crossesWater(cx, cz, x, z));
+      this.walls.inside(x, z) !== null || // 不在村莊牆內生成
+      (cx !== undefined && (crossesWater(cx, cz, x, z) || this.walls.blocks(cx, cz, x, z, 'monster')));
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
+    // 村莊的圍欄／城牆：牆內安全，砍出缺口後怪物才進得來
+    this.walls = new WallSystem(this.scene, { slices: this.slices, dust: this.dust });
+    this.spawner.route = (monster, target) =>
+      this.walls.waypoint(monster.position.x, monster.position.z, target.position.x, target.position.z);
     this.projectiles = new Projectiles(this.scene);
     this.sfx = new Sfx();
     this.director = new EncounterDirector(this);
@@ -110,6 +116,8 @@ export class Game {
       buildings: this.buildings,
       projectiles: this.projectiles,
       chunks: this.chunks,
+      walls: this.walls,
+      onWallCut: () => this.onWallCut(),
       onTreeCut: (entry, plane, matrix) => this.onTreeCut(entry, plane, matrix),
       onSwing: () => {
         this.sfx.play('swing');
@@ -145,6 +153,8 @@ export class Game {
       onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回商店可以復活'], 'red'),
       models: assets.characters ?? null,
     });
+    this.companions.wallBlocks = (ax, az, bx, bz, who) => this.walls.blocks(ax, az, bx, bz, who);
+    this.projectiles.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack'); // 箭射不進牆內
     this.party = new PartyPanel();
     this.minimap = new Minimap();
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
@@ -437,12 +447,14 @@ export class Game {
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
     this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
     resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
+    this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
 
     const events = this.spawner.fixedUpdate(dt, this.player, this.companions.alive);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
       resolveWater(m.position, m.prevPosition, config.monster.radius * m.size);
+      this.walls.resolve(m.position, m.prevPosition, config.monster.radius * m.size, 'monster'); // 怪物只能從缺口進出
     }
     this.director.handleEvents(events);
     this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive], (target, damage, from) =>
@@ -461,10 +473,14 @@ export class Game {
     this.companions.fixedUpdate(dt, (pos, r, prev) => {
       this.buildings.resolveCircle(pos, r);
       this.chunks.resolveCircle(pos, r);
-      if (prev) resolveWater(pos, prev, r);
+      if (prev) {
+        resolveWater(pos, prev, r);
+        this.walls.resolve(pos, prev, r, 'ally');
+      }
     });
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
+    this.walls.fixedUpdate(dt);
   }
 
   onSlashHit(killed, monster) {
@@ -490,6 +506,14 @@ export class Game {
     });
     const { x, y, z } = entry.item;
     this.dust.burst(x, y + 1, z, 0.4, t.chipParticles, 0.5);
+    this.hitStop.trigger(t.hitStop);
+    this.cameraFollow.addTrauma(t.trauma);
+    this.sfx.play('chop');
+  }
+
+  /** 砍斷一段圍欄／城牆 */
+  onWallCut() {
+    const t = config.trees;
     this.hitStop.trigger(t.hitStop);
     this.cameraFollow.addTrauma(t.trauma);
     this.sfx.play('chop');
@@ -625,6 +649,7 @@ export class Game {
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
     this.waterways.update(frameDt);
+    this.walls.update(frameDt, [this.player, ...this.companions.alive]); // 開關城門
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);

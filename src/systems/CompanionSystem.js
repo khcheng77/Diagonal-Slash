@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { crossesWater, inWater } from '../game/waterways.js';
+
+const NEVER = () => false;
 import { Companion } from '../entities/Companion.js';
 import { heightAt } from '../game/terrain.js';
 
@@ -34,6 +36,8 @@ export class CompanionSystem {
    * @param {import('./Audio.js').Sfx} deps.sfx
    */
   constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned, models = null }) {
+    /** @type {(ax:number, az:number, bx:number, bz:number, who:string) => boolean} 村莊的牆是否擋住（Game 注入） */
+    this.wallBlocks = NEVER;
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** 動畫模型（characterAssets）；沒有就用方塊模型 */
     this.models = models;
@@ -183,7 +187,7 @@ export class CompanionSystem {
   _placeNearPlayer(m) {
     const p = this.player.position;
     const h = this._home(m);
-    if (inWater(h.x, h.z, 0.5) || crossesWater(p.x, p.z, h.x, h.z)) m.placeAt(p.x, p.z);
+    if (inWater(h.x, h.z, 0.5) || crossesWater(p.x, p.z, h.x, h.z) || this.wallBlocks(p.x, p.z, h.x, h.z, 'ally')) m.placeAt(p.x, p.z);
     else m.placeAt(h.x, h.z);
     m.target = null;
   }
@@ -228,7 +232,7 @@ export class CompanionSystem {
       let across = false;
       if (m.waterCheck <= 0 && toPlayer > c.followDistance * 2) {
         m.waterCheck = c.waterCheckInterval;
-        across = crossesWater(m.position.x, m.position.z, p.x, p.z);
+        across = crossesWater(m.position.x, m.position.z, p.x, p.z) || this.wallBlocks(m.position.x, m.position.z, p.x, p.z, 'ally');
       }
       if (toPlayer > c.teleportDistance || across) {
         this._placeNearPlayer(m);
@@ -263,6 +267,7 @@ export class CompanionSystem {
       const d = Math.hypot(mon.position.x - from.x, mon.position.z - from.z);
       if (d > range) continue;
       if (crossesWater(from.x, from.z, mon.position.x, mon.position.z)) continue; // 隔著河打不到
+      if (this.wallBlocks(from.x, from.z, mon.position.x, mon.position.z, 'attack')) continue; // 隔著牆打不到
       const score = d - (prefer && mon.type === prefer ? 100 : 0);
       if (score < bestScore) {
         best = mon;

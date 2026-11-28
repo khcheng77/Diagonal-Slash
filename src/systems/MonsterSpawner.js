@@ -125,19 +125,17 @@ export class MonsterSpawner {
     return entries[0][0];
   }
 
-  /** 在 (cx, cz) 周圍 [min, max] 距離內找一個沒被擋住的生成點 */
+  /** 在 (cx, cz) 周圍 [min, max] 距離內找一個沒被擋住的生成點；找不到回傳 null（例如玩家在村莊牆內） */
   _findSpot(cx, cz, min, max) {
     const b = config.world.playBounds;
-    let x = cx;
-    let z = cz;
     for (let tries = 0; tries < 8; tries++) {
       const angle = Math.random() * Math.PI * 2;
       const dist = min + Math.random() * (max - min);
-      x = THREE.MathUtils.clamp(cx + Math.cos(angle) * dist, -b, b);
-      z = THREE.MathUtils.clamp(cz + Math.sin(angle) * dist, -b, b);
-      if (!this.isBlocked(x, z, cx, cz)) break;
+      const x = THREE.MathUtils.clamp(cx + Math.cos(angle) * dist, -b, b);
+      const z = THREE.MathUtils.clamp(cz + Math.sin(angle) * dist, -b, b);
+      if (!this.isBlocked(x, z, cx, cz)) return [x, z];
     }
-    return [x, z];
+    return null;
   }
 
   _spawn(type, x, z, { elite = false, hp } = {}) {
@@ -158,18 +156,23 @@ export class MonsterSpawner {
   _spawnNear(player) {
     const m = config.monster;
     const diff = this.progression.difficulty();
-    const [x, z] = this._findSpot(player.position.x, player.position.z, m.spawnDistanceMin, m.spawnDistanceMax);
-    return this._spawn(this._pickType(), x, z, { elite: Math.random() < diff.eliteChance });
+    const spot = this._findSpot(player.position.x, player.position.z, m.spawnDistanceMin, m.spawnDistanceMax);
+    if (!spot) return null; // 附近沒有能生成的地方（在村莊牆內、四周都是河…）
+    return this._spawn(this._pickType(), spot[0], spot[1], { elite: Math.random() < diff.eliteChance });
   }
 
-  /** 生成 Boss：出現在玩家前方（畫面上方），一定看得到 */
+  /** 生成 Boss：出現在玩家前方（畫面上方），一定看得到；附近沒地方（玩家在牆內）回傳 null，稍後再試 */
   spawnBoss(player, forward) {
     if (this.boss) return this.boss;
     const b = config.boss;
     const level = this.progression.level;
     let x = player.position.x + forward.x * b.spawnDistance;
     let z = player.position.z + forward.y * b.spawnDistance;
-    if (this.isBlocked(x, z, player.position.x, player.position.z)) [x, z] = this._findSpot(player.position.x, player.position.z, b.spawnDistance * 0.6, b.spawnDistance);
+    if (this.isBlocked(x, z, player.position.x, player.position.z)) {
+      const spot = this._findSpot(player.position.x, player.position.z, b.spawnDistance * 0.6, b.spawnDistance);
+      if (!spot) return null;
+      [x, z] = spot;
+    }
     const boss = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
     boss.spawn(x, z, { type: 'boss', material: this.material, hp: b.hpBase + b.hpPerLevel * level });
     boss.xp = b.xpBase + b.xpPerLevel * level;
@@ -239,8 +242,8 @@ export class MonsterSpawner {
     const r = config.boss.summonRadius;
     for (let i = 0; i < count; i++) {
       if (this.monsters.length >= config.monster.maxAliveCap + BLOB_EXTRA - 1) break;
-      const [sx, sz] = this._findSpot(x, z, r * 0.6, r);
-      this._spawn('goblin', sx, sz, { hp: diff.monsterHp });
+      const spot = this._findSpot(x, z, r * 0.6, r);
+      if (spot) this._spawn('goblin', spot[0], spot[1], { hp: diff.monsterHp });
     }
   }
 
@@ -289,6 +292,12 @@ export class MonsterSpawner {
     const events = [];
     for (const monster of [...this.monsters]) {
       const target = this._chooseTarget(monster, player, allies);
+      // 目標在村莊牆的另一側：繞去缺口，沒有缺口就在牆外等（route 由 Game 注入）
+      monster.routeTimer = (monster.routeTimer ?? 0) - dt;
+      if (monster.routeTimer <= 0) {
+        monster.routeTimer = config.walls.waypointInterval;
+        monster.waypoint = this.route?.(monster, target) ?? null;
+      }
       const event = monster.fixedUpdate(dt, target, this.monsters);
       if (event) events.push({ monster, event, target });
       const far = monster.position.distanceTo(player.position) > m.despawnDistance;
