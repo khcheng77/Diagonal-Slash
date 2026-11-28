@@ -1,0 +1,75 @@
+import { config } from '../config.js';
+
+/**
+ * localStorage 存檔：遊戲進度與設定分開存，「重新開始」只清進度、保留設定。
+ * 所有讀寫都包在 try/catch：無痕模式、儲存空間被封鎖或已滿時，遊戲照常運作，只是不存檔。
+ * 讀取時會驗證每個欄位；格式不符或版本不同就當作沒有存檔。
+ */
+
+function read(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * 讀取遊戲進度；無效時回傳 null
+ * @returns {{level:number, xp:number, totalXp:number, kills:number, playTime:number, x:number, z:number} | null}
+ */
+export function loadProgress() {
+  const d = read(config.save.progressKey);
+  if (!d || d.version !== config.save.version) return null;
+  const fields = ['level', 'xp', 'totalXp', 'kills', 'playTime', 'x', 'z'];
+  if (!fields.every((f) => isNum(d[f]))) return null;
+  const b = config.world.playBounds;
+  return {
+    level: Math.min(Math.max(Math.floor(d.level), 1), config.progression.maxLevel),
+    xp: Math.max(0, d.xp),
+    totalXp: Math.max(0, d.totalXp),
+    kills: Math.max(0, Math.floor(d.kills)),
+    playTime: Math.max(0, d.playTime),
+    x: Math.min(Math.max(d.x, -b), b),
+    z: Math.min(Math.max(d.z, -b), b),
+  };
+}
+
+export function saveProgress(p) {
+  return write(config.save.progressKey, { version: config.save.version, savedAt: Date.now(), ...p });
+}
+
+export function clearProgress() {
+  try {
+    localStorage.removeItem(config.save.progressKey);
+  } catch {
+    /* 無法存取儲存空間：忽略 */
+  }
+}
+
+/** 讀取設定（缺少或無效的欄位用預設值補上） */
+export function loadSettings() {
+  const d = read(config.save.settingsKey) ?? {};
+  const def = config.defaultSettings;
+  return {
+    volume: isNum(d.volume) ? Math.min(Math.max(d.volume, 0), 1) : def.volume,
+    muted: typeof d.muted === 'boolean' ? d.muted : def.muted,
+    showFps: typeof d.showFps === 'boolean' ? d.showFps : def.showFps,
+  };
+}
+
+export function saveSettings(settings) {
+  return write(config.save.settingsKey, settings);
+}

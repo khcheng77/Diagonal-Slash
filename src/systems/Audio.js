@@ -11,6 +11,8 @@ export class Sfx {
     this.master = null;
     this.noise = null;
     this._last = new Map();
+    this.volume = 1; // 玩家設定的音量 0..1（乘上 config.audio.masterVolume）
+    this.muted = false;
     const unlock = () => {
       this.unlock();
       window.removeEventListener('pointerdown', unlock);
@@ -26,7 +28,7 @@ export class Sfx {
     if (!Ctx) return;
     this.ctx = new Ctx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = config.audio.masterVolume;
+    this._applyVolume();
     this.master.connect(this.ctx.destination);
     // 1 秒白噪聲，所有噪聲類音效共用
     const len = this.ctx.sampleRate;
@@ -35,12 +37,20 @@ export class Sfx {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
   }
 
-  setVolume(v) {
-    if (this.master) this.master.gain.value = v;
+  /** 設定音量（0..1）與靜音；AudioContext 尚未建立時先記下，建立時套用 */
+  setVolume(volume, muted = this.muted) {
+    this.volume = volume;
+    this.muted = muted;
+    this._applyVolume();
+  }
+
+  _applyVolume() {
+    if (this.master) this.master.gain.value = this.muted ? 0 : config.audio.masterVolume * this.volume;
   }
 
   /** 播放音效；同名音效在 minInterval 內不重複播放 */
   play(name) {
+    if (this.muted || this.volume <= 0) return;
     if (!this.ctx || this.ctx.state !== 'running') {
       this.ctx?.resume();
       if (!this.ctx) return;

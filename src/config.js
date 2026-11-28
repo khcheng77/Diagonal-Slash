@@ -234,6 +234,20 @@ export const config = {
     tipColor: '#c9ccd1',
   },
 
+  save: {
+    progressKey: 'diagonal-slash:progress',
+    settingsKey: 'diagonal-slash:settings',
+    version: 1, // 存檔格式版本；格式改變時遞增，舊檔會被當成沒有存檔
+    autosaveInterval: 10, // 秒
+  },
+
+  // 設定的預設值（玩家在暫停選單調整後會存起來）
+  defaultSettings: {
+    volume: 0.8, // 0..1，乘上 audio.masterVolume
+    muted: false,
+    showFps: true,
+  },
+
   audio: {
     masterVolume: 0.55,
     minInterval: 0.035, // 同一種音效的最短間隔（秒），避免疊太多

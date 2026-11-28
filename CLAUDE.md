@@ -74,4 +74,8 @@ npm run build    # 產出 dist/
 - Boss 也是 `Monster`（type 'boss'），每 `config.boss.everyLevels` 級由 EncounterDirector 排程出現。
 - 音效全部在 `systems/Audio.js` 用 Web Audio 合成；AudioContext 在第一次觸控／按鍵時才建立（避免自動播放警告）。新增音效：在 SOUNDS 加一個配方，呼叫 `game.sfx.play(name)`。
 - 橫幅（`ui/Banner.js`）會排隊，連續觸發時依序播放。
+- 存檔：`systems/SaveSystem.js`，進度與設定分兩個 localStorage key（「重新開始」只清進度）。所有讀寫包 try/catch；讀取時驗證欄位，格式或 `config.save.version` 不符就當作沒有存檔。改存檔格式時遞增 version。
+- 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。
+- 測試存檔時注意：頁面在 reload／pagehide 時會把目前進度寫回去，直接改 localStorage 再 reload 會被蓋掉；要測讀檔邏輯就直接呼叫 `loadProgress()`。
+- 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

@@ -12,6 +12,10 @@ export class FpsCounter {
     this.fps = 0;
   }
 
+  setVisible(visible) {
+    this.el.classList.toggle('hidden', !visible);
+  }
+
   /**
    * @param {number} frameDt 這一幀經過的秒數
    * @param {THREE.WebGLRenderer} renderer 用來讀取 draw call 數

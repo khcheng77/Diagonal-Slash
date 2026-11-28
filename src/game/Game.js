@@ -26,6 +26,8 @@ import { SlashTrail } from '../ui/SlashTrail.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
 import { BossBar } from '../ui/BossBar.js';
+import { PauseMenu } from '../ui/PauseMenu.js';
+import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
 export class Game {
@@ -89,6 +91,20 @@ export class Game {
     this.hud = new Hud();
     this.banner = new Banner();
     this.bossBar = new BossBar();
+
+    // 存檔與暫停
+    this.playTime = 0;
+    this._autosaveTimer = config.save.autosaveInterval;
+    this.paused = false;
+    this.settings = loadSettings();
+    this.pauseMenu = new PauseMenu({
+      onPause: () => this.pause(),
+      onResume: () => this.resume(),
+      onSettingsChange: (settings) => this.applySettings(settings, true),
+      onRestart: () => this.restart(),
+    });
+    this.applySettings(this.settings, false);
+    this._bindPauseEvents();
     this.trail = new SlashTrail(this.slashInput, this.progression);
 
     this._moveWorld = { x: 0, z: 0 };
@@ -103,7 +119,14 @@ export class Game {
   }
 
   start() {
+    const loaded = this._loadProgress();
     this.chunks.update(this.player.position.x, this.player.position.z, true);
+    if (loaded) {
+      // 讀檔位置可能剛好在樹或建築裡：推出來
+      this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
+      this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
+      this.player.prevPosition.copy(this.player.position);
+    }
     this.player.render(1);
     this.cameraFollow.snap(this.player.object.position);
     this._warmupShaders();
@@ -118,6 +141,86 @@ export class Game {
         this.buildings.attachPhysics(physics);
       })
       .catch((err) => console.error('Rapier 載入失敗：', err));
+
+    if (loaded) this.banner.show('歡迎回來', [`Lv ${this.progression.level} ・ 擊殺 ${this.combat.kills}`]);
+  }
+
+  // ---------- 存檔 ----------
+
+  /** 讀取進度並套用；回傳是否有存檔 */
+  _loadProgress() {
+    const p = loadProgress();
+    if (!p) return false;
+    const prog = this.progression;
+    prog.level = p.level;
+    prog.xp = prog.isMaxLevel ? 0 : Math.min(p.xp, prog.xpToNext() - 1);
+    prog.totalXp = p.totalXp;
+    this.combat.kills = p.kills;
+    this.playTime = p.playTime;
+    this.player.position.set(p.x, 0, p.z);
+    this.player.prevPosition.copy(this.player.position);
+    return true;
+  }
+
+  saveNow() {
+    if (this._skipSaveOnExit) return; // 重新開始時：清除進度後不要再被存回去
+    const prog = this.progression;
+    saveProgress({
+      level: prog.level,
+      xp: prog.xp,
+      totalXp: prog.totalXp,
+      kills: this.combat.kills,
+      playTime: this.playTime,
+      x: this.player.position.x,
+      z: this.player.position.z,
+    });
+    this._autosaveTimer = config.save.autosaveInterval;
+  }
+
+  /** 清除進度後重新載入頁面（地圖、建築、怪物全部回到初始狀態） */
+  restart() {
+    clearProgress();
+    this._skipSaveOnExit = true;
+    window.location.reload();
+  }
+
+  // ---------- 設定與暫停 ----------
+
+  applySettings(settings, persist) {
+    this.settings = { ...settings };
+    this.sfx.setVolume(settings.volume, settings.muted);
+    this.fps.setVisible(settings.showFps);
+    this.pauseMenu.setSettings(settings);
+    if (persist) saveSettings(this.settings);
+  }
+
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.loop.stop();
+    this.saveNow();
+    this.pauseMenu.open({ level: this.progression.level, kills: this.combat.kills, playTime: this.playTime });
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.pauseMenu.close();
+    this.input.keyboard.down.clear(); // 暫停期間放開的按鍵不要卡住
+    this.loop.start();
+  }
+
+  _bindPauseEvents() {
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+      if (this.paused) this.resume();
+      else this.pause();
+    });
+    // 切到別的分頁或 App：自動暫停並存檔
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.pause();
+    });
+    window.addEventListener('pagehide', () => this.saveNow());
   }
 
   /** 先編譯之後才會用到的 shader（切片、受擊閃白、蓄力、警示圈），避免第一次出現時卡頓。 */
@@ -137,6 +240,9 @@ export class Game {
 
   /** 固定步長邏輯更新。 */
   update(dt) {
+    this.playTime += dt;
+    this._autosaveTimer -= dt;
+    if (this._autosaveTimer <= 0) this.saveNow();
     if (this.hitStop.consume(dt)) return;
 
     this._tooLowTimer = Math.max(0, this._tooLowTimer - dt);
@@ -189,6 +295,7 @@ export class Game {
     if (monster.isBoss) this.director.onBossKilled(monster);
     const gained = this.progression.addXp(monster.xp);
     if (gained > 0) this.onLevelUp(gained);
+    if (gained > 0 || monster.isBoss) this.saveNow();
   }
 
   onLevelUp(gained) {
