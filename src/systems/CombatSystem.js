@@ -210,7 +210,10 @@ export class CombatSystem {
     const killed = monster.hit(damage, this.player.position.x, this.player.position.z);
     if (killed) {
       const plane = this._cutPlane(seg, monster);
-      if (plane) this.slices.slice(monster.mesh, plane, monster.velocity, monster.material.color);
+      if (plane) {
+        if (monster.anim) this.slices.sliceAnimated(monster.anim, monster.velocity, plane, monster.elite ? monster.material.color : null);
+        else this.slices.slice(monster.mesh, plane, monster.velocity, monster.material.color);
+      }
       this.spawner.remove(monster);
       this.kills++;
       this.onKill?.(monster);
@@ -222,7 +225,7 @@ export class CombatSystem {
   _screenRect(monster) {
     if (this._rects.has(monster)) return this._rects.get(monster);
     const mesh = monster.mesh;
-    const rect = projectBoxToScreen(mesh.geometry.boundingBox, mesh.matrixWorld, this.camera, _corner);
+    const rect = projectBoxToScreen(monster.localBox, mesh.matrixWorld, this.camera, _corner);
     this._rects.set(monster, rect);
     return rect;
   }
@@ -232,7 +235,7 @@ export class CombatSystem {
     const plane = this._screenLinePlane(seg);
     if (!plane) return null;
     // 斬擊線可能只擦過外擴的判定框而沒碰到模型：把平面平移到離中心不超過 MAX_CUT_OFFSET
-    monster.mesh.geometry.boundingBox.getCenter(_center).applyMatrix4(monster.mesh.matrixWorld);
+    monster.localBox.getCenter(_center).applyMatrix4(monster.mesh.matrixWorld);
     const d = plane.distanceToPoint(_center);
     const target = THREE.MathUtils.clamp(d, -MAX_CUT_OFFSET, MAX_CUT_OFFSET);
     plane.constant -= d - target;

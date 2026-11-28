@@ -83,4 +83,7 @@ npm run build    # 產出 dist/
 - 模型建築（Quaternius Medieval Village MegaKit，CC0 免費版）：`scripts/prepare-village-assets.mjs <MegaKit glTF 資料夾>` 挑出用到的零件、移除貼圖參照、底色貼圖縮成 512px JPG，輸出到 `public/assets/village/`（已 commit）。新增零件時改腳本的 PIECES 與 `config.villageModels.pieces` 後重跑。
 - 執行時 `game/villageAssets.js` 依材質名稱建立全村共用的 Lambert 材質；`game/villageTemplates.js` 用 2m 格子組出建築（牆外側朝 +z、屋頂 Roof_RoundTiles_AxB 的 A 是 x 跨度）。
 - `systems/ModelBuildingSystem.js`：完整建築依材質合併成全村共用 mesh；切開時改用 clipping plane（平整切口、背面塗切口色），每零件一個 Rapier 方塊碰撞體，切下的一側依碰撞體中心分群成複合剛體。模型載入失敗時（`main.js`）自動改用方塊版 `BuildingSystem`，兩者介面相同。
+- 動畫怪物（Quaternius Ultimate Monsters，CC0）：原始 .gltf 放在 `assets-src/ultimate-monsters/`（不部署）；`node scripts/prepare-monster-assets.mjs` 只轉用到的模型與動作成 `.glb` 到 `public/assets/monsters/`。種類↔模型對應與身高在 `config.monsterModels`。
+- `game/monsterAssets.js` 載入並換成共用 Lambert（共用 Atlas 貼圖），包圍盒用「待機動作第一格」量（綁定姿勢是 T-pose，太寬）。每隻怪物一個 `entities/AnimatedModel.js`（SkeletonUtils.clone＋自己的材質與 AnimationMixer）；`Monster.animate(dt)` 依狀態選動作。
+- 砍死動畫怪物：`SliceEffects.sliceAnimated` 複製目前姿勢（定格，不再播放動作）再用 clipping plane 切成兩半。怪物用 `monster.mesh`（根物件）＋`monster.localBox` 做判定，不要再讀 `mesh.geometry`。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

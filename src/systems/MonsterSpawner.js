@@ -22,10 +22,12 @@ export class MonsterSpawner {
   /**
    * @param {THREE.Scene} scene
    * @param {import('./Progression.js').Progression} progression 依玩家等級決定難度
+   * @param {Map<string, object>|null} models 動畫怪物模型；沒有就用方塊模型
    */
-  constructor(scene, progression) {
+  constructor(scene, progression, models = null) {
     this.scene = scene;
     this.progression = progression;
+    this.models = models;
     this.monsters = []; // 存活中（含 Boss）
     this.pool = [];
     this.spawnTimer = 0;
@@ -133,7 +135,7 @@ export class MonsterSpawner {
   }
 
   _spawn(type, x, z, { elite = false, hp } = {}) {
-    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials);
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
     const diff = this.progression.difficulty();
     const def = config.enemies[type];
     monster.spawn(x, z, {
@@ -162,7 +164,7 @@ export class MonsterSpawner {
     let x = player.position.x + forward.x * b.spawnDistance;
     let z = player.position.z + forward.y * b.spawnDistance;
     if (this.isBlocked(x, z)) [x, z] = this._findSpot(x, z, 2, 8);
-    const boss = this.pool.pop() ?? new Monster(this.sharedMaterials);
+    const boss = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
     boss.spawn(x, z, { type: 'boss', material: this.material, hp: b.hpBase + b.hpPerLevel * level });
     boss.xp = b.xpBase + b.xpPerLevel * level;
     this.monsters.push(boss);
@@ -234,12 +236,17 @@ export class MonsterSpawner {
     }
   }
 
-  render(alpha) {
+  /**
+   * @param {number} alpha 插值係數
+   * @param {number} animDt 動畫推進時間（實際經過秒數；命中停頓時為 0）
+   */
+  render(alpha, animDt = 0) {
     const blobs = this.blobs;
     const cap = blobs.instanceMatrix.count;
     let n = 0;
     for (const monster of this.monsters) {
       monster.render(alpha);
+      monster.animate(animDt);
       if (n >= cap) continue;
       const p = monster.mesh.position;
       // 假影子貼合地形坡度

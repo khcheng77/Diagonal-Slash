@@ -3,6 +3,12 @@ import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { heightAt } from '../game/terrain.js';
 import { getMonsterGeometry } from './monsterModels.js';
+import { AnimatedModel } from './AnimatedModel.js';
+
+const WHITE = new THREE.Color(1, 1, 1);
+const BLACK = new THREE.Color(0, 0, 0);
+const _tint = new THREE.Color();
+const _emissive = new THREE.Color();
 
 export { getMonsterGeometry };
 
@@ -20,13 +26,22 @@ export { getMonsterGeometry };
 export class Monster {
   /**
    * @param {{flash: THREE.Material, windup: THREE.Material}} sharedMaterials
+   * @param {Map<string, object>|null} models 動畫模型（loadMonsterAssets 的結果）；沒有就用方塊模型
    */
-  constructor(sharedMaterials) {
+  constructor(sharedMaterials, models = null) {
     this.materials = sharedMaterials;
+    this.models = models;
     this.material = null; // 依種類／精英在 spawn 時指定
-    this.mesh = new THREE.Mesh(getMonsterGeometry('goblin'), sharedMaterials.flash);
-    this.mesh.name = 'monster';
-    this.mesh.userData.monster = this;
+    this.blockMesh = new THREE.Mesh(getMonsterGeometry('goblin'), sharedMaterials.flash);
+    this.blockMesh.name = 'monster';
+    /** 放進場景的物件：方塊模型是 blockMesh，動畫模型是 anim.root */
+    this.mesh = this.blockMesh;
+    /** @type {AnimatedModel|null} */
+    this.anim = null;
+    /** 物件區域座標的包圍盒（斬擊判定與切割平面用） */
+    this.localBox = this.blockMesh.geometry.boundingBox;
+    this.attackAnim = 0; // 近戰動作剩餘時間
+    this.hitAnim = 0;
 
     this.position = new THREE.Vector3();
     this.prevPosition = new THREE.Vector3();
@@ -70,7 +85,22 @@ export class Monster {
     this.isBoss = type === 'boss';
     this.def = this.isBoss ? config.boss : config.enemies[type];
     this.elite = elite && !this.isBoss;
-    this.mesh.geometry = getMonsterGeometry(type);
+    const entry = this.models?.get(type);
+    if (entry) {
+      if (!this.anim || this.anim.type !== type) {
+        this.anim?.material.dispose();
+        this.anim = new AnimatedModel(entry);
+      }
+      this.mesh = this.anim.root;
+      this.localBox = entry.box;
+    } else {
+      this.anim = null;
+      this.mesh = this.blockMesh;
+      this.mesh.geometry = getMonsterGeometry(type);
+      this.localBox = this.mesh.geometry.boundingBox;
+    }
+    this.attackAnim = 0;
+    this.hitAnim = 0;
 
     this.position.set(x, heightAt(x, z), z);
     this.prevPosition.copy(this.position);
@@ -92,7 +122,7 @@ export class Monster {
     this.strafeDir = Math.random() < 0.5 ? 1 : -1;
     this.age = Math.random() * 10;
     this.bobPhase = Math.random() * Math.PI * 2;
-    this.mesh.material = this.material;
+    if (!this.anim) this.mesh.material = this.material;
     this.mesh.visible = true;
   }
 
@@ -120,6 +150,8 @@ export class Monster {
     this.spawnTimer = Math.max(0, this.spawnTimer - dt);
     this.attackTimer = Math.max(0, this.attackTimer - dt);
     this.flashTimer = Math.max(0, this.flashTimer - dt);
+    this.attackAnim = Math.max(0, this.attackAnim - dt);
+    this.hitAnim = Math.max(0, this.hitAnim - dt);
 
     const dx = player.position.x - this.position.x;
     const dz = player.position.z - this.position.z;
@@ -195,6 +227,7 @@ export class Monster {
   _melee() {
     if (this.attackTimer > 0) return null;
     this.attackTimer = this.def.attackCooldown;
+    this.attackAnim = config.monsterModels.attackAnimTime;
     return { type: 'melee', damage: this.damage };
   }
 
@@ -265,6 +298,7 @@ export class Monster {
         this.windupTimer = 0;
         this.attackTimer = d.attackCooldown;
         const hit = dist <= contact * d.reachMultiplier;
+        this.attackAnim = config.monsterModels.attackAnimTime;
         return { wantX: 0, wantZ: 0, event: hit ? { type: 'melee', damage: this.damage } : null };
       }
       return { wantX: 0, wantZ: 0, event: null };
@@ -286,6 +320,7 @@ export class Monster {
       if (this.windupTimer <= 0) {
         this.windupTimer = 0;
         this.attackTimer = b.slamCooldown;
+        this.attackAnim = config.monsterModels.attackAnimTime;
         return {
           wantX: 0,
           wantZ: 0,
@@ -322,6 +357,7 @@ export class Monster {
     if (this.hp > 0) {
       const m = config.monster;
       this.flashTimer = m.hitFlashTime;
+      this.hitAnim = config.monsterModels.hitAnimTime;
       this.knockback(fromX, fromZ, m.hitKnockback / (this.size * this.size));
     }
     return this.hp <= 0;
@@ -335,9 +371,33 @@ export class Monster {
     this.mesh.position.y += -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight * this.size;
     this.mesh.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
     // 蓄力時閃爍紅光；被砍時閃白
+    const windupGlow = this.windupTimer > 0 && Math.sin(this.age * 30) > -0.3;
+    if (this.anim) {
+      const mm = config.monsterModels;
+      _tint.copy(this.elite ? this.material.color : WHITE);
+      if (this.flashTimer > 0) this.anim.setLook(_tint, WHITE, mm.flashIntensity);
+      else if (windupGlow) this.anim.setLook(_tint, _emissive.set(m.windupColor), mm.windupIntensity);
+      else this.anim.setLook(_tint, BLACK, 0);
+      return;
+    }
     let mat = this.material;
-    if (this.windupTimer > 0 && Math.sin(this.age * 30) > -0.3) mat = this.materials.windup;
+    if (windupGlow) mat = this.materials.windup;
     if (this.flashTimer > 0) mat = this.materials.flash;
     this.mesh.material = mat;
+  }
+
+  /** 依狀態選擇動作並推進動畫（只有動畫模型；dt 為實際經過時間，命中停頓時傳 0） */
+  animate(dt) {
+    if (!this.anim) return;
+    const mm = config.monsterModels;
+    const c = mm.clips;
+    const speed = Math.hypot(this.velocity.x, this.velocity.z) / this.size;
+    if (this.hitAnim > 0) this.anim.play(c.hit);
+    else if (this.windupTimer > 0) this.anim.play(this.def.behavior === 'windup' ? c.attack : c.aim, this.def.behavior === 'windup' ? 0.6 : 1);
+    else if (this.attackAnim > 0) this.anim.play(c.attack);
+    else if (this.rising || speed < 0.3) this.anim.play(c.idle);
+    else if (speed > mm.runThreshold) this.anim.play(c.run, speed / mm.runReferenceSpeed);
+    else this.anim.play(c.walk, speed / mm.walkReferenceSpeed);
+    this.anim.update(dt);
   }
 }

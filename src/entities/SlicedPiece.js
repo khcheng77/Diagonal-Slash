@@ -17,8 +17,10 @@ export class SlicedPiece {
    * @param {THREE.Vector3} velocity 初速度
    * @param {THREE.Vector3} spinAxis 旋轉軸（單位向量）
    */
-  constructor(source, material, worldPlane, velocity, spinAxis) {
-    this.mesh = new THREE.Mesh(source.geometry, material);
+  constructor(source, material, worldPlane, velocity, spinAxis, prebuilt = null) {
+    // prebuilt：已經建好的物件（動畫怪物定格姿勢的複製品），材質已指定
+    this._material = material;
+    this.mesh = prebuilt ?? new THREE.Mesh(source.geometry, material);
     source.matrixWorld.decompose(this.mesh.position, this.mesh.quaternion, this.mesh.scale);
     this.mesh.updateMatrixWorld(true);
 
@@ -43,7 +45,7 @@ export class SlicedPiece {
   }
 
   get material() {
-    return this.mesh.material;
+    return this._material;
   }
 
   get dead() {
@@ -80,6 +82,6 @@ export class SlicedPiece {
     this.worldPlane.copy(this.localPlane).applyMatrix4(this.mesh.matrixWorld);
 
     const fadeStart = s.lifetime - s.fadeTime;
-    this.mesh.material.opacity = this.age < fadeStart ? 1 : Math.max(0, 1 - (this.age - fadeStart) / s.fadeTime);
+    this._material.opacity = this.age < fadeStart ? 1 : Math.max(0, 1 - (this.age - fadeStart) / s.fadeTime);
   }
 }

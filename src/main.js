@@ -2,18 +2,24 @@ import './style.css';
 import { Game } from './game/Game.js';
 import { config } from './config.js';
 import { loadVillageAssets } from './game/villageAssets.js';
+import { loadMonsterAssets } from './game/monsterAssets.js';
 
 /** 載入外部模型（失敗時改用內建方塊模型，遊戲照常進行） */
 async function loadAssets() {
-  const assets = { village: null };
-  if (config.villageModels.enabled) {
+  const tryLoad = async (enabled, load, label) => {
+    if (!enabled) return null;
     try {
-      assets.village = await loadVillageAssets();
+      return await load();
     } catch (err) {
-      console.warn('建築模型載入失敗，改用方塊建築：', err);
+      console.warn(`${label}載入失敗，改用內建方塊模型：`, err);
+      return null;
     }
-  }
-  return assets;
+  };
+  const [village, monsters] = await Promise.all([
+    tryLoad(config.villageModels.enabled, loadVillageAssets, '建築模型'),
+    tryLoad(config.monsterModels.enabled, loadMonsterAssets, '怪物模型'),
+  ]);
+  return { village, monsters };
 }
 
 const loading = document.createElement('div');

@@ -199,7 +199,7 @@ export const config = {
   },
 
   boss: {
-    name: '哥布林督軍',
+    name: '惡魔領主',
     everyLevels: 3, // 每升到 3 的倍數級出現一次
     spawnDistance: 16,
     scale: 2.4,
@@ -339,6 +339,37 @@ export const config = {
     },
     colorJitter: 0.06, // 每塊顏色的隨機明暗，讓牆面不死板
     collisionRadius: 0.35, // 玩家與建築碰撞時的半徑
+  },
+
+  // Quaternius Ultimate Monsters 動畫怪物（載入失敗時改用 entities/monsterModels.js 的方塊模型）
+  monsterModels: {
+    enabled: true,
+    path: 'assets/monsters/',
+    // 敵人種類 → 模型檔與基本身高（公尺，再乘上各種類／精英的體型倍率）
+    types: {
+      goblin: { file: 'Orc', height: 1.75 },
+      runner: { file: 'Ninja', height: 1.55 },
+      archer: { file: 'Tribal', height: 1.8 },
+      brute: { file: 'Yeti', height: 1.9 },
+      boss: { file: 'Demon', height: 2.1 },
+    },
+    // 動作：clip 名稱與「正常速度」對應的移動速度（公尺／秒），用來調整播放速度讓腳步不打滑
+    clips: {
+      idle: 'Idle',
+      walk: 'Walk',
+      run: 'Run',
+      attack: 'Punch',
+      aim: 'Weapon', // 弓手拉弓、Boss 蓄力
+      hit: 'HitReact',
+    },
+    walkReferenceSpeed: 1.8,
+    runReferenceSpeed: 4.2,
+    runThreshold: 3.2, // 移動速度超過此值改播跑步
+    fadeTime: 0.15, // 動作切換的淡入淡出（秒）
+    attackAnimTime: 0.45, // 近戰攻擊動作播放多久
+    hitAnimTime: 0.3,
+    flashIntensity: 0.9,
+    windupIntensity: 0.8,
   },
 
   // Quaternius Medieval Village MegaKit 模型建築（載入失敗時改用 village 的方塊建築）

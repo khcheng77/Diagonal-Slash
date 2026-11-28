@@ -5,6 +5,7 @@ import { World } from './World.js';
 import { Player } from '../entities/Player.js';
 import { getMonsterGeometry } from '../entities/Monster.js';
 import { MONSTER_TYPES } from '../entities/monsterModels.js';
+import { AnimatedModel } from '../entities/AnimatedModel.js';
 import { EncounterDirector } from './EncounterDirector.js';
 import { CameraFollow } from '../systems/CameraFollow.js';
 import { MonsterSpawner } from '../systems/MonsterSpawner.js';
@@ -34,7 +35,7 @@ import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings }
 export class Game {
   /**
    * @param {HTMLElement} container
-   * @param {{village?: object|null}} [assets] 預先載入的模型資產；缺少時改用內建方塊模型
+   * @param {{village?: object|null, monsters?: Map|null}} [assets] 預先載入的模型資產；缺少時改用內建方塊模型
    */
   constructor(container, assets = {}) {
     const r = config.render;
@@ -60,7 +61,7 @@ export class Game {
     this.hitStop = new HitStop();
     this.progression = new Progression();
     this.levelUpFx = new LevelUpEffect(this.scene);
-    this.spawner = new MonsterSpawner(this.scene, this.progression);
+    this.spawner = new MonsterSpawner(this.scene, this.progression, assets.monsters ?? null);
     this.dust = new DustParticles(this.scene);
     this.buildings = assets.village
       ? new ModelBuildingSystem(this.scene, this.dust, assets.village)
@@ -239,6 +240,14 @@ export class Game {
     const slice = this.slices.createWarmupMesh(geo);
     const warm = [slice, ...this.spawner.allMaterials.map((m) => new THREE.Mesh(geo, m))];
     warm.forEach((m) => this.scene.add(m));
+    warm.forEach((m) => m.traverse?.((o) => (o.frustumCulled = false)));
+    // 動畫怪物：一般材質與切片材質（都帶骨架）
+    const models = this.spawner.models;
+    if (models) {
+      const anim = new AnimatedModel(models.values().next().value);
+      anim.root.position.set(0, -50, 0);
+      warm.push(anim.root, this.slices.createAnimatedWarmup(anim));
+    }
     const buildingWarm = this.buildings.createWarmupObjects?.() ?? [];
     buildingWarm.forEach((o) => this.scene.add(o));
     const telegraph = this.spawner.telegraph;
@@ -370,7 +379,7 @@ export class Game {
   /** 每幀渲染（含插值）。 */
   render(alpha, frameDt) {
     this.player.render(alpha);
-    this.spawner.render(alpha);
+    this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.slices.render(alpha);
     this.buildings.render(alpha);
     this.projectiles.render(alpha);

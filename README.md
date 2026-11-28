@@ -31,7 +31,7 @@ npm run dev
 | 斥候 | Lv2 | 小隻、很快、蛇行衝刺 |
 | 弓手 | Lv3 | 保持距離射箭；拉弓時會發光，箭可以在空中斬落 |
 | 食人魔 | Lv4 | 大隻血厚；出手前會發紅光蓄力，可趁機退開或先砍死 |
-| Boss：哥布林督軍 | Lv3、6、9… | 地面出現紅色警示圈後重踏，會召喚小兵 |
+| Boss：惡魔領主 | Lv3、6、9… | 地面出現紅色警示圈後重踏，會召喚小兵 |
 
 任何一般敵人都可能是精英（Lv3 起，體型更大、血更厚）。音效全部即時合成，第一次點擊畫面後開始播放。
 
@@ -42,3 +42,4 @@ npm run dev
 ## 素材來源
 
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
+- 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon。

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { SlicedPiece } from '../entities/SlicedPiece.js';
 import { TreePiece } from '../entities/TreePiece.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { addCameraFade } from '../utils/cameraFade.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -20,13 +22,15 @@ export class SliceEffects {
     this.scene = scene;
     this.pieces = [];
     this.materialPool = [];
+    this.texturedPool = []; // 動畫怪物用（帶貼圖）
     this.capColor = new THREE.Color(config.slice.capColor);
     this.woodColor = new THREE.Color(config.trees.capColor);
   }
 
-  _createMaterial() {
+  _createMaterial(map = null) {
     const mat = new THREE.MeshLambertMaterial({
-      vertexColors: true,
+      map,
+      vertexColors: !map,
       side: THREE.DoubleSide,
       transparent: true,
       flatShading: true, // 低多邊形風格（方塊怪物不受影響，樹木維持稜角）
@@ -44,7 +48,8 @@ export class SliceEffects {
         );
     };
     mat.customProgramCacheKey = () => 'slice-cap';
-    return mat;
+    // 倒下的樹或飛開的半邊靠近鏡頭時網點淡出，不擋住畫面
+    return addCameraFade(mat, 'slice');
   }
 
   _acquireMaterial(tint, capColor = this.capColor) {
@@ -53,6 +58,56 @@ export class SliceEffects {
     mat.color.copy(tint);
     mat.userData.capColor.copy(capColor);
     return mat;
+  }
+
+  _acquireTextured(map, tint) {
+    const mat = this.texturedPool.pop() ?? this._createMaterial(map);
+    mat.map = map;
+    mat.opacity = 1;
+    mat.color.copy(tint);
+    mat.userData.capColor.copy(this.capColor);
+    return mat;
+  }
+
+  /** 啟動時預編譯「帶貼圖＋骨架」的切片 shader（動畫怪物第一次被砍時不卡） */
+  createAnimatedWarmup(anim) {
+    const mat = this._createMaterial(anim.material.map);
+    const obj = cloneSkinned(anim.root);
+    obj.traverse((o) => o.isMesh && (o.material = mat));
+    obj.position.set(0, -50, 0);
+    this.texturedPool.push(mat);
+    return obj;
+  }
+
+  /**
+   * 切開動畫怪物：把目前姿勢定格（複製骨架，不再播放動作），再像一般怪物一樣切成兩半飛開
+   * @param {import('../entities/AnimatedModel.js').AnimatedModel} anim
+   * @param {THREE.Color|null} tint 精英色調
+   */
+  sliceAnimated(anim, baseVelocity, plane, tint) {
+    const s = config.slice;
+    anim.root.updateMatrixWorld(true);
+    const color = tint ?? new THREE.Color(1, 1, 1);
+    for (const sign of [1, -1]) {
+      const p = plane.clone();
+      if (sign < 0) p.negate();
+      _v.copy(p.normal).multiplyScalar(s.pushSpeed);
+      _v.y = Math.max(_v.y, 0) + s.upSpeed * (0.8 + Math.random() * 0.4);
+      _v.add(baseVelocity);
+      _axis.crossVectors(_up, p.normal);
+      if (_axis.lengthSq() < 1e-4) _axis.set(1, 0, 0);
+      _axis.normalize();
+
+      const mat = this._acquireTextured(anim.material.map, color);
+      const frozen = cloneSkinned(anim.root);
+      frozen.traverse((o) => {
+        if (o.isMesh) {
+          o.material = mat;
+          o.frustumCulled = false;
+        }
+      });
+      this._add(new SlicedPiece(anim.root, mat, p, _v, _axis, frozen));
+    }
   }
 
   _add(piece) {
@@ -145,7 +200,7 @@ export class SliceEffects {
       piece.fixedUpdate(dt);
       if (piece.dead) {
         this.scene.remove(piece.object);
-        this.materialPool.push(piece.material);
+        (piece.material.map ? this.texturedPool : this.materialPool).push(piece.material);
         this.pieces.splice(i, 1);
       }
     }
