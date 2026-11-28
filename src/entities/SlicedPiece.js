@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { heightAt } from '../game/terrain.js';
 
 const _q = new THREE.Quaternion();
 const _inv = new THREE.Matrix4();
@@ -51,9 +52,10 @@ export class SlicedPiece {
     _q.setFromAxisAngle(this.spinAxis, this.spin * dt);
     this.quaternion.premultiply(_q);
 
-    // 簡單的地面反彈
-    if (this.position.y < 0) {
-      this.position.y = 0;
+    // 簡單的地面反彈（地形高度）
+    const ground = heightAt(this.position.x, this.position.z);
+    if (this.position.y < ground) {
+      this.position.y = ground;
       if (this.velocity.y < 0) this.velocity.y *= -s.bounce;
       this.velocity.x *= s.groundFriction;
       this.velocity.z *= s.groundFriction;

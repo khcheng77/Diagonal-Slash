@@ -72,11 +72,11 @@ export class LevelUpEffect {
       return;
     }
     const ease = 1 - Math.pow(1 - t, 3);
-    this.ring.position.set(position.x, 0.05, position.z);
+    this.ring.position.set(position.x, position.y + 0.05, position.z);
     this.ring.scale.setScalar(0.3 + ease * fx.ringMaxRadius);
     this.ring.material.opacity = 1 - t;
 
-    this.beam.position.set(position.x, 0, position.z);
+    this.beam.position.set(position.x, position.y, position.z);
     this.beam.scale.set(1 - t * 0.6, 0.4 + ease * 0.8, 1 - t * 0.6);
     this.beam.material.opacity = (1 - t) * 0.8;
   }

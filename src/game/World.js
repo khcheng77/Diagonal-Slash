@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 
-/** 地面、天空、光源。 */
+/** 天空、霧、光源。地面由 ChunkManager 分塊產生。 */
 export class World {
   constructor(scene) {
     this.scene = scene;
@@ -10,41 +10,10 @@ export class World {
     scene.fog = new THREE.Fog(w.fogColor, w.fogNear, w.fogFar);
     scene.background = new THREE.Color(w.fogColor);
 
-    this.ground = this._createGround();
-    scene.add(this.ground);
-
     this.sky = this._createSky();
     scene.add(this.sky);
 
     this._createLights();
-  }
-
-  _createGround() {
-    const w = config.world;
-    // 用 canvas 畫一格棋盤格當貼圖：一個 draw call、不需外部檔案
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = w.groundColorA;
-    ctx.fillRect(0, 0, 64, 64);
-    ctx.fillStyle = w.groundColorB;
-    ctx.fillRect(0, 0, 32, 32);
-    ctx.fillRect(32, 32, 32, 32);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.magFilter = THREE.NearestFilter;
-    tex.anisotropy = 4;
-    const repeat = w.groundSize / (w.groundTileSize * 2);
-    tex.repeat.set(repeat, repeat);
-
-    const geo = new THREE.PlaneGeometry(w.groundSize, w.groundSize);
-    geo.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex }));
-    mesh.receiveShadow = true;
-    mesh.name = 'ground';
-    return mesh;
   }
 
   _createSky() {

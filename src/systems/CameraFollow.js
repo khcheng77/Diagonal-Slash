@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
+import { heightAt } from '../game/terrain.js';
 
 /**
  * 固定方位的第三人稱跟隨鏡頭。
@@ -34,6 +35,9 @@ export class CameraFollow {
     this._desired.copy(target).add(this.offset);
     const k = 1 - Math.exp(-config.camera.followSharpness * frameDt);
     this._base.lerp(this._desired, k);
+    // 不要鑽進鏡頭後方的山坡
+    const ground = heightAt(this._base.x, this._base.z) + config.terrain.cameraClearance;
+    if (this._base.y < ground) this._base.y = ground;
     this.camera.position.copy(this._base);
     this._look(target);
 

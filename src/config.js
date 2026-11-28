@@ -9,6 +9,8 @@ export const config = {
     far: 400,
     shadowMapSize: 1024, // 只有主角投影，解析度保守
     shadowArea: 14, // 陰影相機涵蓋範圍（半邊長，公尺），會跟著玩家移動
+    // 樹木、石頭、建築離鏡頭太近時網點淡出（鏡頭到玩家約 13.5 公尺）
+    cameraFade: { near: 5, far: 9 },
   },
 
   loop: {
@@ -18,16 +20,61 @@ export const config = {
   },
 
   world: {
-    groundSize: 600, // 平地邊長（公尺）；比活動範圍大，讓邊緣隱沒在霧裡
-    groundTileSize: 4, // 地面格紋一格的大小（公尺）
-    groundColorA: '#6f8f4e',
-    groundColorB: '#67854a',
-    playBounds: 95, // 玩家可活動範圍（半邊長）
+    playBounds: 600, // 玩家可活動範圍（半邊長，公尺）：地圖約 1.2 km 見方
     skyTopColor: '#5b8fd6',
     skyHorizonColor: '#cfe3f2',
     fogColor: '#cfe3f2',
-    fogNear: 40,
-    fogFar: 160,
+    // 霧要在「已載入地形的最近邊緣」之前完全不透明，才看不到地形邊界
+    fogNear: 35,
+    fogFar: 125,
+  },
+
+  terrain: {
+    seed: 1337,
+    chunkSize: 64, // 一個區塊的邊長（公尺）
+    segments: 32, // 每個區塊的網格分段（2 公尺一格）
+    loadRadius: 2, // 載入玩家周圍幾圈區塊（5×5）
+    unloadRadius: 3, // 超過幾圈才卸載（避免邊界來回載入）
+    maxBuildsPerFrame: 1, // 每幀最多產生幾個新區塊，避免卡頓
+    // 地形高度：大起伏 + 小起伏
+    hillScale: 0.006, // 頻率（越小越平緩）
+    hillHeight: 24,
+    detailScale: 0.03,
+    detailHeight: 1.6,
+    // 平地區（出生點、村莊）：半徑內完全平坦，再往外 falloff 公尺內漸漸接回地形
+    flatZones: [
+      { x: 0, z: 0, radius: 14, falloff: 22 },
+      { x: 0, z: -18, radius: 26, falloff: 24 },
+    ],
+    colors: {
+      grassLow: '#5f8a42',
+      grassHigh: '#8fa356',
+      dirt: '#8a7350',
+      rock: '#8c8a83',
+    },
+    cameraClearance: 1.5, // 鏡頭至少比地面高多少（避免鑽進山坡）
+  },
+
+  scatter: {
+    // 每個區塊嘗試放置的數量；實際數量受森林密度噪聲、坡度、平地區影響
+    pineAttempts: 34,
+    oakAttempts: 16,
+    rockAttempts: 12,
+    forestScale: 0.012, // 森林分布噪聲的頻率
+    forestThreshold: -0.15, // 噪聲高於此值才長樹（越低森林越多）
+    maxSlope: 0.55, // 坡度（法線水平分量）超過此值不放樹
+    clearMargin: 6, // 平地區外再留多寬的空地
+    treeScale: [0.8, 1.5],
+    rockScale: [0.5, 1.6],
+    trunkRadius: 0.35, // 碰撞半徑（乘上縮放）
+    rockRadius: 0.75,
+    colors: {
+      trunk: '#5a3d26',
+      pine: '#2f5e34',
+      pineTop: '#3b7040',
+      oak: '#4f8a38',
+      rock: '#85837c',
+    },
   },
 
   lights: {

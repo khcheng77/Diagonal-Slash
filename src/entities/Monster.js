@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
+import { heightAt } from '../game/terrain.js';
 
 let sharedGeometry = null;
 
@@ -79,7 +80,7 @@ export class Monster {
   spawn(x, z, { material, hp, elite = false }) {
     const m = config.monster;
     const e = config.elite;
-    this.position.set(x, 0, z);
+    this.position.set(x, heightAt(x, z), z);
     this.prevPosition.copy(this.position);
     this.velocity.set(0, 0, 0);
     this.material = material;
@@ -163,6 +164,8 @@ export class Monster {
       this.position.z = player.position.z + (pdz / pd) * minPlayer;
     }
 
+    this.position.y = heightAt(this.position.x, this.position.z);
+
     // 面向玩家
     const targetYaw = Math.atan2(dx, dz);
     this.yaw += shortestAngle(this.yaw, targetYaw) * dampFactor(m.turnSpeed, dt);
@@ -201,7 +204,7 @@ export class Monster {
     this.mesh.position.lerpVectors(this.prevPosition, this.position, alpha);
     // 升起動畫
     const rise = this.spawnTimer / m.spawnRiseTime;
-    this.mesh.position.y = -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight;
+    this.mesh.position.y += -rise * 1.8 * this.size + Math.abs(Math.sin(this.bobPhase)) * m.bobHeight;
     this.mesh.rotation.y = this.prevYaw + shortestAngle(this.prevYaw, this.yaw) * alpha;
     this.mesh.material = this.flashTimer > 0 ? this.flashMaterial : this.material;
   }

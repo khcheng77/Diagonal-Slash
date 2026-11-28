@@ -14,6 +14,7 @@ import { LevelUpEffect } from '../systems/LevelUpEffect.js';
 import { BuildingSystem } from '../systems/BuildingSystem.js';
 import { DustParticles } from '../systems/DustParticles.js';
 import { createPhysics } from '../systems/Physics.js';
+import { ChunkManager } from '../systems/ChunkManager.js';
 import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
@@ -39,6 +40,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(r.fov, window.innerWidth / window.innerHeight, r.near, r.far);
 
     this.world = new World(this.scene);
+    this.chunks = new ChunkManager(this.scene);
     this.player = new Player();
     this.scene.add(this.player.object);
 
@@ -49,7 +51,7 @@ export class Game {
     this.spawner = new MonsterSpawner(this.scene, this.progression);
     this.dust = new DustParticles(this.scene);
     this.buildings = new BuildingSystem(this.scene, this.dust);
-    this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z);
+    this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z);
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
 
@@ -88,6 +90,7 @@ export class Game {
   }
 
   start() {
+    this.chunks.update(this.player.position.x, this.player.position.z, true);
     this.player.render(1);
     this.cameraFollow.snap(this.player.object.position);
     this._warmupShaders();
@@ -126,10 +129,12 @@ export class Game {
     const move = this.cameraFollow.screenToWorldDir(this.input.getMove(), this._moveWorld);
     this.player.fixedUpdate(dt, move);
     this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
+    this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
 
     const attackers = this.spawner.fixedUpdate(dt, this.player);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
+      this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
     }
     for (const m of attackers) {
       if (this.player.takeDamage(m.damage, m.position.x, m.position.z)) {
@@ -204,6 +209,7 @@ export class Game {
     this.slices.render(alpha);
     this.buildings.render(alpha);
     this._focus.copy(this.player.object.position);
+    this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
     this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.cameraFollow.update(this._focus, frameDt);

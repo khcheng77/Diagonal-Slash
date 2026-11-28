@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { buildingTemplates, WINDOW_COLOR } from '../game/buildingTemplates.js';
+import { addCameraFade } from '../utils/cameraFade.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _g = new THREE.Vector3();
@@ -33,7 +34,7 @@ export class BuildingSystem {
     this._buildVillage();
 
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshLambertMaterial();
+    const mat = addCameraFade(new THREE.MeshLambertMaterial(), 'buildings');
     this.mesh = new THREE.InstancedMesh(geo, mat, this.blocks.length);
     this.mesh.name = 'village-blocks';
     this.mesh.castShadow = true;

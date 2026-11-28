@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { Monster } from '../entities/Monster.js';
+import { normalAt } from '../game/terrain.js';
+
+const _up = new THREE.Vector3(0, 1, 0);
+const _nrm = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scl = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
 
 /**
  * 管理怪物的生成、更新、回收（物件池），以及所有怪物共用的圓形假影子。
@@ -140,7 +147,11 @@ export class MonsterSpawner {
     for (const monster of this.monsters) {
       monster.render(alpha);
       const p = monster.mesh.position;
-      this._m4.makeScale(monster.size, 1, monster.size).setPosition(p.x, 0.02, p.z);
+      // 假影子貼合地形坡度
+      const { x, y, z } = monster.position;
+      normalAt(x, z, _nrm);
+      _quat.setFromUnitVectors(_up, _nrm);
+      this._m4.compose(_v3.set(p.x, y + 0.04, p.z), _quat, _scl.set(monster.size, 1, monster.size));
       blobs.setMatrixAt(n++, this._m4);
     }
     blobs.count = n;

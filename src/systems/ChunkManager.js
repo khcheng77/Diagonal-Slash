@@ -1,0 +1,262 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { config } from '../config.js';
+import { heightAt, normalAt, flatMask, forestAt } from '../game/terrain.js';
+import { hash2, mulberry32 } from '../utils/noise.js';
+import { addCameraFade } from '../utils/cameraFade.js';
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _e = new THREE.Euler();
+const _c = new THREE.Color();
+const _n = { x: 0, y: 1, z: 0 };
+
+/**
+ * 大地圖的分塊載入：玩家周圍 (2R+1)² 個地形區塊，走遠就卸載。
+ * - 每個區塊一個地形 mesh（頂點色：草地／泥土／岩石）
+ * - 樹木與石頭：全地圖共用 3 個 InstancedMesh（松樹、闊葉樹、石頭），
+ *   區塊載入／卸載時重新整理實例清單（只有「目前載入的」實例會被畫，不浪費頂點）
+ * - 每個區塊記錄樹幹與石頭的碰撞圓，玩家與怪物用 resolveCircle 推出
+ */
+export class ChunkManager {
+  constructor(scene) {
+    this.scene = scene;
+    this.chunks = new Map(); // "cx,cz" -> chunk
+    this.queue = [];
+    this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this._instancesDirty = false;
+
+    const t = config.terrain;
+    this.colors = Object.fromEntries(Object.entries(t.colors).map(([k, v]) => [k, new THREE.Color(v)]));
+
+    const maxLoaded = (2 * t.unloadRadius + 1) ** 2;
+    const sc = config.scatter;
+    this.pines = this._createInstanced(createPineGeometry(), maxLoaded * sc.pineAttempts, true, 'pines');
+    this.oaks = this._createInstanced(createOakGeometry(), maxLoaded * sc.oakAttempts, true, 'oaks');
+    this.rocks = this._createInstanced(createRockGeometry(), maxLoaded * sc.rockAttempts, false, 'rocks');
+  }
+
+  _createInstanced(geometry, capacity, castShadow, name) {
+    const mat = addCameraFade(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'scatter');
+    const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
+    mesh.count = 0;
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false; // 實例散布整個載入範圍
+    mesh.name = name;
+    this.scene.add(mesh);
+    return mesh;
+  }
+
+  /** 依玩家位置載入／卸載區塊；sync=true 時一次全部產生（開場用） */
+  update(x, z, sync = false) {
+    const t = config.terrain;
+    const cx = Math.floor(x / t.chunkSize);
+    const cz = Math.floor(z / t.chunkSize);
+
+    // 卸載太遠的
+    for (const [key, chunk] of this.chunks) {
+      if (Math.abs(chunk.cx - cx) > t.unloadRadius || Math.abs(chunk.cz - cz) > t.unloadRadius) {
+        this.scene.remove(chunk.mesh);
+        chunk.mesh.geometry.dispose();
+        this.chunks.delete(key);
+        this._instancesDirty = true;
+      }
+    }
+
+    // 需要的區塊，由近到遠排入佇列
+    this.queue.length = 0;
+    for (let dz = -t.loadRadius; dz <= t.loadRadius; dz++) {
+      for (let dx = -t.loadRadius; dx <= t.loadRadius; dx++) {
+        const key = `${cx + dx},${cz + dz}`;
+        if (!this.chunks.has(key)) this.queue.push([cx + dx, cz + dz, dx * dx + dz * dz]);
+      }
+    }
+    this.queue.sort((a, b) => a[2] - b[2]);
+    const budget = sync ? Infinity : t.maxBuildsPerFrame;
+    for (let i = 0; i < this.queue.length && i < budget; i++) this._build(this.queue[i][0], this.queue[i][1]);
+
+    if (this._instancesDirty) this._rebuildInstances();
+  }
+
+  _build(cx, cz) {
+    const t = config.terrain;
+    const size = t.chunkSize;
+    const seg = t.segments;
+    const ox = cx * size;
+    const oz = cz * size;
+
+    const geo = new THREE.PlaneGeometry(size, size, seg, seg);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const nor = geo.attributes.normal;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      // 用世界座標查詢高度與法線：相鄰區塊邊界的高度與光照完全一致，不會有接縫
+      const wx = ox + size / 2 + pos.getX(i);
+      const wz = oz + size / 2 + pos.getZ(i);
+      const h = heightAt(wx, wz);
+      pos.setY(i, h);
+      normalAt(wx, wz, _n);
+      nor.setXYZ(i, _n.x, _n.y, _n.z);
+      this._groundColor(h, _n.y, wx, wz).toArray(colors, i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeBoundingSphere();
+
+    const mesh = new THREE.Mesh(geo, this.material);
+    mesh.position.set(ox + size / 2, 0, oz + size / 2);
+    mesh.receiveShadow = true;
+    mesh.name = `chunk ${cx},${cz}`;
+    this.scene.add(mesh);
+
+    const chunk = { cx, cz, mesh, pines: [], oaks: [], rocks: [], obstacles: [] };
+    this._scatter(chunk);
+    this.chunks.set(`${cx},${cz}`, chunk);
+    this._instancesDirty = true;
+  }
+
+  _groundColor(h, ny, x, z) {
+    const c = this.colors;
+    const t = config.terrain;
+    // 高度越高草越黃；坡度越陡越偏泥土、岩石；再加一點噪聲般的明暗
+    const k = Math.min(Math.max((h + 2) / (t.hillHeight * 0.8), 0), 1);
+    _c.copy(c.grassLow).lerp(c.grassHigh, k);
+    const slope = 1 - ny;
+    if (slope > 0.12) _c.lerp(c.dirt, Math.min((slope - 0.12) / 0.15, 1));
+    if (slope > 0.3) _c.lerp(c.rock, Math.min((slope - 0.3) / 0.15, 1));
+    const jitter = ((hash2(Math.floor(x), Math.floor(z), 7) & 255) / 255 - 0.5) * 0.05;
+    _c.offsetHSL(0, 0, jitter);
+    return _c;
+  }
+
+  /** 在區塊內決定性地放置樹木與石頭 */
+  _scatter(chunk) {
+    const t = config.terrain;
+    const sc = config.scatter;
+    const rand = mulberry32(hash2(chunk.cx, chunk.cz, t.seed));
+    const size = t.chunkSize;
+    const ox = chunk.cx * size;
+    const oz = chunk.cz * size;
+    const range = (r) => r[0] + rand() * (r[1] - r[0]);
+
+    const tryPlace = (attempts, list, needForest, radius, scaleRange) => {
+      for (let i = 0; i < attempts; i++) {
+        const x = ox + rand() * size;
+        const z = oz + rand() * size;
+        const scale = range(scaleRange);
+        const rot = rand() * Math.PI * 2;
+        const tilt = rand();
+        // 平地區（加上 clearMargin）內不放
+        const margin = sc.clearMargin;
+        const clear = config.terrain.flatZones.some((f) => Math.hypot(x - f.x, z - f.z) < f.radius + margin);
+        if (clear || flatMask(x, z) < 0.05) continue;
+        if (needForest && forestAt(x, z) < sc.forestThreshold) continue;
+        normalAt(x, z, _n);
+        if (needForest && 1 - _n.y > sc.maxSlope * 0.5) continue;
+        list.push({ x, y: heightAt(x, z), z, scale, rot, tilt });
+        chunk.obstacles.push({ x, z, r: radius * scale });
+      }
+    };
+    tryPlace(sc.pineAttempts, chunk.pines, true, sc.trunkRadius, sc.treeScale);
+    tryPlace(sc.oakAttempts, chunk.oaks, true, sc.trunkRadius, sc.treeScale);
+    tryPlace(sc.rockAttempts, chunk.rocks, false, sc.rockRadius, sc.rockScale);
+  }
+
+  /** 把所有已載入區塊的植被寫成連續的實例清單 */
+  _rebuildInstances() {
+    this._instancesDirty = false;
+    const write = (mesh, key, isRock) => {
+      let n = 0;
+      for (const chunk of this.chunks.values()) {
+        for (const it of chunk[key]) {
+          if (n >= mesh.instanceMatrix.count) break;
+          if (isRock) {
+            _e.set(it.tilt * 0.6, it.rot, it.tilt * 0.4);
+            _s.set(it.scale * 1.2, it.scale * (0.6 + it.tilt * 0.5), it.scale);
+          } else {
+            _e.set((it.tilt - 0.5) * 0.08, it.rot, 0);
+            _s.setScalar(it.scale);
+          }
+          _q.setFromEuler(_e);
+          _p.set(it.x, it.y - (isRock ? 0.15 * it.scale : 0.05), it.z);
+          _m.compose(_p, _q, _s);
+          mesh.setMatrixAt(n++, _m);
+        }
+      }
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    write(this.pines, 'pines', false);
+    write(this.oaks, 'oaks', false);
+    write(this.rocks, 'rocks', true);
+  }
+
+  /** 圓形（人物）與樹幹、石頭的碰撞：查詢所在區塊與相鄰區塊 */
+  resolveCircle(pos, radius) {
+    const size = config.terrain.chunkSize;
+    const cx = Math.floor(pos.x / size);
+    const cz = Math.floor(pos.z / size);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const chunk = this.chunks.get(`${cx + dx},${cz + dz}`);
+        if (!chunk) continue;
+        for (const o of chunk.obstacles) {
+          const ox = pos.x - o.x;
+          const oz = pos.z - o.z;
+          const min = radius + o.r;
+          const d2 = ox * ox + oz * oz;
+          if (d2 >= min * min) continue;
+          const d = Math.sqrt(d2) || 1e-4;
+          pos.x = o.x + (ox / d) * min;
+          pos.z = o.z + (oz / d) * min;
+        }
+      }
+    }
+  }
+
+  /** 某點附近是否有障礙（生成怪物用） */
+  isBlocked(x, z, margin = 0.8) {
+    const size = config.terrain.chunkSize;
+    const chunk = this.chunks.get(`${Math.floor(x / size)},${Math.floor(z / size)}`);
+    if (!chunk) return false;
+    return chunk.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + margin);
+  }
+}
+
+// ---------- 低多邊形植被幾何（頂點色，合併成單一幾何體） ----------
+
+const nonIndexed = (g) => (g.index ? g.toNonIndexed() : g);
+
+function colored(geo, hex) {
+  const c = new THREE.Color(hex);
+  const n = geo.attributes.position.count;
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(arr, i * 3);
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  // flatShading 不需要 uv；統一屬性才能合併
+  geo.deleteAttribute('uv');
+  return geo;
+}
+
+function createPineGeometry() {
+  const c = config.scatter.colors;
+  const trunk = colored(new THREE.CylinderGeometry(0.15, 0.22, 1.4, 6).translate(0, 0.7, 0), c.trunk);
+  const low = colored(new THREE.ConeGeometry(1.35, 2.4, 7).translate(0, 2.2, 0), c.pine);
+  const high = colored(new THREE.ConeGeometry(0.95, 2.0, 7).translate(0, 3.4, 0), c.pineTop);
+  return mergeGeometries([trunk, low, high].map(nonIndexed));
+}
+
+function createOakGeometry() {
+  const c = config.scatter.colors;
+  const trunk = colored(new THREE.CylinderGeometry(0.18, 0.26, 1.8, 6).translate(0, 0.9, 0), c.trunk);
+  const crown = colored(new THREE.IcosahedronGeometry(1.5, 0).translate(0, 2.7, 0), c.oak);
+  const side = colored(new THREE.IcosahedronGeometry(0.95, 0).translate(0.7, 2.2, 0.3), c.oak);
+  return mergeGeometries([trunk, crown, side].map(nonIndexed));
+}
+
+function createRockGeometry() {
+  return nonIndexed(colored(new THREE.IcosahedronGeometry(0.9, 0), config.scatter.colors.rock));
+}

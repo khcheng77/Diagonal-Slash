@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
+import { heightAt } from '../game/terrain.js';
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
@@ -126,6 +127,7 @@ export class Player {
     const b = config.world.playBounds;
     this.position.x = THREE.MathUtils.clamp(this.position.x, -b, b);
     this.position.z = THREE.MathUtils.clamp(this.position.z, -b, b);
+    this.position.y = heightAt(this.position.x, this.position.z);
 
     // 面向移動方向
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
