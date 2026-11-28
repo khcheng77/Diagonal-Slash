@@ -359,6 +359,25 @@ export const config = {
     trauma: 0.6,
   },
 
+  // 砍樹：松樹與闊葉樹可以一刀兩段（石頭不行）
+  trees: {
+    cutMinLevel: 1, // 達到此等級才能砍樹
+    cutRange: 24, // 只判定玩家周圍這個距離內的樹（公尺）
+    maxPerStroke: 3, // 一筆劃最多砍倒幾棵（不佔怪物的連砍數）
+    capColor: '#d9b47a', // 切口的木頭顏色
+    maxCutOffset: 0.4, // 切割平面離樹幹中心最多多遠（公尺），確保切得到
+    splitThreshold: 0.5, // 切面法線的垂直分量小於此值視為「直劈」：整棵縱向剖開往兩側倒
+    fallAccel: 6, // 倒下的角加速度（弧度／秒²）
+    maxFallAngle: 1.45, // 倒到幾乎平躺（弧度）
+    fallBounce: 0.25, // 倒地時的反彈
+    lifetime: 4.5, // 倒下的樹（含樹樁）存在多久（秒）
+    fadeTime: 0.8,
+    chipParticles: 10, // 切口噴出的木屑（煙塵粒子）
+    landParticles: 22, // 倒地時揚起的煙塵
+    hitStop: 0.04,
+    trauma: 0.15,
+  },
+
   dust: {
     maxParticles: 500,
     color: '#cdbb9a',

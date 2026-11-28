@@ -19,6 +19,7 @@ const _n = { x: 0, y: 1, z: 0 };
  * - 樹木與石頭：全地圖共用 3 個 InstancedMesh（松樹、闊葉樹、石頭），
  *   區塊載入／卸載時重新整理實例清單（只有「目前載入的」實例會被畫，不浪費頂點）
  * - 每個區塊記錄樹幹與石頭的碰撞圓，玩家與怪物用 resolveCircle 推出
+ * - 樹可以被砍倒：從清單與碰撞移除，並記住 id（區塊重新載入時不會再長出來；重新整理頁面才恢復）
  */
 export class ChunkManager {
   constructor(scene) {
@@ -27,6 +28,7 @@ export class ChunkManager {
     this.queue = [];
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     this._instancesDirty = false;
+    this.cutTrees = new Set(); // 被砍倒的樹的 id
 
     const t = config.terrain;
     this.colors = Object.fromEntries(Object.entries(t.colors).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -142,7 +144,7 @@ export class ChunkManager {
     const oz = chunk.cz * size;
     const range = (r) => r[0] + rand() * (r[1] - r[0]);
 
-    const tryPlace = (attempts, list, needForest, radius, scaleRange) => {
+    const tryPlace = (attempts, list, needForest, radius, scaleRange, kind) => {
       for (let i = 0; i < attempts; i++) {
         const x = ox + rand() * size;
         const z = oz + rand() * size;
@@ -156,13 +158,78 @@ export class ChunkManager {
         if (needForest && forestAt(x, z) < sc.forestThreshold) continue;
         normalAt(x, z, _n);
         if (needForest && 1 - _n.y > sc.maxSlope * 0.5) continue;
-        list.push({ x, y: heightAt(x, z), z, scale, rot, tilt });
-        chunk.obstacles.push({ x, z, r: radius * scale });
+        // id 由區塊座標＋種類＋嘗試序號組成：同一棵樹每次產生都一樣
+        // （先跑完所有亂數再判斷是否被砍過，才不會影響其他樹的位置）
+        const id = `${chunk.cx},${chunk.cz},${kind},${i}`;
+        if (this.cutTrees.has(id)) continue;
+        const obstacle = { x, z, r: radius * scale };
+        list.push({ id, x, y: heightAt(x, z), z, scale, rot, tilt, obstacle });
+        chunk.obstacles.push(obstacle);
       }
     };
-    tryPlace(sc.pineAttempts, chunk.pines, true, sc.trunkRadius, sc.treeScale);
-    tryPlace(sc.oakAttempts, chunk.oaks, true, sc.trunkRadius, sc.treeScale);
-    tryPlace(sc.rockAttempts, chunk.rocks, false, sc.rockRadius, sc.rockScale);
+    tryPlace(sc.pineAttempts, chunk.pines, true, sc.trunkRadius, sc.treeScale, 'pines');
+    tryPlace(sc.oakAttempts, chunk.oaks, true, sc.trunkRadius, sc.treeScale, 'oaks');
+    tryPlace(sc.rockAttempts, chunk.rocks, false, sc.rockRadius, sc.rockScale, 'rocks');
+  }
+
+  /** 某個植被實例的世界變換（樹的原點在樹根） */
+  instanceMatrix(it, isRock, out = new THREE.Matrix4()) {
+    if (isRock) {
+      _e.set(it.tilt * 0.6, it.rot, it.tilt * 0.4);
+      _s.set(it.scale * 1.2, it.scale * (0.6 + it.tilt * 0.5), it.scale);
+    } else {
+      _e.set((it.tilt - 0.5) * 0.08, it.rot, 0);
+      _s.setScalar(it.scale);
+    }
+    _q.setFromEuler(_e);
+    _p.set(it.x, it.y - (isRock ? 0.15 * it.scale : 0.05), it.z);
+    return out.compose(_p, _q, _s);
+  }
+
+  /** 樹的共用幾何體（kind：'pines' | 'oaks'） */
+  treeGeometry(kind) {
+    return this[kind].geometry;
+  }
+
+  /**
+   * 玩家附近的樹（砍樹判定用）
+   * @returns {{chunk: object, kind: 'pines'|'oaks', item: object}[]}
+   */
+  treesNear(x, z, radius) {
+    const size = config.terrain.chunkSize;
+    const out = [];
+    const r2 = radius * radius;
+    const cx0 = Math.floor((x - radius) / size);
+    const cx1 = Math.floor((x + radius) / size);
+    const cz0 = Math.floor((z - radius) / size);
+    const cz1 = Math.floor((z + radius) / size);
+    for (let cz = cz0; cz <= cz1; cz++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const chunk = this.chunks.get(`${cx},${cz}`);
+        if (!chunk) continue;
+        for (const kind of ['pines', 'oaks']) {
+          for (const item of chunk[kind]) {
+            const dx = item.x - x;
+            const dz = item.z - z;
+            if (dx * dx + dz * dz <= r2) out.push({ chunk, kind, item });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** 砍倒一棵樹：從實例清單與碰撞移除，並記住不要再長出來 */
+  removeTree({ chunk, kind, item }) {
+    const list = chunk[kind];
+    const i = list.indexOf(item);
+    if (i < 0) return false;
+    list.splice(i, 1);
+    const oi = chunk.obstacles.indexOf(item.obstacle);
+    if (oi >= 0) chunk.obstacles.splice(oi, 1);
+    this.cutTrees.add(item.id);
+    this._rebuildInstances(); // 立刻更新，避免同一幀同時看到原樹與切片
+    return true;
   }
 
   /** 把所有已載入區塊的植被寫成連續的實例清單 */
@@ -173,17 +240,7 @@ export class ChunkManager {
       for (const chunk of this.chunks.values()) {
         for (const it of chunk[key]) {
           if (n >= mesh.instanceMatrix.count) break;
-          if (isRock) {
-            _e.set(it.tilt * 0.6, it.rot, it.tilt * 0.4);
-            _s.set(it.scale * 1.2, it.scale * (0.6 + it.tilt * 0.5), it.scale);
-          } else {
-            _e.set((it.tilt - 0.5) * 0.08, it.rot, 0);
-            _s.setScalar(it.scale);
-          }
-          _q.setFromEuler(_e);
-          _p.set(it.x, it.y - (isRock ? 0.15 * it.scale : 0.05), it.z);
-          _m.compose(_p, _q, _s);
-          mesh.setMatrixAt(n++, _m);
+          mesh.setMatrixAt(n++, this.instanceMatrix(it, isRock, _m));
         }
       }
       mesh.count = n;
@@ -246,7 +303,9 @@ function createPineGeometry() {
   const trunk = colored(new THREE.CylinderGeometry(0.15, 0.22, 1.4, 6).translate(0, 0.7, 0), c.trunk);
   const low = colored(new THREE.ConeGeometry(1.35, 2.4, 7).translate(0, 2.2, 0), c.pine);
   const high = colored(new THREE.ConeGeometry(0.95, 2.0, 7).translate(0, 3.4, 0), c.pineTop);
-  return mergeGeometries([trunk, low, high].map(nonIndexed));
+  const geo = mergeGeometries([trunk, low, high].map(nonIndexed));
+  geo.computeBoundingBox();
+  return geo;
 }
 
 function createOakGeometry() {
@@ -254,7 +313,9 @@ function createOakGeometry() {
   const trunk = colored(new THREE.CylinderGeometry(0.18, 0.26, 1.8, 6).translate(0, 0.9, 0), c.trunk);
   const crown = colored(new THREE.IcosahedronGeometry(1.5, 0).translate(0, 2.7, 0), c.oak);
   const side = colored(new THREE.IcosahedronGeometry(0.95, 0).translate(0.7, 2.2, 0.3), c.oak);
-  return mergeGeometries([trunk, crown, side].map(nonIndexed));
+  const geo = mergeGeometries([trunk, crown, side].map(nonIndexed));
+  geo.computeBoundingBox();
+  return geo;
 }
 
 function createRockGeometry() {

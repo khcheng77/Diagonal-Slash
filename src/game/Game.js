@@ -79,6 +79,8 @@ export class Game {
       progression: this.progression,
       buildings: this.buildings,
       projectiles: this.projectiles,
+      chunks: this.chunks,
+      onTreeCut: (entry, plane, matrix) => this.onTreeCut(entry, plane, matrix),
       onSwing: () => this.sfx.play('swing'),
       onHit: (killed, monster) => this.onSlashHit(killed, monster),
       onKill: (monster) => this.onKill(monster),
@@ -275,6 +277,22 @@ export class Game {
   onDeflect(pos) {
     this.sfx.play('deflect');
     this.dust.burst(pos.x, pos.y, pos.z, 0.2, 6, 0.4);
+  }
+
+  /** 砍倒一棵樹：從地圖移除，換成樹樁＋倒下的半截 */
+  onTreeCut(entry, plane, matrix) {
+    const t = config.trees;
+    if (!this.chunks.removeTree(entry)) return;
+    const geometry = this.chunks.treeGeometry(entry.kind);
+    this.slices.sliceTree(geometry, matrix, plane, this.player.position, (tip) => {
+      this.dust.burst(tip.x, tip.y + 0.2, tip.z, 1.2, t.landParticles, 0.9);
+      this.sfx.play('timber');
+    });
+    const { x, y, z } = entry.item;
+    this.dust.burst(x, y + 1, z, 0.4, t.chipParticles, 0.5);
+    this.hitStop.trigger(t.hitStop);
+    this.cameraFollow.addTrauma(t.trauma);
+    this.sfx.play('chop');
   }
 
   onBuildingCut() {

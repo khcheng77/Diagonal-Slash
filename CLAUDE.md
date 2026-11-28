@@ -78,4 +78,6 @@ npm run build    # 產出 dist/
 - 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。
 - 測試存檔時注意：頁面在 reload／pagehide 時會把目前進度寫回去，直接改 localStorage 再 reload 會被蓋掉；要測讀檔邏輯就直接呼叫 `loadProgress()`。
 - 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。
+- 砍樹：CombatSystem 只在有斬擊的幀，取玩家周圍 `config.trees.cutRange` 內的樹做投影判定。被砍的樹由 `ChunkManager.removeTree` 移出實例清單與碰撞，id 記在 `cutTrees`（區塊重新載入不會長回來，但不存檔）。倒下動畫是 `entities/TreePiece.js` 的鉸鏈旋轉，不經過 Rapier。
+- 切片材質的切口顏色是各材質自己的 uniform（`userData.capColor`）：怪物是血紅、樹是木頭色。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。

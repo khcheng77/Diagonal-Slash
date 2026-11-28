@@ -148,6 +148,16 @@ const SOUNDS = {
     s.tone(t, { type: 'square', f0: 2850, dur: 0.1, gain: 0.05 });
     s.hiss(t, { type: 'highpass', f0: 4000, dur: 0.05, gain: 0.2 });
   },
+  // 砍樹：木頭斷裂聲
+  chop: (s, t) => {
+    s.hiss(t, { f0: 900, f1: 500, q: 2.5, dur: 0.12, gain: 0.4 });
+    s.tone(t, { type: 'triangle', f0: 260, f1: 150, dur: 0.12, gain: 0.25 });
+  },
+  // 樹倒地
+  timber: (s, t) => {
+    s.hiss(t, { type: 'lowpass', f0: 1400, f1: 250, dur: 0.45, gain: 0.4 });
+    s.tone(t, { f0: 90, f1: 45, dur: 0.3, gain: 0.35 });
+  },
   // 等級不足砍不動
   dull: (s, t) => {
     s.tone(t, { f0: 320, f1: 260, dur: 0.1, gain: 0.25 });

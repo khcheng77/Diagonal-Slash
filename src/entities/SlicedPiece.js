@@ -37,6 +37,15 @@ export class SlicedPiece {
     this.age = 0;
   }
 
+  /** 加入場景的物件（與 TreePiece 一致的介面） */
+  get object() {
+    return this.mesh;
+  }
+
+  get material() {
+    return this.mesh.material;
+  }
+
   get dead() {
     return this.age >= config.slice.lifetime;
   }

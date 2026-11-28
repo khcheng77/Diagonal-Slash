@@ -10,6 +10,8 @@ const _center = new THREE.Vector3();
 
 // 切割平面離怪物中心最多多遠（公尺）：確保一定把怪物切成兩塊
 const MAX_CUT_OFFSET = 0.2;
+const _base = new THREE.Vector3();
+const _pt = new THREE.Vector3();
 
 /**
  * 斬擊判定與擊殺處理。
@@ -17,6 +19,7 @@ const MAX_CUT_OFFSET = 0.2;
  * - 每一筆劃有長度上限、命中目標數上限，同一隻怪一筆劃只會被砍一次
  * - 擊殺時用「鏡頭位置 + 螢幕上的斬擊線」決定切割平面，切面看起來就和刀光重合
  * - 建築：等級足夠時，斬擊線碰到建築的投影範圍就用同樣的平面把它切開（不佔連砍數）
+ * - 樹木：斬擊線碰到附近樹木的投影範圍就砍倒（另有每筆劃上限，不佔怪物連砍數）
  */
 export class CombatSystem {
   constructor({
@@ -28,6 +31,8 @@ export class CombatSystem {
     progression,
     buildings,
     projectiles,
+    chunks,
+    onTreeCut,
     onSwing,
     onHit,
     onKill,
@@ -42,6 +47,9 @@ export class CombatSystem {
     this.player = player;
     this.progression = progression;
     this.projectiles = projectiles;
+    this.chunks = chunks;
+    this.onTreeCut = onTreeCut; // (entry, plane, matrix) => void
+    this._trees = null; // 這一幀的樹木候選（有斬擊時才計算）
     this.onSwing = onSwing; // () => void：一筆劃第一次有效揮動
     this.onDeflect = onDeflect; // (pos) => void：斬落箭矢
     this.onHit = onHit; // (killed: boolean, monster) => void
@@ -67,6 +75,7 @@ export class CombatSystem {
     if (segments.length === 0) return;
     const stats = this.getSlashStats();
     this._rects.clear();
+    this._trees = null;
 
     for (const seg of segments) {
       if (seg.ended) {
@@ -75,7 +84,7 @@ export class CombatSystem {
       }
       let stroke = this.strokes.get(seg.strokeId);
       if (!stroke) {
-        stroke = { length: 0, targets: 0, hit: new Set(), warned: false, swung: false };
+        stroke = { length: 0, targets: 0, trees: 0, hit: new Set(), warned: false, swung: false };
         this.strokes.set(seg.strokeId, stroke);
       }
       if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
@@ -105,7 +114,61 @@ export class CombatSystem {
       }
 
       this._slashBuildings(stroke, seg, stats);
+      this._slashTrees(stroke, seg);
     }
+  }
+
+  /** 玩家附近樹木的螢幕投影（每幀最多算一次） */
+  _treeCandidates() {
+    if (this._trees) return this._trees;
+    const p = this.player.position;
+    this._trees = this.chunks.treesNear(p.x, p.z, config.trees.cutRange).map((entry) => {
+      const matrix = this.chunks.instanceMatrix(entry.item, false);
+      const box = this.chunks.treeGeometry(entry.kind).boundingBox;
+      return { entry, matrix, rect: projectBoxToScreen(box, matrix, this.camera, _corner) };
+    });
+    return this._trees;
+  }
+
+  _slashTrees(stroke, seg) {
+    if (!this.chunks || this.progression.level < config.trees.cutMinLevel) return;
+    for (const t of this._treeCandidates()) {
+      if (stroke.trees >= config.trees.maxPerStroke) return;
+      if (t.cut || !t.rect || stroke.hit.has(t.entry.item)) continue;
+      const r = t.rect;
+      if (!segmentIntersectsRect(seg.x0, seg.y0, seg.x1, seg.y1, r[0], r[1], r[2], r[3])) continue;
+      const plane = this._treeCutPlane(seg, t);
+      if (!plane) continue;
+      stroke.hit.add(t.entry.item);
+      stroke.trees++;
+      t.cut = true;
+      this.onTreeCut?.(t.entry, plane, t.matrix);
+    }
+  }
+
+  /**
+   * 樹的切割平面：以斬擊線平面為準，再修正到一定切得到樹幹。
+   * - 橫砍：讓平面與樹幹中心線的交點落在樹高的合理範圍內
+   * - 直劈：讓平面離樹幹中心線不超過 maxCutOffset
+   */
+  _treeCutPlane(seg, t) {
+    const plane = this._screenLinePlane(seg);
+    if (!plane) return null;
+    const cfg = config.trees;
+    const box = this.chunks.treeGeometry(t.entry.kind).boundingBox;
+    const height = box.max.y * t.entry.item.scale;
+    _base.setFromMatrixPosition(t.matrix);
+    const n = plane.normal;
+    if (Math.abs(n.y) >= cfg.splitThreshold) {
+      const h = THREE.MathUtils.clamp(-plane.distanceToPoint(_base) / n.y, height * 0.12, height * 0.8);
+      _pt.copy(_base).y += h;
+      plane.constant = -n.dot(_pt);
+    } else {
+      _pt.copy(_base).y += height * 0.5;
+      const d = plane.distanceToPoint(_pt);
+      plane.constant -= d - THREE.MathUtils.clamp(d, -cfg.maxCutOffset, cfg.maxCutOffset);
+    }
+    return plane;
   }
 
   /** 斬落飛行中的箭（不佔連砍數） */
