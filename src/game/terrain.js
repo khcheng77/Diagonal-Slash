@@ -1,44 +1,38 @@
+import { carvedHeight, bridgeDeckAt, riverAt } from './waterways.js';
 import { config } from '../config.js';
-import { createNoise2D, fbm } from '../utils/noise.js';
+
+export { flatMask, forestAt } from './baseTerrain.js';
 
 /**
  * 地形高度函式：純函式、決定性，任何模組都可以直接查詢某點的地面高度。
  * 地形網格、角色、怪物、切片、植被都用它，不需要對網格做射線檢測。
+ * - terrainHeight：地面本身（丘陵＋平地區＋河道），地形網格用
+ * - heightAt：可以站立的高度（在橋上時是橋面），角色、怪物等用
  */
 
-const noise = createNoise2D(config.terrain.seed);
-const detailNoise = createNoise2D(config.terrain.seed + 1);
-
-const smoothstep = (a, b, x) => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
-
-/** 0 = 平地區內（完全平坦），1 = 正常地形 */
-export function flatMask(x, z) {
-  let m = 1;
-  for (const f of config.terrain.flatZones) {
-    const d = Math.hypot(x - f.x, z - f.z);
-    m = Math.min(m, smoothstep(f.radius, f.radius + f.falloff, d));
-  }
-  return m;
-}
+export const terrainHeight = carvedHeight;
 
 export function heightAt(x, z) {
-  const t = config.terrain;
-  const m = flatMask(x, z);
-  if (m === 0) return 0;
-  // 大起伏取 [0,1] 再偏移，讓地形以丘陵為主、不要太多深谷
-  const hills = (fbm(noise, x * t.hillScale, z * t.hillScale, 4) * 0.5 + 0.5) * t.hillHeight - t.hillHeight * 0.3;
-  const detail = fbm(detailNoise, x * t.detailScale, z * t.detailScale, 2) * t.detailHeight;
-  return (hills + detail) * m;
+  return bridgeDeckAt(x, z) ?? carvedHeight(x, z);
 }
 
-/** 地形法線（有限差分），寫入 out = {x, y, z} */
-export function normalAt(x, z, out = { x: 0, y: 1, z: 0 }) {
+/** 某點的水深（在橋上或不在河裡是 0） */
+export function waterDepthAt(x, z) {
+  const r = riverAt(x, z);
+  if (!r || r.d > r.halfWidth + 1) return 0;
+  return Math.max(0, r.level - heightAt(x, z));
+}
+
+/** 涉水時的移動速度倍率 */
+export function wadeFactor(x, z) {
+  const rc = config.waterways.river;
+  return waterDepthAt(x, z) > rc.wadeDepth ? rc.slowdown : 1;
+}
+
+function normalOf(fn, x, z, out) {
   const e = 0.5;
-  const dx = heightAt(x + e, z) - heightAt(x - e, z);
-  const dz = heightAt(x, z + e) - heightAt(x, z - e);
+  const dx = fn(x + e, z) - fn(x - e, z);
+  const dz = fn(x, z + e) - fn(x, z - e);
   const nx = -dx;
   const ny = 2 * e;
   const nz = -dz;
@@ -49,8 +43,12 @@ export function normalAt(x, z, out = { x: 0, y: 1, z: 0 }) {
   return out;
 }
 
-/** 森林密度噪聲（-1..1），決定哪裡是森林、哪裡是空地 */
-export function forestAt(x, z) {
-  const s = config.scatter.forestScale;
-  return fbm(noise, x * s + 100, z * s - 100, 2);
+/** 可站立表面的法線（有限差分），寫入 out = {x, y, z} */
+export function normalAt(x, z, out = { x: 0, y: 1, z: 0 }) {
+  return normalOf(heightAt, x, z, out);
+}
+
+/** 地面本身的法線（地形網格用） */
+export function terrainNormalAt(x, z, out = { x: 0, y: 1, z: 0 }) {
+  return normalOf(terrainHeight, x, z, out);
 }

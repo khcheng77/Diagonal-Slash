@@ -1,10 +1,14 @@
 // 所有可調數值集中在這裡。程式碼中不要寫魔術數字。
 
+// 三個村莊排成三角形（畫面上方 = 世界 -z = 北）：晨風村在南（出生點），松林村在東北、河谷村在西北
+const PINE = { x: 190, z: -250 }; // 松林村中心
+const VALE = { x: -210, z: -230 }; // 河谷村中心
+
 // 商店小屋位置（不可破壞）。地形會在這些位置自動整平（見 terrain.flatZones）
 const SHOP_LOCATIONS = [
-  { x: 14, z: -32, rot: 0 }, // 村莊北側
-  { x: 210, z: -183, rot: 0 }, // 松林村南側（門朝村子中央）
-  { x: -246, z: 133, rot: 0 }, // 河谷村北側
+  { x: 14, z: -32, rot: 0 }, // 晨風村北側
+  { x: PINE.x, z: PINE.z + 17, rot: 0 }, // 松林村南側（門朝村子中央）
+  { x: VALE.x - 6, z: VALE.z - 17, rot: 0 }, // 河谷村北側
 ];
 
 /** 把相對於村莊中心的配置換成世界座標：[種類, x, z, 旋轉] */
@@ -37,11 +41,10 @@ const VILLAGES = [
   },
   {
     name: '松林村',
-    x: 210,
-    z: -200,
+    ...PINE,
     radius: 28,
-    areaBoss: { type: 'frostDemon', x: 254, z: -200 }, // 村東的巢穴
-    layout: around(210, -200, [
+    areaBoss: { type: 'frostDemon', x: PINE.x + 44, z: PINE.z }, // 村東的巢穴
+    layout: around(PINE.x, PINE.z, [
       ['townhouse', 0, -6, 0],
       ['cottage', -11, -4, 90],
       ['smallCottage', 10, -8, 0],
@@ -53,11 +56,10 @@ const VILLAGES = [
   },
   {
     name: '河谷村',
-    x: -240,
-    z: 150,
+    ...VALE,
     radius: 28,
-    areaBoss: { type: 'mushroomKing', x: -284, z: 150 }, // 村西的巢穴
-    layout: around(-240, 150, [
+    areaBoss: { type: 'mushroomKing', x: VALE.x - 44, z: VALE.z }, // 村西的巢穴
+    layout: around(VALE.x, VALE.z, [
       ['longhouse', -8, -4, 0],
       ['cottage', 4, -8, 0],
       ['townhouse', 14, 0, 90],
@@ -126,6 +128,80 @@ export const config = {
       rock: '#8c8a83',
     },
     cameraClearance: 1.5, // 鏡頭至少比地面高多少（避免鑽進山坡）
+  },
+
+  // 河流與道路（game/waterways.js）。控制點用 Catmull-Rom 曲線平滑；
+  // 道路與河流相交的地方自動架橋。河水可以涉水而過（變慢），橋上照常行走。
+  waterways: {
+    rivers: [
+      {
+        name: '西河', // 晨風村與河谷村之間，流經河谷村東側
+        width: 10, // 水面寬（公尺）
+        points: [[-160, -640], [-140, -470], [-165, -360], [-145, -260], [-115, -170], [-95, -80], [-112, 20], [-88, 130], [-108, 260], [-90, 400], [-110, 640]],
+      },
+      {
+        name: '東河', // 晨風村與松林村之間
+        width: 9,
+        points: [[110, -640], [125, -480], [105, -380], [122, -290], [98, -200], [78, -120], [100, -30], [82, 80], [112, 220], [95, 380], [120, 640]],
+      },
+    ],
+    roads: [
+      {
+        name: '晨風村 → 河谷村',
+        points: [[-30, -46], [-54, -70], [-76, -92], [-96, -102], [-122, -108], [-142, -128], [-154, -160], [-170, -190], [-186, -212]],
+      },
+      {
+        name: '晨風村 → 松林村',
+        points: [[26, -52], [48, -82], [72, -104], [98, -132], [118, -150], [134, -178], [152, -206], [168, -232]],
+      },
+      {
+        name: '河谷村 → 松林村',
+        points: [[-184, -246], [-166, -262], [-140, -276], [-108, -300], [-70, -306], [-30, -292], [12, -300], [52, -318], [90, -312], [124, -300], [150, -282], [164, -264]],
+      },
+      {
+        name: '西南小徑', // 從晨風村南邊出發、過西河的林間小路
+        points: [[-12, 16], [-36, 30], [-62, 36], [-86, 44], [-118, 50], [-146, 44], [-172, 30]],
+      },
+      {
+        name: '東南小徑', // 從晨風村南邊出發、過東河的林間小路
+        points: [[12, 16], [36, 30], [62, 36], [84, 40], [112, 46], [140, 38], [166, 24]],
+      },
+    ],
+    river: {
+      sampleStep: 4, // 曲線取樣間距（公尺）
+      depth: 0.55, // 河道中央比水面低多少（加上 lip，中央水深約 0.85 公尺：大約到腰）
+      lip: 0.3, // 河岸高出水面（河道邊緣低於水面）的落差
+      bankBase: 5, // 河岸斜坡寬度（公尺）
+      bankSlope: 0.9, // 地形比水面高越多，斜坡越寬（每公尺高差）
+      bankMax: 26,
+      levelSmoothing: 80, // 水位：沿河取地形高度的移動平均視窗（公尺）
+      levelDrop: 0.8, // 水面比平均地形低多少
+      color: '#3f86b8',
+      opacity: 0.84,
+      flowSpeed: 0.35, // 水紋流動速度（每秒）
+      rippleScale: 10, // 水紋貼圖沿河重複間距（公尺）
+      slowdown: 0.55, // 涉水時移動速度倍率
+      wadeDepth: 0.3, // 水深超過此值才算涉水
+      bedColor: '#6f6a4c',
+      bankColor: '#9c8e62',
+    },
+    road: {
+      width: 3.6,
+      sampleStep: 2,
+      lift: 0.07, // 貼地抬高（再加 polygonOffset），避免與地形互相遮擋
+      color: '#a38a5f',
+      edgeColor: '#8a7350',
+      treeClearance: 2.5, // 道路兩側多寬不長樹
+    },
+    bridge: {
+      width: 4.4,
+      extra: 3.5, // 橋頭超出水面邊緣多少（公尺）
+      deckLift: 0.18, // 橋面高出橋頭地面
+      clearance: 1.0, // 橋中央至少高出水面多少（不夠就拱起來）
+      plankColor: '#8b6a43',
+      beamColor: '#5e4329',
+      postSpacing: 2.2,
+    },
   },
 
   scatter: {
@@ -333,6 +409,8 @@ export const config = {
     currentVillageColor: '#ffe39a', // 目前所在的村莊
     labelColor: '#f6ecd2',
     playerColor: '#7fd3ff',
+    riverColor: '#4f9fd8',
+    roadColor: 'rgba(214, 182, 128, 0.85)',
     villageMinRadius: 3.5, // 村莊圓點最小半徑（px）
     lairColor: '#e0443a', // 區域魔王巢穴（菱形）
     lairEngagedColor: '#ff7a5c', // 開戰中（閃爍）

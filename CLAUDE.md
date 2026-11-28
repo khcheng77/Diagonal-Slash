@@ -67,7 +67,8 @@ npm run build    # 產出 dist/
 - 建築切下的部分是一個複合剛體；切下後 `slideTime` 內用低摩擦（CombineRule.Min）讓它沿切面滑落。消失用「方塊依序縮小」，不要用下沉（會穿過底下的廢墟）。
 - 玩家／怪物與建築的碰撞是簡單的 XZ 矩形推出（`BuildingSystem.resolveCircle`），不經過 Rapier。
 - 測試物理或動畫時，可以 `__game.loop.stop()` 後手動呼叫 `__game.update(1/60)`／`__game.render(1, 1/60)` 逐步推進再截圖，避免軟體渲染太慢拍不到。
-- 地形高度一律用 `game/terrain.js` 的 `heightAt(x, z)`（純函式、決定性）；不要對地形網格做射線檢測。平地區（出生點、村莊）在 `config.terrain.flatZones`，Rapier 地面仍是 y=0 的平面，所以建築只能放在平地區內。
+- 地形高度一律用 `game/terrain.js` 的 `heightAt(x, z)`（純函式、決定性；在橋上回傳橋面高度）；地形網格用 `terrainHeight`／`terrainNormalAt`（地面本身，不含橋）。不要對地形網格做射線檢測。原始丘陵噪聲與平地區在 `game/baseTerrain.js`。平地區（出生點、村莊）在 `config.terrain.flatZones`，Rapier 地面仍是 y=0 的平面，所以建築只能放在平地區內。
+- 河流、道路、橋：`config.waterways`（控制點 → Catmull-Rom）。`game/waterways.js` 是純資料＋查詢：水位沿河取地形移動平均、從高處往低處只降不升；`carvedHeight` 把河道挖進地形（河床＋依高差變寬的河岸斜坡）；道路與河流相交處自動產生橋（橋面依兩端地面，中央不夠高就拱起）。查詢用 32m 格子索引。`systems/WaterwaySystem.js` 畫水面（水紋捲動）、道路（貼地帶狀網格＋polygonOffset，橋上斷開）、橋（方塊合併），全地圖共 3 個 draw call。河水可以涉水（`wadeFactor`，玩家與怪物變慢），怪物不會生成在河裡；植被避開河岸、道路與橋。改控制點後用小地圖或俯視圖確認：河流離村莊、商店、巢穴夠遠，道路不穿過房子、離巢穴 aggroRadius 以外。
 - 地圖分塊：`systems/ChunkManager.js`。植被（松樹、闊葉樹、石頭）各一個全域 InstancedMesh，區塊變動時重寫連續的實例清單；種子固定，同一位置永遠長出同樣的樹。
 - 樹木、石頭、建築的材質掛了 `utils/cameraFade.js`：離鏡頭太近時網點淡出，避免擋住玩家。新增會擋視線的材質時也要掛上。
 - 敵人：種類定義在 `config.enemies`（行為 chase／zigzag／ranged／windup），模型在 `entities/monsterModels.js`。`Monster.fixedUpdate` 只回傳「事件」，由 `game/EncounterDirector.js` 處理傷害、射箭、Boss 重踏與召喚、音效；新增攻擊方式時沿用這個模式。
@@ -77,7 +78,7 @@ npm run build    # 產出 dist/
 - 冒險者公會：起始村莊（`VILLAGES[0]`）裡 `guild: true` 的建築（不可破壞），`systems/GuildSystem.js` 算出門口的醒來位置並掛招牌（Sprite）。
 - 音效全部在 `systems/Audio.js` 用 Web Audio 合成；AudioContext 在第一次觸控／按鍵時才建立（避免自動播放警告）。新增音效：在 SOUNDS 加一個配方，呼叫 `game.sfx.play(name)`。
 - 背景音樂：`public/assets/music/`（使用者提供，已重新編碼成 128 kbps）：平常 `steel_against_the_sky.mp3`、Boss 戰 `crown_of_broken_blades.mp3`（`config.audio.music.tracks`）。`Game.render` 依 `spawner.boss` 呼叫 `sfx.setMusic('boss'|'main')` 交叉淡入淡出；Boss 曲每次從頭播，主曲從停下處接著播。新增曲目時加進 tracks 再呼叫 `setMusic`。`Sfx` 在解鎖 AudioContext 時為每首曲子建一個 `<audio>`（loop）＋`createMediaElementSource`＋自己的 GainNode（手機 Safari 要在使用者操作中先播過一次才能之後切換，所以解鎖時每首都先播一下再停），音量一律走 GainNode（手機 Safari 不理會 `audio.volume`）；暫停時壓低（`setDucked`），切到背景時停播。數值在 `config.audio.music`，玩家設定多一個 `musicVolume`（選填欄位）。
-- 小地圖（`ui/Minimap.js`）：範圍自動涵蓋所有村莊（`config.minimap.margin`），玩家走出範圍時貼邊。鏡頭方位固定（畫面上方 = 世界 -z），地圖不旋轉。村莊畫在離屏 canvas（只在進出村莊時重畫），每 `updateInterval` 秒重畫區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後灰色打叉，讀 `spawner.lairs`）與玩家箭頭。桌機在左下、手機在右側指引箭頭下方，不攔截觸控。
+- 小地圖（`ui/Minimap.js`）：範圍自動涵蓋所有村莊（`config.minimap.margin`），玩家走出範圍時貼邊。鏡頭方位固定（畫面上方 = 世界 -z），地圖不旋轉。河流、道路、村莊畫在離屏 canvas（只在進出村莊時重畫），每 `updateInterval` 秒重畫區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後灰色打叉，讀 `spawner.lairs`）與玩家箭頭。桌機在左下、手機在右側指引箭頭下方，不攔截觸控。
 - 橫幅（`ui/Banner.js`）會排隊，連續觸發時依序播放。
 - 存檔：`systems/SaveSystem.js`，進度與設定分兩個 localStorage key（「重新開始」只清進度）。所有讀寫包 try/catch；讀取時驗證欄位，格式或 `config.save.version` 不符就當作沒有存檔。改存檔格式時遞增 version。
 - 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。
@@ -87,7 +88,7 @@ npm run build    # 產出 dist/
 - 切片材質的切口顏色是各材質自己的 uniform（`userData.capColor`）：怪物是血紅、樹是木頭色。
 - 模型建築（Quaternius Medieval Village MegaKit，CC0 免費版）：`scripts/prepare-village-assets.mjs <MegaKit glTF 資料夾>` 挑出用到的零件、移除貼圖參照、底色貼圖縮成 512px JPG，輸出到 `public/assets/village/`（已 commit）。新增零件時改腳本的 PIECES 與 `config.villageModels.pieces` 後重跑。
 - 執行時 `game/villageAssets.js` 依材質名稱建立全村共用的 Lambert 材質；`game/villageTemplates.js` 用 2m 格子組出建築（牆外側朝 +z、屋頂 Roof_RoundTiles_AxB 的 A 是 x 跨度）。
-- 村莊在 `config.js` 開頭的 `VILLAGES`（晨風村 13 棟、松林村 7 棟、河谷村 6 棟；新村莊用 `around(cx, cz, [...])` 寫相對座標）。地形會在每個村莊的半徑內自動整平；房子之間至少留 3 公尺巷道、全部要落在半徑內。屋頂可用的尺寸只有 4x4、4x6、6x6、6x8（有對應的 Roof_RoundTiles 零件）。材質可設 `castShadow: false`（窗框、玻璃已關閉，省陰影的三角形）。
+- 村莊在 `config.js` 開頭的 `VILLAGES`（三角形配置：晨風村在南、松林村 `PINE` 在東北、河谷村 `VALE` 在西北；晨風村 13 棟、松林村 7 棟、河谷村 6 棟；新村莊用 `around(cx, cz, [...])` 寫相對座標，商店與巢穴也相對村莊中心）。地形會在每個村莊的半徑內自動整平；房子之間至少留 3 公尺巷道、全部要落在半徑內。屋頂可用的尺寸只有 4x4、4x6、6x6、6x8（有對應的 Roof_RoundTiles 零件）。材質可設 `castShadow: false`（窗框、玻璃已關閉，省陰影的三角形）。
 - 遠景投影（impostor）：每個村莊（與村外的商店）是一個聚落，啟動時用遊戲鏡頭的固定方向拍一張透明背景的投影圖（`_capture`）。離聚落中心超過 `villageModels.lod.fullDetailDistance` 只畫投影圖（1 個 draw call，依距離混入天空色），走近才換回完整模型；只有完整顯示的聚落在 `standing` 裡（遠方的村莊砍不到）。被切過的聚落在切換成投影圖時重拍。
 - `systems/ModelBuildingSystem.js`：完整建築依材質合併成全村共用 mesh；切開時改用 clipping plane（平整切口、背面塗切口色），每零件一個 Rapier 方塊碰撞體，切下的一側依碰撞體中心分群成複合剛體。模型載入失敗時（`main.js`）自動改用方塊版 `BuildingSystem`，兩者介面相同。
 - 動畫怪物（Quaternius Ultimate Monsters，CC0）：原始 .gltf 放在 `assets-src/ultimate-monsters/`（不部署）；`node scripts/prepare-monster-assets.mjs` 只轉用到的模型（腳本的 MODELS）與動作成 `.glb` 到 `public/assets/monsters/`。種類↔模型對應與身高在 `config.monsterModels`。

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
-import { heightAt, normalAt, flatMask, forestAt } from '../game/terrain.js';
+import { terrainHeight, terrainNormalAt, normalAt, flatMask, forestAt } from '../game/terrain.js';
+import { riverAt, roadDistance, bridgeDeckAt } from '../game/waterways.js';
 import { hash2, mulberry32 } from '../utils/noise.js';
 import { addCameraFade } from '../utils/cameraFade.js';
 
@@ -32,6 +33,9 @@ export class ChunkManager {
 
     const t = config.terrain;
     this.colors = Object.fromEntries(Object.entries(t.colors).map(([k, v]) => [k, new THREE.Color(v)]));
+    const rc = config.waterways.river;
+    this.colors.riverBed = new THREE.Color(rc.bedColor);
+    this.colors.riverBank = new THREE.Color(rc.bankColor);
 
     const maxLoaded = (2 * t.unloadRadius + 1) ** 2;
     const sc = config.scatter;
@@ -99,9 +103,9 @@ export class ChunkManager {
       // 用世界座標查詢高度與法線：相鄰區塊邊界的高度與光照完全一致，不會有接縫
       const wx = ox + size / 2 + pos.getX(i);
       const wz = oz + size / 2 + pos.getZ(i);
-      const h = heightAt(wx, wz);
+      const h = terrainHeight(wx, wz); // 地面本身（橋另外畫）
       pos.setY(i, h);
-      normalAt(wx, wz, _n);
+      terrainNormalAt(wx, wz, _n);
       nor.setXYZ(i, _n.x, _n.y, _n.z);
       this._groundColor(h, _n.y, wx, wz).toArray(colors, i * 3);
     }
@@ -129,6 +133,13 @@ export class ChunkManager {
     const slope = 1 - ny;
     if (slope > 0.12) _c.lerp(c.dirt, Math.min((slope - 0.12) / 0.15, 1));
     if (slope > 0.3) _c.lerp(c.rock, Math.min((slope - 0.3) / 0.15, 1));
+    // 河床（水面下）與河岸：泥沙色
+    const r = riverAt(x, z);
+    if (r) {
+      const w = r.halfWidth;
+      if (r.d < w + 0.5) _c.copy(c.riverBed);
+      else if (r.d < w + 3.5) _c.lerp(c.riverBank, 1 - (r.d - w - 0.5) / 3);
+    }
     const jitter = ((hash2(Math.floor(x), Math.floor(z), 7) & 255) / 255 - 0.5) * 0.05;
     _c.offsetHSL(0, 0, jitter);
     return _c;
@@ -156,6 +167,8 @@ export class ChunkManager {
         const clear = config.terrain.flatZones.some((f) => Math.hypot(x - f.x, z - f.z) < f.radius + margin);
         if (clear || flatMask(x, z) < 0.05) continue;
         if (needForest && forestAt(x, z) < sc.forestThreshold) continue;
+        // 河道、河岸、道路、橋上不放
+        if (this._onWaterway(x, z, radius * scale)) continue;
         normalAt(x, z, _n);
         if (needForest && 1 - _n.y > sc.maxSlope * 0.5) continue;
         // id 由區塊座標＋種類＋嘗試序號組成：同一棵樹每次產生都一樣
@@ -163,13 +176,22 @@ export class ChunkManager {
         const id = `${chunk.cx},${chunk.cz},${kind},${i}`;
         if (this.cutTrees.has(id)) continue;
         const obstacle = { x, z, r: radius * scale };
-        list.push({ id, x, y: heightAt(x, z), z, scale, rot, tilt, obstacle });
+        list.push({ id, x, y: terrainHeight(x, z), z, scale, rot, tilt, obstacle });
         chunk.obstacles.push(obstacle);
       }
     };
     tryPlace(sc.pineAttempts, chunk.pines, true, sc.trunkRadius, sc.treeScale, 'pines');
     tryPlace(sc.oakAttempts, chunk.oaks, true, sc.trunkRadius, sc.treeScale, 'oaks');
     tryPlace(sc.rockAttempts, chunk.rocks, false, sc.rockRadius, sc.rockScale, 'rocks');
+  }
+
+  /** 這個位置是否在河道（含河岸）、道路或橋上 */
+  _onWaterway(x, z, radius) {
+    const ww = config.waterways;
+    const r = riverAt(x, z);
+    if (r && r.d < r.halfWidth + 3 + radius) return true;
+    if (roadDistance(x, z) < ww.road.width / 2 + ww.road.treeClearance + radius) return true;
+    return bridgeDeckAt(x, z, 3) !== null;
   }
 
   /** 某個植被實例的世界變換（樹的原點在樹根） */

@@ -1,7 +1,8 @@
 import { config } from '../config.js';
+import { rivers, roads } from '../game/waterways.js';
 
 /**
- * 小地圖：村莊（圓點＋名稱）、區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後變灰）與玩家（朝向箭頭）。
+ * 小地圖：河流（藍）、道路（土黃）、村莊（圓點＋名稱）、區域魔王巢穴（紅色菱形；開戰中閃爍、擊敗後變灰）與玩家（朝向箭頭）。
  * 鏡頭方位固定（畫面上方 = 世界 -z），所以地圖不用旋轉：世界 x → 右、世界 z → 下。
  * 村莊是靜態的，先畫在離屏 canvas；每 updateInterval 秒只重畫巢穴與玩家標記。
  * 不攔截指標事件（手機上蓋在斬擊區也不影響操作）。
@@ -76,6 +77,27 @@ export class Minimap {
     ctx.strokeStyle = m.border;
     ctx.lineWidth = 1.5;
     ctx.stroke();
+
+    // 河流與道路（裁在圓角框內）
+    ctx.save();
+    ctx.clip();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const line = (pts, width, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const u = ((p.x - this.cx) / this.span + 0.5) * s;
+        const v = ((p.z - this.cz) / this.span + 0.5) * s;
+        if (i === 0) ctx.moveTo(u, v);
+        else ctx.lineTo(u, v);
+      });
+      ctx.stroke();
+    };
+    for (const r of rivers) line(r.pts, Math.max(2, ((r.halfWidth * 2) / this.span) * s * 1.4), m.riverColor);
+    for (const r of roads) line(r.pts, Math.max(1.2, s / 110), m.roadColor);
+    ctx.restore();
 
     const font = Math.max(10, Math.round(s / 14));
     ctx.font = `bold ${font}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;

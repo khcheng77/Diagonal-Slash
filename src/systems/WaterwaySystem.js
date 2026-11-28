@@ -1,0 +1,242 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { config } from '../config.js';
+import { rivers, roads, bridges, bridgeDeckAt, deckHeight } from '../game/waterways.js';
+import { heightAt, terrainHeight } from '../game/terrain.js';
+
+const _v = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _qp = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _c = new THREE.Color();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+/**
+ * 河流、道路、橋的畫面（資料與查詢在 game/waterways.js）。
+ * 全地圖各一個合併 mesh（共 3 個 draw call）：
+ * - 水面：沿河的帶狀網格，水紋貼圖往下游捲動
+ * - 道路：貼地的帶狀網格（中央較亮、兩側較暗），遇到橋就斷開
+ * - 橋：木板橋面＋側樑＋欄杆＋水中的橋墩，由方塊合併
+ */
+export class WaterwaySystem {
+  constructor(scene) {
+    this.water = this._createWater();
+    this.roads = this._createRoads();
+    this.bridges = this._createBridges();
+    for (const m of [this.water, this.roads, this.bridges]) if (m) scene.add(m);
+  }
+
+  _createWater() {
+    const rc = config.waterways.river;
+    const positions = [];
+    const uvs = [];
+    const index = [];
+    for (const river of rivers) {
+      const { pts, level } = river;
+      const w = river.halfWidth + 0.8; // 稍微伸進河岸，邊緣不會露縫
+      let along = 0;
+      const base = positions.length / 3;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(pts.length - 1, i + 1)];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const nx = -(b.z - a.z) / len;
+        const nz = (b.x - a.x) / len;
+        if (i > 0) along += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+        const y = level[i] - 0.04;
+        positions.push(pts[i].x + nx * w, y, pts[i].z + nz * w, pts[i].x - nx * w, y, pts[i].z - nz * w);
+        uvs.push(0, along / rc.rippleScale, 1, along / rc.rippleScale);
+        if (i > 0) {
+          const k = base + (i - 1) * 2;
+          index.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setIndex(index);
+    geo.computeBoundingSphere();
+    const map = rippleTexture();
+    const mat = new THREE.MeshLambertMaterial({
+      color: rc.color,
+      map,
+      transparent: true,
+      opacity: rc.opacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = 'rivers';
+    mesh.renderOrder = 1;
+    return mesh;
+  }
+
+  _createRoads() {
+    const rd = config.waterways.road;
+    const positions = [];
+    const colors = [];
+    const index = [];
+    const center = new THREE.Color(rd.color);
+    const edge = new THREE.Color(rd.edgeColor);
+    const half = rd.width / 2;
+    for (const road of roads) {
+      const { pts } = road;
+      let prevBase = -1;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
+        // 橋上不畫路面（橋自己有橋面）
+        if (bridgeDeckAt(p.x, p.z, 0.6) !== null) {
+          prevBase = -1;
+          continue;
+        }
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(pts.length - 1, i + 1)];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const nx = -(b.z - a.z) / len;
+        const nz = (b.x - a.x) / len;
+        const base = positions.length / 3;
+        // 左、中、右三個頂點，各自貼合地面
+        for (const [o, col] of [[half, edge], [0, center], [-half, edge]]) {
+          const x = p.x + nx * o;
+          const z = p.z + nz * o;
+          positions.push(x, heightAt(x, z) + rd.lift, z);
+          // 一點點明暗變化，看起來不會太平
+          _c.copy(col).offsetHSL(0, 0, (((i * 37) % 11) / 11 - 0.5) * 0.04);
+          colors.push(_c.r, _c.g, _c.b);
+        }
+        if (prevBase >= 0) {
+          const k = prevBase;
+          index.push(k, base, k + 1, k + 1, base, base + 1, k + 1, base + 1, k + 2, k + 2, base + 1, base + 2);
+        }
+        prevBase = base;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.name = 'roads';
+    return mesh;
+  }
+
+  _createBridges() {
+    if (bridges.length === 0) return null;
+    const bc = config.waterways.bridge;
+    const plank = new THREE.Color(bc.plankColor);
+    const beam = new THREE.Color(bc.beamColor);
+    const parts = [];
+    const box = (x, y, z, sx, sy, sz, yaw, pitch, color) => {
+      const g = new THREE.BoxGeometry(sx, sy, sz);
+      _q.setFromAxisAngle(Y_AXIS, yaw);
+      _qp.setFromAxisAngle(X_AXIS, pitch);
+      _q.multiply(_qp);
+      _m.compose(_v.set(x, y, z), _q, _s.set(1, 1, 1));
+      g.applyMatrix4(_m);
+      const n = g.attributes.position.count;
+      const arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) color.toArray(arr, i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      parts.push(g);
+    };
+
+    for (const b of bridges) {
+      const yaw = Math.atan2(b.ux, b.uz);
+      const len = b.half * 2;
+      const vx = -b.uz; // 橫向單位向量
+      const vz = b.ux;
+      const at = (t, side) => {
+        const along = -b.half + len * t;
+        return [b.x + b.ux * along + vx * side, deckHeight(b, t), b.z + b.uz * along + vz * side];
+      };
+      const slope = (t) => {
+        const e = 0.01;
+        return Math.atan2(deckHeight(b, Math.min(1, t + e)) - deckHeight(b, Math.max(0, t - e)), len * (Math.min(1, t + e) - Math.max(0, t - e)));
+      };
+      // 木板：每 0.5 公尺一片，深淺交錯
+      const nPlanks = Math.max(4, Math.round(len / 0.5));
+      for (let k = 0; k < nPlanks; k++) {
+        const t = (k + 0.5) / nPlanks;
+        const [x, y, z] = at(t, 0);
+        _c.copy(plank).offsetHSL(0, 0, k % 2 ? -0.03 : 0.02);
+        box(x, y - 0.07, z, b.halfWidth * 2, 0.14, (len / nPlanks) * 0.94, yaw, -slope(t), _c.clone());
+      }
+      // 側樑、欄杆：分段跟著橋面曲線
+      const nSeg = Math.max(2, Math.round(len / bc.postSpacing));
+      for (const side of [-b.halfWidth, b.halfWidth]) {
+        for (let k = 0; k <= nSeg; k++) {
+          const t = k / nSeg;
+          const [x, y, z] = at(t, side);
+          box(x, y + 0.45, z, 0.16, 1.0, 0.16, yaw, 0, beam); // 欄杆柱
+          // 水中的橋墩（橋頭不需要）
+          if (k > 0 && k < nSeg) {
+            const ground = terrainHeight(x, z);
+            const h = y - ground;
+            if (h > 0.4) box(x, ground + h / 2 - 0.1, z, 0.3, h, 0.3, yaw, 0, beam);
+          }
+          if (k === nSeg) continue;
+          const tm = (k + 0.5) / nSeg;
+          const [mx, my, mz] = at(tm, side);
+          const segLen = (len / nSeg) * 1.02 / Math.cos(slope(tm));
+          box(mx, my - 0.2, mz, 0.22, 0.26, segLen, yaw, -slope(tm), beam); // 側樑
+          box(mx, my + 0.9, mz, 0.1, 0.1, segLen, yaw, -slope(tm), beam); // 扶手
+        }
+      }
+    }
+    const geo = mergeGeometries(parts);
+    parts.forEach((g) => g.dispose());
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    mesh.receiveShadow = true;
+    mesh.name = 'bridges';
+    return mesh;
+  }
+
+  /** 水紋往下游流動 */
+  update(dt) {
+    this.water.material.map.offset.y -= config.waterways.river.flowSpeed * dt;
+  }
+}
+
+/** 水紋貼圖：淡淡的橫向亮紋（沿河方向重複） */
+function rippleTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c8d8e0';
+  ctx.fillRect(0, 0, 64, 128);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineCap = 'round';
+  // 固定的「隨機」紋路（決定性）
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 22; i++) {
+    const x = rnd() * 64;
+    const y = rnd() * 128;
+    const w = 6 + rnd() * 16;
+    ctx.lineWidth = 1 + rnd() * 1.5;
+    ctx.globalAlpha = 0.35 + rnd() * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x - w / 2, y);
+    ctx.quadraticCurveTo(x, y - 2, x + w / 2, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

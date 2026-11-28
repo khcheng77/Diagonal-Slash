@@ -39,6 +39,8 @@ import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
+import { WaterwaySystem } from '../systems/WaterwaySystem.js';
+import { waterDepthAt } from './terrain.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 const NO_MOVE = { x: 0, z: 0 };
@@ -66,6 +68,7 @@ export class Game {
 
     this.world = new World(this.scene);
     this.chunks = new ChunkManager(this.scene);
+    this.waterways = new WaterwaySystem(this.scene); // 河流、道路、橋
     this.player = new Player();
     const playerModel = assets.characters?.get(config.characterModels.player.file);
     if (playerModel) this.player.useModel(playerModel);
@@ -80,7 +83,8 @@ export class Game {
     this.buildings = assets.village
       ? new ModelBuildingSystem(this.scene, this.dust, assets.village)
       : new BuildingSystem(this.scene, this.dust);
-    this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z);
+    this.spawner.isBlocked = (x, z) =>
+      this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z) || waterDepthAt(x, z) > 0; // 不在河裡生成
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
     this.projectiles = new Projectiles(this.scene);
@@ -612,6 +616,7 @@ export class Game {
     this.projectiles.render(alpha);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
+    this.waterways.update(frameDt);
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
