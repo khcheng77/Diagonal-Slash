@@ -38,3 +38,7 @@ npm run dev
 地圖約 1.2 km 見方，有起伏的丘陵、森林與石頭，走到哪裡就載入到哪裡。出生點北邊有一座村莊。樹也可以一刀兩段：橫砍會留下樹樁、上半截往前倒下；直劈會把整棵樹縱向剖開往兩側倒。Lv5 起可以一刀把建築切成兩半，切下的上半部會沿切面滑落、倒下並揚起煙塵。
 
 開發約定與分階段計畫見 [CLAUDE.md](./CLAUDE.md)。
+
+## 素材來源
+
+- 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。

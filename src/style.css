@@ -449,3 +449,17 @@ body {
 .fps.hidden {
   display: none;
 }
+
+/* ---------- 載入中 ---------- */
+.loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5a3a1a;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  z-index: 40;
+}

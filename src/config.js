@@ -341,6 +341,60 @@ export const config = {
     collisionRadius: 0.35, // 玩家與建築碰撞時的半徑
   },
 
+  // Quaternius Medieval Village MegaKit 模型建築（載入失敗時改用 village 的方塊建築）
+  villageModels: {
+    enabled: true,
+    path: 'assets/village/',
+    pieces: [
+      'Wall_Plaster_Straight',
+      'Wall_Plaster_Door_Round',
+      'Wall_Plaster_Window_Wide_Round',
+      'Wall_Plaster_WoodGrid',
+      'Wall_UnevenBrick_Straight',
+      'Wall_UnevenBrick_Door_Round',
+      'Wall_UnevenBrick_Window_Wide_Round',
+      'Corner_Exterior_Wood',
+      'Floor_WoodDark',
+      'Floor_UnevenBrick',
+      'Door_1_Round',
+      'Window_Wide_Round1',
+      'Roof_RoundTiles_4x4',
+      'Roof_RoundTiles_4x6',
+      'Roof_RoundTiles_6x6',
+      'Roof_RoundTiles_6x8',
+      'Roof_Front_Brick4',
+      'Roof_Front_Brick6',
+      'Roof_Tower_RoundTiles',
+      'Prop_Chimney',
+    ],
+    // 材質名稱 → 底色貼圖（public/assets/village/textures/*.jpg）與切口顏色
+    materials: {
+      MI_WoodTrim: { texture: 'woodtrim', cap: '#6e4a2c' },
+      MI_WoodTrim_Wear: { texture: 'woodtrim', cap: '#6e4a2c' },
+      MI_Plaster: { texture: 'plaster', cap: '#d8c9a6' },
+      MI_RockTrim: { texture: 'rocktrim', cap: '#8d8780' },
+      MI_Brick: { texture: 'brick', cap: '#8d8780' },
+      MI_UnevenBrick: { texture: 'unevenbrick', cap: '#8d8780' },
+      MI_RedBrick: { color: '#9c5a44', cap: '#8a4a36' },
+      MI_RoundTiles: { texture: 'roundtiles', cap: '#7a3524' },
+      MI_MetalOrnaments: { texture: 'metal', cap: '#555a60' },
+      MI_WindowGlass: { color: '#cfe3f2', opacity: 0.35, cap: '#cfe3f2' },
+    },
+    defaultCap: '#9c8f7a',
+    gridSize: 2, // 牆面模組寬度（公尺）
+    storyHeight: 3.12, // 一層樓高（牆面模組高度）
+    // 建築擺放：type 對應 game/villageTemplates.js；rot 為 0 或 90（度）
+    layout: [
+      { type: 'cottage', x: -8, z: -15, rot: 0 },
+      { type: 'longhouse', x: 7, z: -18, rot: 0 },
+      { type: 'tower', x: -1, z: -29, rot: 0 },
+      { type: 'shed', x: -14, z: -26, rot: 90 },
+      { type: 'cottage', x: 15, z: -6, rot: 90 },
+    ],
+    maxCutsPerBuilding: 3, // 同一棟最多被切幾次（每次切都會多一個 clipping plane）
+    minColliderHalf: 0.06, // 很薄的零件（地板）碰撞盒的最小半厚度
+  },
+
   building: {
     cutMinLevel: 5, // 達到此等級才能斬斷建築
     tooLowCooldown: 3, // 「等級不足」提示的間隔（秒）

@@ -14,6 +14,7 @@ import { HitStop } from '../systems/HitStop.js';
 import { Progression } from '../systems/Progression.js';
 import { LevelUpEffect } from '../systems/LevelUpEffect.js';
 import { BuildingSystem } from '../systems/BuildingSystem.js';
+import { ModelBuildingSystem } from '../systems/ModelBuildingSystem.js';
 import { DustParticles } from '../systems/DustParticles.js';
 import { createPhysics } from '../systems/Physics.js';
 import { ChunkManager } from '../systems/ChunkManager.js';
@@ -31,7 +32,11 @@ import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings }
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
 export class Game {
-  constructor(container) {
+  /**
+   * @param {HTMLElement} container
+   * @param {{village?: object|null}} [assets] 預先載入的模型資產；缺少時改用內建方塊模型
+   */
+  constructor(container, assets = {}) {
     const r = config.render;
     this.container = container;
 
@@ -57,7 +62,9 @@ export class Game {
     this.levelUpFx = new LevelUpEffect(this.scene);
     this.spawner = new MonsterSpawner(this.scene, this.progression);
     this.dust = new DustParticles(this.scene);
-    this.buildings = new BuildingSystem(this.scene, this.dust);
+    this.buildings = assets.village
+      ? new ModelBuildingSystem(this.scene, this.dust, assets.village)
+      : new BuildingSystem(this.scene, this.dust);
     this.spawner.isBlocked = (x, z) => this.buildings.isBlocked(x, z) || this.chunks.isBlocked(x, z);
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
@@ -232,11 +239,17 @@ export class Game {
     const slice = this.slices.createWarmupMesh(geo);
     const warm = [slice, ...this.spawner.allMaterials.map((m) => new THREE.Mesh(geo, m))];
     warm.forEach((m) => this.scene.add(m));
+    const buildingWarm = this.buildings.createWarmupObjects?.() ?? [];
+    buildingWarm.forEach((o) => this.scene.add(o));
     const telegraph = this.spawner.telegraph;
     telegraph.visible = true;
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
     warm.forEach((m) => this.scene.remove(m));
+    buildingWarm.forEach((o) => {
+      this.scene.remove(o);
+      o.userData.materials.forEach((m) => m.dispose());
+    });
     slice.material.dispose();
   }
 

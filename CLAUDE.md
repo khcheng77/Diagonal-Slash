@@ -18,7 +18,7 @@
   - `src/ui/`：HUD、FPS、提示、刀光疊層
   - `src/utils/`：與遊戲無關的小工具（螢幕空間幾何、角度插值等）
 - **數值集中**：移動速度、斬擊半徑、經驗曲線、怪物血量等一律放在 `src/config.js`，程式碼中不要寫魔術數字。
-- **美術**：先用基本幾何體（方塊、圓柱、球）當角色與怪物，不依賴外部模型；之後再換成 CC0 低多邊形素材。
+- **美術**：逐步換成 CC0 低多邊形素材（Quaternius）。建築已改用 Medieval Village MegaKit；怪物預計用 Ultimate Monsters。外部模型載入失敗時一律退回內建的基本幾何體版本。
 - **手機效能優先**：
   - 限制 draw call（共用材質與幾何體、能合併就合併）
   - 陰影只開在必要處（只有主要角色投影、地面接收），陰影貼圖解析度保守
@@ -80,4 +80,7 @@ npm run build    # 產出 dist/
 - 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。
 - 砍樹：CombatSystem 只在有斬擊的幀，取玩家周圍 `config.trees.cutRange` 內的樹做投影判定。被砍的樹由 `ChunkManager.removeTree` 移出實例清單與碰撞，id 記在 `cutTrees`（區塊重新載入不會長回來，但不存檔）。倒下動畫是 `entities/TreePiece.js` 的鉸鏈旋轉，不經過 Rapier。
 - 切片材質的切口顏色是各材質自己的 uniform（`userData.capColor`）：怪物是血紅、樹是木頭色。
+- 模型建築（Quaternius Medieval Village MegaKit，CC0 免費版）：`scripts/prepare-village-assets.mjs <MegaKit glTF 資料夾>` 挑出用到的零件、移除貼圖參照、底色貼圖縮成 512px JPG，輸出到 `public/assets/village/`（已 commit）。新增零件時改腳本的 PIECES 與 `config.villageModels.pieces` 後重跑。
+- 執行時 `game/villageAssets.js` 依材質名稱建立全村共用的 Lambert 材質；`game/villageTemplates.js` 用 2m 格子組出建築（牆外側朝 +z、屋頂 Roof_RoundTiles_AxB 的 A 是 x 跨度）。
+- `systems/ModelBuildingSystem.js`：完整建築依材質合併成全村共用 mesh；切開時改用 clipping plane（平整切口、背面塗切口色），每零件一個 Rapier 方塊碰撞體，切下的一側依碰撞體中心分群成複合剛體。模型載入失敗時（`main.js`）自動改用方塊版 `BuildingSystem`，兩者介面相同。
 - headless 軟體渲染（SwiftShader）約 5–15 FPS，合成的滑動事件速度會被幀率限制；自動測試時把 `__config.slash.minSpeed` 調低。
