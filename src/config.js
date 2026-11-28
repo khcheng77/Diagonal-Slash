@@ -415,6 +415,7 @@ export const config = {
   // 設定的預設值（玩家在暫停選單調整後會存起來）
   defaultSettings: {
     volume: 0.8, // 0..1，乘上 audio.masterVolume
+    musicVolume: 0.7, // 0..1，背景音樂（再乘上 volume 與 audio.music.volume）
     muted: false,
     showFps: true,
   },
@@ -422,6 +423,15 @@ export const config = {
   audio: {
     masterVolume: 0.55,
     minInterval: 0.035, // 同一種音效的最短間隔（秒），避免疊太多
+    // 背景音樂（循環播放）；音檔原本很大聲，壓在音效底下
+    music: {
+      enabled: true,
+      url: 'assets/music/steel_against_the_sky.mp3',
+      volume: 0.32,
+      fadeIn: 2.5, // 開始播放時的淡入秒數
+      duckFactor: 0.35, // 暫停選單開著時的音量比例
+      duckFade: 0.4,
+    },
   },
 
   // 精英怪：可套用在任何一般種類上。體型大、血厚、經驗多，讓傷害成長有意義（需要多刀）

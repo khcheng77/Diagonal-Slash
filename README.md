@@ -47,7 +47,7 @@ npm run dev
 | 食人魔 | Lv4 | 大隻血厚；出手前會發紅光蓄力，可趁機退開或先砍死 |
 | Boss：惡魔領主 | Lv3、6、9… | 地面出現紅色警示圈後重踏，會召喚小兵 |
 
-任何一般敵人都可能是精英（Lv3 起，體型更大、血更厚）。音效全部即時合成，第一次點擊畫面後開始播放。
+任何一般敵人都可能是精英（Lv3 起，體型更大、血更厚）。音效全部即時合成；背景音樂〈Steel Against the Sky〉循環播放。第一次點擊畫面後開始播放，暫停選單可分別調整音量與音樂。
 
 地圖約 1.2 km 見方，有起伏的丘陵、森林與石頭，走到哪裡就載入到哪裡。出生點北邊是晨風村（13 棟房子、石塔與商店）；東北方約 290m 有松林村、西南方約 280m 有河谷村。遠方的村莊會以淡淡的剪影出現在地平線上，走近才變成完整、可以斬斷的模型。樹也可以一刀兩段：橫砍會留下樹樁、上半截往前倒下；直劈會把整棵樹縱向剖開往兩側倒。Lv5 起可以一刀把建築切成兩半，切下的上半部會沿切面滑落、倒下並揚起煙塵。
 
@@ -57,4 +57,5 @@ npm run dev
 
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
 - 主角與同伴：[RPG Characters](https://quaternius.com/packs/rpgcharacters.html) by Quaternius（CC0）。主角＝Warrior、大劍戰士＝Warrior（鋼灰色、大劍）、盜賊＝Rogue、巫師＝Wizard、神官＝Cleric、勇者＝Monk（金色）。
+- 背景音樂：〈Steel Against the Sky〉（使用者提供）。
 - 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon。

@@ -76,6 +76,7 @@ export function loadSettings() {
   const def = config.defaultSettings;
   return {
     volume: isNum(d.volume) ? Math.min(Math.max(d.volume, 0), 1) : def.volume,
+    musicVolume: isNum(d.musicVolume) ? Math.min(Math.max(d.musicVolume, 0), 1) : def.musicVolume,
     muted: typeof d.muted === 'boolean' ? d.muted : def.muted,
     showFps: typeof d.showFps === 'boolean' ? d.showFps : def.showFps,
   };

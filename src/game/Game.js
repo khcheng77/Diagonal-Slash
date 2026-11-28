@@ -246,7 +246,7 @@ export class Game {
 
   applySettings(settings, persist) {
     this.settings = { ...settings };
-    this.sfx.setVolume(settings.volume, settings.muted);
+    this.sfx.setVolume(settings.volume, settings.muted, settings.musicVolume);
     this.fps.setVisible(settings.showFps);
     this.pauseMenu.setSettings(settings);
     if (persist) saveSettings(this.settings);
@@ -257,6 +257,7 @@ export class Game {
     this.paused = true;
     this.loop.stop();
     this.saveNow();
+    this.sfx.setDucked(true);
     this.pauseMenu.open({ level: this.progression.level, kills: this.combat.kills, playTime: this.playTime });
   }
 
@@ -264,6 +265,7 @@ export class Game {
     if (!this.paused) return;
     this.paused = false;
     this.pauseMenu.close();
+    this.sfx.setDucked(false);
     this.input.keyboard.down.clear(); // 暫停期間放開的按鍵不要卡住
     this.loop.start();
   }

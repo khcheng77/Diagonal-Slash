@@ -2,8 +2,10 @@ import { config } from '../config.js';
 
 /**
  * 合成音效：全部用 Web Audio 即時產生（噪聲＋振盪器），不需要任何音檔。
+ * 背景音樂是唯一的音檔（config.audio.music），用 <audio> 串流播放、接進同一個 AudioContext，
+ * 有自己的音量（手機 Safari 不理會 audio.volume，所以一律用 GainNode 控制）。
  * AudioContext 在第一次觸控／按鍵時才建立，避免瀏覽器自動播放政策的警告；
- * 在那之前 play() 不會有任何動作。
+ * 在那之前 play() 不會有任何動作，音樂也從那時才開始。
  */
 export class Sfx {
   constructor() {
@@ -12,7 +14,17 @@ export class Sfx {
     this.noise = null;
     this._last = new Map();
     this.volume = 1; // 玩家設定的音量 0..1（乘上 config.audio.masterVolume）
+    this.musicVolume = 1; // 玩家設定的音樂音量 0..1（再乘上 volume 與 config.audio.music.volume）
     this.muted = false;
+    this.ducked = false; // 暫停選單開著時把音樂壓低
+    this.musicEl = null;
+    this.musicGain = null;
+    // 切到背景時停掉音樂（遊戲本身也會暫停），回來再繼續
+    document.addEventListener('visibilitychange', () => {
+      if (!this.musicEl) return;
+      if (document.hidden) this.musicEl.pause();
+      else this._playMusic();
+    });
     const unlock = () => {
       this.unlock();
       window.removeEventListener('pointerdown', unlock);
@@ -35,17 +47,64 @@ export class Sfx {
     this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this._startMusic();
   }
 
-  /** 設定音量（0..1）與靜音；AudioContext 尚未建立時先記下，建立時套用 */
-  setVolume(volume, muted = this.muted) {
+  /** 建立背景音樂（循環播放、淡入）；載入失敗就安靜地沒有音樂 */
+  _startMusic() {
+    const m = config.audio.music;
+    if (!m.enabled || this.musicEl) return;
+    try {
+      const el = new Audio();
+      el.src = m.url;
+      el.loop = true;
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      el.addEventListener('error', () => console.warn('背景音樂載入失敗：', m.url));
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0;
+      this.ctx.createMediaElementSource(el).connect(this.musicGain);
+      this.musicGain.connect(this.ctx.destination);
+      this.musicEl = el;
+      this._applyVolume(m.fadeIn);
+      if (!document.hidden) this._playMusic();
+    } catch (err) {
+      console.warn('背景音樂無法播放：', err);
+    }
+  }
+
+  _playMusic() {
+    this.ctx?.resume();
+    this.musicEl?.play().catch(() => {
+      /* 尚未允許播放（例如還沒有使用者操作）：下次操作時再試 */
+    });
+  }
+
+  /** 設定音量（0..1）、音樂音量與靜音；AudioContext 尚未建立時先記下，建立時套用 */
+  setVolume(volume, muted = this.muted, musicVolume = this.musicVolume) {
     this.volume = volume;
     this.muted = muted;
+    this.musicVolume = musicVolume;
     this._applyVolume();
   }
 
-  _applyVolume() {
+  /** 暫停選單開著時壓低音樂 */
+  setDucked(ducked) {
+    this.ducked = ducked;
+    this._applyVolume(config.audio.music.duckFade);
+  }
+
+  _applyVolume(fade = 0.15) {
     if (this.master) this.master.gain.value = this.muted ? 0 : config.audio.masterVolume * this.volume;
+    if (this.musicGain) {
+      const m = config.audio.music;
+      const target = this.muted ? 0 : m.volume * this.volume * this.musicVolume * (this.ducked ? m.duckFactor : 1);
+      const g = this.musicGain.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(target, now + fade);
+    }
   }
 
   /** 播放音效；同名音效在 minInterval 內不重複播放 */

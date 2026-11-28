@@ -1,5 +1,5 @@
 /**
- * 暫停按鈕（右上角）與暫停選單：繼續、音量／靜音、顯示 FPS、操作說明、重新開始。
+ * 暫停按鈕（右上角）與暫停選單：繼續、音量／音樂音量／靜音、顯示 FPS、操作說明、重新開始。
  * 選單蓋在畫面上方並攔下所有指標事件，暫停時不會誤觸斬擊或搖桿。
  */
 export class PauseMenu {
@@ -38,6 +38,11 @@ export class PauseMenu {
             <input type="range" min="0" max="100" step="1" data-setting="volume" />
             <span class="pause-value" data-value="volume"></span>
           </label>
+          <label class="pause-row">
+            <span>音樂</span>
+            <input type="range" min="0" max="100" step="1" data-setting="musicVolume" />
+            <span class="pause-value" data-value="musicVolume"></span>
+          </label>
           <label class="pause-row pause-check">
             <input type="checkbox" data-setting="muted" /><span>靜音</span>
           </label>
@@ -68,8 +73,10 @@ export class PauseMenu {
       if (e.target === this.overlay) this.handlers.onResume();
     });
 
-    const volume = this.overlay.querySelector('[data-setting="volume"]');
-    volume.addEventListener('input', () => this._change({ volume: Number(volume.value) / 100 }));
+    for (const key of ['volume', 'musicVolume']) {
+      const slider = this.overlay.querySelector(`[data-setting="${key}"]`);
+      slider.addEventListener('input', () => this._change({ [key]: Number(slider.value) / 100 }));
+    }
     for (const key of ['muted', 'showFps']) {
       const box = this.overlay.querySelector(`[data-setting="${key}"]`);
       box.addEventListener('change', () => this._change({ [key]: box.checked }));
@@ -80,8 +87,10 @@ export class PauseMenu {
   setSettings(settings) {
     this.settings = { ...settings };
     const q = (s) => this.overlay.querySelector(s);
-    q('[data-setting="volume"]').value = String(Math.round(settings.volume * 100));
-    q('[data-value="volume"]').textContent = `${Math.round(settings.volume * 100)}%`;
+    for (const key of ['volume', 'musicVolume']) {
+      q(`[data-setting="${key}"]`).value = String(Math.round(settings[key] * 100));
+      q(`[data-value="${key}"]`).textContent = `${Math.round(settings[key] * 100)}%`;
+    }
     q('[data-setting="muted"]').checked = settings.muted;
     q('[data-setting="showFps"]').checked = settings.showFps;
   }
