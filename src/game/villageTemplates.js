@@ -107,5 +107,7 @@ export const villageTemplates = {
   cottage: () => house({ w: 4, l: 6, stories: 2, ground: 'UnevenBrick', upper: 'Plaster', chimney: true }),
   longhouse: () => house({ w: 6, l: 8, stories: 1, ground: 'Plaster', chimney: true }),
   shed: () => house({ w: 4, l: 4, stories: 1, ground: 'Plaster' }),
+  // 商店小屋（不可破壞）：石造一樓、煙囪
+  shop: () => house({ w: 4, l: 4, stories: 1, ground: 'UnevenBrick', chimney: true }),
   tower: () => tower({ stories: 3 }),
 };

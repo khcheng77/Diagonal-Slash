@@ -46,15 +46,17 @@ export class ModelBuildingSystem {
     return this.physics !== null;
   }
 
+  /** 可以被斬擊的部分（不含商店小屋） */
   get standing() {
-    return this.groups.filter((g) => g.colliders.length > 0);
+    return this.groups.filter((g) => g.colliders.length > 0 && !g.indestructible);
   }
 
   // ---------- 建立 ----------
 
   _build() {
     const v = config.villageModels;
-    for (const place of v.layout) {
+    const shops = config.shop.locations.map((s) => ({ ...s, type: 'shop', indestructible: true }));
+    for (const place of [...v.layout, ...shops]) {
       const template = villageTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const buildingRot = THREE.MathUtils.degToRad(place.rot ?? 0);
@@ -86,6 +88,7 @@ export class ModelBuildingSystem {
 
       const group = {
         type: place.type,
+        indestructible: !!place.indestructible, // 商店小屋：不能被斬斷
         geometries, // 材質 → 世界座標合併幾何體（不論被切幾次都共用）
         colliders,
         planes: [], // 保留這些平面的正側
@@ -237,7 +240,7 @@ export class ModelBuildingSystem {
    * @returns {boolean} 是否真的切開
    */
   cut(group, plane) {
-    if (!this.ready || group.cuts >= config.villageModels.maxCutsPerBuilding) return false;
+    if (!this.ready || group.indestructible || group.cuts >= config.villageModels.maxCutsPerBuilding) return false;
     const cfg = config.building;
     const front = [];
     const back = [];

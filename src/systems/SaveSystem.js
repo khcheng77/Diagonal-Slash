@@ -28,7 +28,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /**
  * 讀取遊戲進度；無效時回傳 null
- * @returns {{level:number, xp:number, totalXp:number, kills:number, playTime:number, x:number, z:number} | null}
+ * @returns {{gold:number, companions:Object<string, number>, level:number, xp:number, totalXp:number, kills:number, playTime:number, x:number, z:number} | null}
  */
 export function loadProgress() {
   const d = read(config.save.progressKey);
@@ -36,7 +36,16 @@ export function loadProgress() {
   const fields = ['level', 'xp', 'totalXp', 'kills', 'playTime', 'x', 'z'];
   if (!fields.every((f) => isNum(d[f]))) return null;
   const b = config.world.playBounds;
+  // 金幣與同伴是後來加的欄位：舊存檔沒有就用預設值（不需要升版本）
+  const companions = {};
+  if (d.companions && typeof d.companions === 'object') {
+    for (const [k, lv] of Object.entries(d.companions)) {
+      if (config.companions.types[k] && isNum(lv) && lv >= 1) companions[k] = Math.min(Math.floor(lv), config.companions.maxLevel);
+    }
+  }
   return {
+    gold: isNum(d.gold) ? Math.max(0, Math.floor(d.gold)) : 0,
+    companions,
     level: Math.min(Math.max(Math.floor(d.level), 1), config.progression.maxLevel),
     xp: Math.max(0, d.xp),
     totalXp: Math.max(0, d.totalXp),

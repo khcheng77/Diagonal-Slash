@@ -66,7 +66,13 @@ export class CombatSystem {
   getSlashStats() {
     const stats = this.progression.slashStats();
     stats.maxLength *= Math.min(window.innerWidth, window.innerHeight);
+    stats.damage *= this.damageMultiplier(); // 同伴（勇者）光環等加成
     return stats;
+  }
+
+  /** 玩家斬擊傷害的額外倍率（由 Game 注入，例如勇者光環） */
+  damageMultiplier() {
+    return 1;
   }
 
   /** 在 renderer.render 之後呼叫：此時鏡頭與怪物的矩陣都是這一幀的。 */
@@ -208,17 +214,37 @@ export class CombatSystem {
 
   _strike(monster, seg, damage) {
     const killed = monster.hit(damage, this.player.position.x, this.player.position.z);
-    if (killed) {
-      const plane = this._cutPlane(seg, monster);
-      if (plane) {
-        if (monster.anim) this.slices.sliceAnimated(monster.anim, monster.velocity, plane, monster.elite ? monster.material.color : null);
-        else this.slices.slice(monster.mesh, plane, monster.velocity, monster.material.color);
-      }
-      this.spawner.remove(monster);
-      this.kills++;
-      this.onKill?.(monster);
-    }
+    if (killed) this._kill(monster, this._cutPlane(seg, monster));
     this.onHit?.(killed, monster);
+  }
+
+  /** 怪物死亡：切成兩半、移除、計數、通知（玩家與同伴共用） */
+  _kill(monster, plane) {
+    if (plane) {
+      if (monster.anim) this.slices.sliceAnimated(monster.anim, monster.velocity, plane, monster.elite ? monster.material.color : null);
+      else this.slices.slice(monster.mesh, plane, monster.velocity, monster.material.color);
+    }
+    this.spawner.remove(monster);
+    this.kills++;
+    this.onKill?.(monster);
+  }
+
+  /**
+   * 同伴造成的傷害（不觸發命中停頓）。死亡時沿給定法線、穿過怪物中心的平面切開。
+   * @param {THREE.Vector3} from 攻擊來源（決定擊退方向）
+   * @param {THREE.Vector3} cutNormal 切割平面法線（單位向量）
+   * @returns {boolean} 是否殺死
+   */
+  damageMonster(monster, damage, from, cutNormal) {
+    if (!monster.alive) return false;
+    const killed = monster.hit(damage, from.x, from.z);
+    if (killed) {
+      monster.mesh.updateMatrixWorld(true);
+      monster.localBox.getCenter(_center).applyMatrix4(monster.mesh.matrixWorld);
+      this._kill(monster, new THREE.Plane().setFromNormalAndCoplanarPoint(cutNormal, _center));
+    }
+    this.onAllyHit?.(killed, monster);
+    return killed;
   }
 
   /** 怪物包圍盒投影到螢幕的矩形 [minX, minY, maxX, maxY]（CSS px）；在鏡頭後方則回傳 null。 */

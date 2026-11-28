@@ -29,6 +29,12 @@ import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
 import { BossBar } from '../ui/BossBar.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
+import { ShopMenu } from '../ui/ShopMenu.js';
+import { GoldPopups } from '../ui/GoldPopups.js';
+import { Compass } from '../ui/Compass.js';
+import { Economy } from '../systems/Economy.js';
+import { ShopSystem } from '../systems/ShopSystem.js';
+import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 /** 遊戲主體：建立渲染器、場景、實體與系統，並串起遊戲迴圈。 */
@@ -102,6 +108,28 @@ export class Game {
     this.banner = new Banner();
     this.bossBar = new BossBar();
 
+    // 金幣、商店、同伴
+    this.economy = new Economy();
+    this.goldPopups = new GoldPopups();
+    this.compass = new Compass();
+    this.companions = new CompanionSystem({
+      scene: this.scene,
+      player: this.player,
+      spawner: this.spawner,
+      combat: this.combat,
+      progression: this.progression,
+      dust: this.dust,
+      sfx: this.sfx,
+    });
+    this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
+    this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
+    this.shops = new ShopSystem(this.scene, () => this.openShop());
+    this.shopMenu = new ShopMenu({
+      onBuy: (kind) => this.buyCompanion(kind),
+      onClose: () => this.closeShop(),
+      describe: (kind, level) => this.describeCompanion(kind, level),
+    });
+
     // 存檔與暫停
     this.playTime = 0;
     this._autosaveTimer = config.save.autosaveInterval;
@@ -169,6 +197,8 @@ export class Game {
     this.playTime = p.playTime;
     this.player.position.set(p.x, 0, p.z);
     this.player.prevPosition.copy(this.player.position);
+    this.economy.gold = p.gold;
+    this.companions.restore(p.companions);
     return true;
   }
 
@@ -181,6 +211,8 @@ export class Game {
       totalXp: prog.totalXp,
       kills: this.combat.kills,
       playTime: this.playTime,
+      gold: this.economy.gold,
+      companions: this.companions.levels,
       x: this.player.position.x,
       z: this.player.position.z,
     });
@@ -220,10 +252,73 @@ export class Game {
     this.loop.start();
   }
 
+  // ---------- 商店 ----------
+
+  openShop() {
+    if (this.paused) return;
+    this.paused = true;
+    this.loop.stop();
+    this.saveNow();
+    this.sfx.play('shop');
+    this.shopMenu.open(this._shopState());
+  }
+
+  closeShop() {
+    if (!this.shopMenu.isOpen) return;
+    this.shopMenu.close();
+    this.paused = false;
+    this.input.keyboard.down.clear();
+    this.loop.start();
+  }
+
+  _shopState() {
+    return {
+      gold: this.economy.gold,
+      items: Object.keys(config.companions.types).map((kind) => ({
+        kind,
+        level: this.companions.levelOf(kind),
+        price: this.companions.priceOf(kind),
+      })),
+    };
+  }
+
+  buyCompanion(kind) {
+    const price = this.companions.priceOf(kind);
+    if (price == null || !this.economy.spend(price)) {
+      this.sfx.play('denied');
+      return;
+    }
+    const level = this.companions.hireOrUpgrade(kind);
+    this.sfx.play('buy');
+    this.saveNow();
+    this.shopMenu.render(this._shopState());
+    const name = config.companions.types[kind].name;
+    this.banner.show(level === 1 ? `${name} 加入隊伍！` : `${name} 升到 Lv ${level}`);
+  }
+
+  /** 商店裡顯示的能力說明（某職業在某等級） */
+  describeCompanion(kind, level) {
+    const c = config.companions;
+    const def = c.types[kind];
+    const mult = 1 + c.levelBonus * (level - 1);
+    const dmg = (this.progression.slashStats().damage * (def.damageRatio ?? 0) * mult).toFixed(1);
+    switch (kind) {
+      case 'wizard':
+        return `火球傷害 ${dmg}（爆炸範圍 ${def.blastRadius}m）`;
+      case 'priest':
+        return `每秒回血 ${(def.regenPerSecond * mult).toFixed(1)}，每 ${def.healInterval} 秒治療 ${Math.round(def.healFraction * mult * 100)}%`;
+      case 'hero':
+        return `攻擊力 ${dmg}，你的斬擊傷害 +${Math.round(def.auraDamage * mult * 100)}%`;
+      default:
+        return `攻擊力 ${dmg}`;
+    }
+  }
+
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
-      if (this.paused) this.resume();
+      if (this.shopMenu?.isOpen) this.closeShop();
+      else if (this.paused) this.resume();
       else this.pause();
     });
     // 切到別的分頁或 App：自動暫停並存檔
@@ -285,6 +380,11 @@ export class Game {
     this.director.fixedUpdate(dt);
     if (this.player.hp <= 0) this.onPlayerDeath();
 
+    this.shops.fixedUpdate(dt, this.player);
+    this.companions.fixedUpdate(dt, (pos, r) => {
+      this.buildings.resolveCircle(pos, r);
+      this.chunks.resolveCircle(pos, r);
+    });
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
   }
@@ -333,6 +433,11 @@ export class Game {
 
   onKill(monster) {
     if (monster.isBoss) this.director.onBossKilled(monster);
+    const gold = this.economy.goldFor(monster, this.progression.level);
+    if (gold > 0) {
+      this.economy.add(gold);
+      this.goldPopups.show(monster.position.clone().setY(monster.position.y + 1.8 * monster.size), gold);
+    }
     const gained = this.progression.addXp(monster.xp);
     if (gained > 0) this.onLevelUp(gained);
     if (gained > 0 || monster.isBoss) this.saveNow();
@@ -383,6 +488,8 @@ export class Game {
     this.slices.render(alpha);
     this.buildings.render(alpha);
     this.projectiles.render(alpha);
+    this.companions.render(alpha);
+    this.shops.render(frameDt);
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
@@ -396,6 +503,8 @@ export class Game {
     this.combat.update();
     this.trail.render();
 
+    this.goldPopups.update(frameDt, this.camera);
+    this.compass.update(this.shops.nearest(this.player.position));
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({
@@ -406,6 +515,7 @@ export class Game {
       xpToNext: prog.xpToNext(),
       maxLevel: prog.isMaxLevel,
       kills: this.combat.kills,
+      gold: this.economy.gold,
       hurt: this.player.flashTimer > 0,
     });
     const boss = this.spawner.boss;

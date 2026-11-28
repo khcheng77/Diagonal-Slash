@@ -60,10 +60,12 @@ export class BuildingSystem {
   _buildVillage() {
     const v = config.village;
     const palette = { ...v.colors, window: WINDOW_COLOR };
-    for (const place of v.layout) {
+    const shops = config.shop.locations.map((s) => ({ ...s, type: 'shed', indestructible: true }));
+    for (const place of [...v.layout, ...shops]) {
       const template = buildingTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const group = this._newGroup(false);
+      group.indestructible = !!place.indestructible;
       const rot = place.rot === 90;
       for (const raw of template()) {
         const x = rot ? raw.z : raw.x;
@@ -164,7 +166,7 @@ export class BuildingSystem {
 
   /** 可以被斬擊的群組（還站著的建築／廢墟） */
   get standing() {
-    return this.groups.filter((g) => g.blocks.length > 0);
+    return this.groups.filter((g) => g.blocks.length > 0 && !g.indestructible);
   }
 
   /**
@@ -173,7 +175,7 @@ export class BuildingSystem {
    * @returns {boolean} 是否真的切開
    */
   cut(group, plane) {
-    if (!this.ready || group.dynamic) return false;
+    if (!this.ready || group.dynamic || group.indestructible) return false;
     const cfg = config.building;
     const front = [];
     const back = [];

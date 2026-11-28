@@ -158,6 +158,27 @@ const SOUNDS = {
     s.hiss(t, { type: 'lowpass', f0: 1400, f1: 250, dur: 0.45, gain: 0.4 });
     s.tone(t, { f0: 90, f1: 45, dur: 0.3, gain: 0.35 });
   },
+  // 商店與同伴
+  shop: (s, t) => {
+    [880, 1320].forEach((f, i) => s.tone(t + i * 0.12, { type: 'triangle', f0: f, dur: 0.35, gain: 0.15 }));
+  },
+  buy: (s, t) => {
+    [1047, 1319, 1568].forEach((f, i) => s.tone(t + i * 0.06, { type: 'square', f0: f, dur: 0.12, gain: 0.06 }));
+  },
+  denied: (s, t) => s.tone(t, { type: 'square', f0: 220, f1: 180, dur: 0.18, gain: 0.08 }),
+  cleave: (s, t) => {
+    s.hiss(t, { f0: 500, f1: 2200, q: 1.2, dur: 0.2, gain: 0.25, attack: 0.02 });
+    s.tone(t, { f0: 160, f1: 70, dur: 0.12, gain: 0.2 });
+  },
+  stab: (s, t) => s.hiss(t, { type: 'highpass', f0: 2500, dur: 0.06, gain: 0.18 }),
+  fire: (s, t) => s.hiss(t, { f0: 400, f1: 1400, q: 0.8, dur: 0.25, gain: 0.2, attack: 0.03 }),
+  blast: (s, t) => {
+    s.hiss(t, { type: 'lowpass', f0: 1800, f1: 300, dur: 0.35, gain: 0.3 });
+    s.tone(t, { f0: 110, f1: 45, dur: 0.25, gain: 0.25 });
+  },
+  heal: (s, t) => {
+    [659, 880, 1175].forEach((f, i) => s.tone(t + i * 0.07, { f0: f, dur: 0.4, gain: 0.12 }));
+  },
   // 等級不足砍不動
   dull: (s, t) => {
     s.tone(t, { f0: 320, f1: 260, dur: 0.1, gain: 0.25 });

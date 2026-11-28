@@ -1,5 +1,12 @@
 // 所有可調數值集中在這裡。程式碼中不要寫魔術數字。
 
+// 商店小屋位置（不可破壞）。地形會在這些位置自動整平（見 terrain.flatZones）
+const SHOP_LOCATIONS = [
+  { x: 14, z: -32, rot: 0 }, // 村莊北側
+  { x: 96, z: 72, rot: 90 }, // 東南方的丘陵
+  { x: -128, z: -118, rot: 0 }, // 西北方的森林
+];
+
 export const config = {
   render: {
     maxPixelRatio: 2, // 手機效能：devicePixelRatio 上限
@@ -45,6 +52,7 @@ export const config = {
     flatZones: [
       { x: 0, z: 0, radius: 14, falloff: 22 },
       { x: 0, z: -18, radius: 26, falloff: 24 },
+      ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
     ],
     colors: {
       grassLow: '#5f8a42',
@@ -232,6 +240,100 @@ export const config = {
     maxActive: 24,
     color: '#6b4a2b',
     tipColor: '#c9ccd1',
+  },
+
+  // 金幣：殺怪直接入帳
+  economy: {
+    goldPerEnemy: { goblin: 5, runner: 4, archer: 6, brute: 15 },
+    eliteMultiplier: 3,
+    bossGoldBase: 120,
+    bossGoldPerLevel: 20,
+    popupDuration: 0.9, // 「+N」浮字顯示時間（秒）
+  },
+
+  shop: {
+    locations: SHOP_LOCATIONS,
+    triggerRadius: 1.8, // 走到門口這個距離內就進入商店
+    doorOffset: 3.2, // 觸發點在小屋正面前方多遠（公尺）
+    markerHeight: 7.5, // 屋頂上金幣標記的高度
+    markerSize: 0.8,
+    markerColor: '#ffd34d',
+    compassHideDistance: 14, // 離商店這麼近時隱藏指引箭頭
+  },
+
+  // 同伴：每種職業雇用一位，之後可以升級（最高 maxLevel）
+  // 攻擊力 = 玩家目前的斬擊傷害 × damageRatio × (1 + levelBonus × (等級 - 1))
+  companions: {
+    maxLevel: 5,
+    upgradeCostFactor: 0.75, // 升級價格 = 雇用價格 × 此值 × 目前等級
+    levelBonus: 0.25,
+    followDistance: 2.6, // 待命時圍在玩家身邊的距離
+    aggroRange: 11, // 以玩家為中心，這個範圍內的敵人才會被同伴攻擊
+    leashDistance: 16, // 離玩家太遠就回來
+    teleportDistance: 40, // 卡住太遠直接傳回玩家身邊
+    types: {
+      warrior: {
+        name: '大劍戰士',
+        role: '衝向敵人，大劍橫掃前方，一次打中多隻',
+        price: 120,
+        color: '#8a5a3a',
+        speed: 5,
+        attackRange: 2.2,
+        cooldown: 1.4,
+        damageRatio: 1.2,
+        cleaveRadius: 2.6, // 橫掃範圍
+        cleaveAngle: 2.2, // 橫掃角度（弧度）
+      },
+      rogue: {
+        name: '盜賊',
+        role: '動作很快，連續刺擊單一目標，優先處理弓手',
+        price: 100,
+        color: '#3d3d4a',
+        speed: 7,
+        attackRange: 1.5,
+        cooldown: 0.55,
+        damageRatio: 0.5,
+      },
+      wizard: {
+        name: '巫師',
+        role: '待在你身邊，朝遠處的敵人丟火球，範圍爆炸',
+        price: 200,
+        color: '#4a3a9a',
+        speed: 5,
+        attackRange: 12,
+        cooldown: 2.4,
+        damageRatio: 1.0,
+        fireballSpeed: 13,
+        blastRadius: 2.4,
+      },
+      priest: {
+        name: '神官',
+        role: '持續幫你回血，每隔一段時間大量治療',
+        price: 180,
+        color: '#e8e2cf',
+        speed: 5,
+        regenPerSecond: 1.2, // 每秒回血（乘上等級加成）
+        healInterval: 10,
+        healFraction: 0.2, // 大量治療：最大血量的比例（乘上等級加成）
+      },
+      hero: {
+        name: '勇者',
+        role: '強力近戰，並讓你的斬擊傷害提高',
+        price: 500,
+        color: '#d9b23a',
+        speed: 6,
+        attackRange: 2.3,
+        cooldown: 1.1,
+        damageRatio: 1.5,
+        auraDamage: 0.2, // 玩家斬擊傷害加成（乘上等級加成）
+      },
+    },
+    fireball: {
+      color: '#ff8a2a',
+      size: 0.35,
+      maxActive: 12,
+      lifetime: 2,
+    },
   },
 
   save: {
