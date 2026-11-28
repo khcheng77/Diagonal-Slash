@@ -131,7 +131,7 @@ export class ModelBuildingSystem {
         mat.userData.fadeAdded = true;
       }
       const mesh = new THREE.Mesh(mergeSimple(list), mat);
-      mesh.castShadow = !mat.transparent;
+      mesh.castShadow = mat.userData.castShadow;
       mesh.receiveShadow = true;
       mesh.name = `village-${mat.name}`;
       this.scene.add(mesh);
@@ -212,7 +212,7 @@ export class ModelBuildingSystem {
     for (const [base, geo] of group.geometries) {
       const mat = this._clipMaterial(base, planes, fading);
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = !base.transparent;
+      mesh.castShadow = base.userData.castShadow;
       mesh.receiveShadow = true;
       object.add(mesh);
       materials.push(mat);

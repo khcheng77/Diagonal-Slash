@@ -51,7 +51,7 @@ export const config = {
     // 平地區（出生點、村莊）：半徑內完全平坦，再往外 falloff 公尺內漸漸接回地形
     flatZones: [
       { x: 0, z: 0, radius: 14, falloff: 22 },
-      { x: 0, z: -18, radius: 26, falloff: 24 },
+      { x: -2, z: -24, radius: 36, falloff: 24 }, // 村莊（13 棟房子＋商店）
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
     ],
     colors: {
@@ -513,7 +513,7 @@ export const config = {
     // 材質名稱 → 底色貼圖（public/assets/village/textures/*.jpg）與切口顏色
     materials: {
       MI_WoodTrim: { texture: 'woodtrim', cap: '#6e4a2c' },
-      MI_WoodTrim_Wear: { texture: 'woodtrim', cap: '#6e4a2c' },
+      MI_WoodTrim_Wear: { texture: 'woodtrim', cap: '#6e4a2c', castShadow: false }, // 窗框：三角形多、陰影不明顯
       MI_Plaster: { texture: 'plaster', cap: '#d8c9a6' },
       MI_RockTrim: { texture: 'rocktrim', cap: '#8d8780' },
       MI_Brick: { texture: 'brick', cap: '#8d8780' },
@@ -521,18 +521,27 @@ export const config = {
       MI_RedBrick: { color: '#9c5a44', cap: '#8a4a36' },
       MI_RoundTiles: { texture: 'roundtiles', cap: '#7a3524' },
       MI_MetalOrnaments: { texture: 'metal', cap: '#555a60' },
-      MI_WindowGlass: { color: '#cfe3f2', opacity: 0.35, cap: '#cfe3f2' },
+      MI_WindowGlass: { color: '#cfe3f2', opacity: 0.35, cap: '#cfe3f2', castShadow: false },
     },
     defaultCap: '#9c8f7a',
     gridSize: 2, // 牆面模組寬度（公尺）
     storyHeight: 3.12, // 一層樓高（牆面模組高度）
     // 建築擺放：type 對應 game/villageTemplates.js；rot 為 0 或 90（度）
+    // 房子之間至少留 3 公尺的巷道；全部落在村莊平地區內
     layout: [
       { type: 'cottage', x: -8, z: -15, rot: 0 },
       { type: 'longhouse', x: 7, z: -18, rot: 0 },
       { type: 'tower', x: -1, z: -29, rot: 0 },
       { type: 'shed', x: -14, z: -26, rot: 90 },
       { type: 'cottage', x: 15, z: -6, rot: 90 },
+      { type: 'townhouse', x: -20, z: -14, rot: 90 },
+      { type: 'smallCottage', x: -19, z: -37, rot: 0 },
+      { type: 'brickHouse', x: 22, z: -20, rot: 90 },
+      { type: 'townhouse', x: -8, z: -41, rot: 0 },
+      { type: 'cottage', x: 5, z: -41, rot: 0 },
+      { type: 'longhouse', x: -27, z: -27, rot: 90 },
+      { type: 'smallCottage', x: 24, z: -10, rot: 0 },
+      { type: 'brickHouse', x: 21, z: -41, rot: 0 },
     ],
     maxCutsPerBuilding: 3, // 同一棟最多被切幾次（每次切都會多一個 clipping plane）
     minColliderHalf: 0.06, // 很薄的零件（地板）碰撞盒的最小半厚度

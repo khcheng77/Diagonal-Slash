@@ -59,6 +59,7 @@ export async function loadVillageAssets() {
       mat.depthWrite = false;
     }
     mat.userData.capColor = new THREE.Color(def.cap ?? v.defaultCap);
+    mat.userData.castShadow = def.castShadow ?? !mat.transparent;
     materials.set(name, mat);
     return mat;
   };
