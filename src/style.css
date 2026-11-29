@@ -1068,3 +1068,30 @@ body {
     font-size: 10px;
   }
 }
+
+/* 商店：解散同伴（小按鈕，按第一次變紅色「確定？」） */
+.shop-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.pause-panel .shop-release {
+  width: 76px;
+  padding: 3px 0;
+  border: 1px solid rgba(107, 74, 43, 0.45);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #6b4a2b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pause-panel .shop-release.confirm {
+  border-color: #b3261e;
+  background: #e24a3b;
+  color: #fff;
+}

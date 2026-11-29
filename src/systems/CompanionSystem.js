@@ -136,6 +136,16 @@ export class CompanionSystem {
     }
   }
 
+  /** 解散（在商店）：離開隊伍，等級不保留；之後要重新雇用（從 Lv1 開始） */
+  release(kind) {
+    const m = this.members.get(kind);
+    if (!m) return false;
+    if (m.object.parent) this.scene.remove(m.object);
+    this.dust.burst(m.position.x, m.position.y + 0.3, m.position.z, 0.6, 12, 0.6);
+    this.members.delete(kind);
+    return true;
+  }
+
   /** 受到傷害；回傳是否真的扣血 */
   hurt(m, damage, fromX, fromZ, extraKnockback = 0) {
     if (!m || m.downed) return false;

@@ -226,6 +226,7 @@ export class Game {
       onClose: () => this.closeShop(),
       describe: (kind, level) => this.describeCompanion(kind, level),
       onBuyFood: (id) => this.buyFood(id),
+      onRelease: (kind) => this.releaseCompanion(kind),
     });
 
     // 存檔與暫停
@@ -433,6 +434,15 @@ export class Game {
     this.saveNow();
     this.shopMenu.render(this._shopState());
     this.banner.show(level === 1 ? `${name} 加入隊伍！` : `${name} 升到 Lv ${level}`);
+  }
+
+  /** 在商店解散同伴：離開隊伍（不退費），存檔 */
+  releaseCompanion(kind) {
+    if (!this.companions.release(kind)) return;
+    this.sfx.play('down');
+    this.saveNow();
+    this.shopMenu.render(this._shopState());
+    this.banner.show(`${config.companions.types[kind].name} 離開了隊伍`, ['再雇用要從 Lv1 開始']);
   }
 
   /** 買食物：能量直接加進糧袋 */

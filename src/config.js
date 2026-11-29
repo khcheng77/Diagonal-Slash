@@ -597,6 +597,7 @@ export const config = {
     downedLingerTime: 2.5, // 倒下後躺在原地多久才消失（秒）
     hurtFlashTime: 0.2,
     teleportDistance: 40, // 卡住太遠直接傳回玩家身邊
+    releaseConfirmTime: 3, // 商店裡「解散」要在幾秒內按第二次才算
     waterCheckInterval: 0.3, // 每隔幾秒檢查同伴與玩家之間是否隔著河（隔著就傳回玩家身邊）
     types: {
       warrior: {

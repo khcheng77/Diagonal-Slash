@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 
-/** 右上角的同伴血條；倒下的同伴變灰並標示「倒下」。只在數值改變時更新 DOM。 */
+/** 右上角的同伴血條；倒下的同伴變灰並標示「倒下」，解散的同伴移除。只在數值改變時更新 DOM。 */
 export class PartyPanel {
   constructor() {
     this.el = document.createElement('div');
@@ -11,6 +11,12 @@ export class PartyPanel {
 
   /** @param {import('../entities/Companion.js').Companion[]} members */
   update(members) {
+    // 解散的同伴：移除那一列
+    for (const [kind, row] of this.rows) {
+      if (members.some((m) => m.kind === kind)) continue;
+      row.el.remove();
+      this.rows.delete(kind);
+    }
     for (const m of members) {
       let row = this.rows.get(m.kind);
       if (!row) {

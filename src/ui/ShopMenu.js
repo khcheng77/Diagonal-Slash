@@ -11,9 +11,12 @@ export class ShopMenu {
    * @param {() => void} handlers.onClose
    * @param {(kind: string, level: number) => string} handlers.describe 某職業在某等級的能力說明
    * @param {(id: string) => void} handlers.onBuyFood 買食物
+   * @param {(kind: string) => void} handlers.onRelease 解散同伴
    */
-  constructor({ onBuy, onClose, describe, onBuyFood }) {
-    this.handlers = { onBuy, onClose, describe, onBuyFood };
+  constructor({ onBuy, onClose, describe, onBuyFood, onRelease }) {
+    this.handlers = { onBuy, onClose, describe, onBuyFood, onRelease };
+    this._confirmRelease = null; // 等待第二次確認的職業
+    this._confirmTimer = null;
     this.isOpen = false;
 
     this.overlay = document.createElement('div');
@@ -28,7 +31,7 @@ export class ShopMenu {
         <h3 class="shop-section">同伴</h3>
         <div class="shop-list shop-companions"></div>
         <button type="button" class="pause-primary" data-action="close">離開商店</button>
-        <p class="pause-note">同伴會自動跟著你戰鬥；攻擊力隨你的斬擊傷害成長。</p>
+        <p class="pause-note">同伴會自動跟著你戰鬥；攻擊力隨你的斬擊傷害成長。解散的同伴不退費，再雇用要從 Lv1 開始。</p>
       </div>
     `;
     document.body.appendChild(this.overlay);
@@ -46,6 +49,7 @@ export class ShopMenu {
    * @param {{gold:number, items:{kind:string, level:number, price:number|null, downed:boolean, revivePrice:number}[]}} state
    */
   render(state) {
+    this._lastState = state;
     this.goldEl.textContent = String(state.gold);
     this._renderFood(state);
     const max = config.companions.maxLevel;
@@ -81,10 +85,42 @@ export class ShopMenu {
           btn.disabled = state.gold < price;
           btn.addEventListener('click', () => this.handlers.onBuy(kind));
         }
-        row.appendChild(btn);
+        // 已雇用（包括倒下的）：可以解散；按兩次才算，避免誤觸
+        if (level > 0) {
+          const col = document.createElement('div');
+          col.className = 'shop-actions';
+          col.appendChild(btn);
+          const rel = document.createElement('button');
+          rel.type = 'button';
+          rel.className = 'shop-release';
+          const confirming = this._confirmRelease === kind;
+          rel.classList.toggle('confirm', confirming);
+          rel.textContent = confirming ? '確定？' : '解散';
+          rel.addEventListener('click', () => this._releaseClicked(kind, state));
+          col.appendChild(rel);
+          row.appendChild(col);
+        } else {
+          row.appendChild(btn);
+        }
         return row;
       }),
     );
+  }
+
+  /** 解散要按兩次：第一次變成「確定？」，3 秒內再按一次才解散 */
+  _releaseClicked(kind, state) {
+    clearTimeout(this._confirmTimer);
+    if (this._confirmRelease === kind) {
+      this._confirmRelease = null;
+      this.handlers.onRelease(kind);
+      return;
+    }
+    this._confirmRelease = kind;
+    this.render(state);
+    this._confirmTimer = setTimeout(() => {
+      this._confirmRelease = null;
+      if (this.isOpen) this.render(this._lastState);
+    }, config.companions.releaseConfirmTime * 1000);
   }
 
   /** 食物：糧袋存量、每秒消耗、各種食物 */
@@ -126,6 +162,8 @@ export class ShopMenu {
 
   close() {
     this.isOpen = false;
+    this._confirmRelease = null;
+    clearTimeout(this._confirmTimer);
     this.overlay.classList.remove('open');
   }
 }
