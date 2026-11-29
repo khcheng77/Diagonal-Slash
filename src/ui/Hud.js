@@ -10,6 +10,7 @@ export class Hud {
       <div class="hud-level"><span class="hud-level-label">Lv</span><span class="hud-level-num">1</span></div>
       <div class="bar hp"><div class="bar-fill"></div><div class="bar-text"></div></div>
       <div class="bar xp"><div class="bar-fill"></div><div class="bar-text"></div></div>
+      <div class="bar food"><div class="bar-fill"></div><div class="bar-text"></div></div>
       <div class="hud-row"><span class="hud-gold"><i class="coin"></i><b></b><em class="hud-debt"></em></span><span class="hud-kills"></span></div>
     `;
     document.body.appendChild(this.el);
@@ -18,6 +19,8 @@ export class Hud {
     this.hpText = this.el.querySelector('.hp .bar-text');
     this.xpFill = this.el.querySelector('.xp .bar-fill');
     this.xpText = this.el.querySelector('.xp .bar-text');
+    this.foodFill = this.el.querySelector('.food .bar-fill');
+    this.foodText = this.el.querySelector('.food .bar-text');
     this.killsEl = this.el.querySelector('.hud-kills');
     this.goldEl = this.el.querySelector('.hud-gold b');
     this.debtEl = this.el.querySelector('.hud-debt');
@@ -45,6 +48,12 @@ export class Hud {
     this._set('gold', s.gold ?? 0, (v) => (this.goldEl.textContent = String(v)));
     this._set('debt', s.debt ?? 0, (v) => (this.debtEl.textContent = v > 0 ? `欠 ${v}` : ''));
     this._set('hurt', s.hurt, (v) => this.el.classList.toggle('hurt', v));
+    if (s.foodMax) {
+      this._set('foodPct', Math.round((s.food / s.foodMax) * 1000) / 10, (v) => (this.foodFill.style.width = `${v}%`));
+      this._set('foodText', s.food <= 0 ? '糧食吃完了！快去商店' : `糧食 ${Math.ceil(s.food)}`, (v) => (this.foodText.textContent = v));
+      this._set('foodLow', s.food <= s.foodMax * s.foodLowFraction, (v) => this.el.classList.toggle('food-low', v));
+      this._set('starving', !!s.starving, (v) => this.el.classList.toggle('starving', v));
+    }
     this._set('healing', !!s.healing, (v) => this.el.classList.toggle('healing', v)); // 在教堂周邊回血中
   }
 

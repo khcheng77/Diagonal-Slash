@@ -150,6 +150,13 @@ export class CompanionSystem {
     return true;
   }
 
+  /** 餓肚子扣血（不擊退、不播音效）；扣到 0 就倒下 */
+  starve(m, amount) {
+    if (!m || m.downed) return;
+    m.hp = Math.max(0, m.hp - amount);
+    if (m.hp <= 0) this._setDowned(m, false);
+  }
+
   /** 全部回滿血（玩家升級時） */
   healAll() {
     for (const m of this.alive) m.hp = m.maxHp;

@@ -458,6 +458,25 @@ export const config = {
     lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
   },
 
+  // 食物：隊伍的糧食（能量）會隨時間消耗，人越多吃越快；吃完了又沒買，所有人每秒扣血。
+  // 在商店買（買了直接放進糧袋，能量加到 food 上，最多 max）
+  food: {
+    max: 200,
+    start: 100, // 新遊戲／舊存檔沒有這個欄位時
+    drainBase: 0.15, // 每秒消耗（只有玩家一個人時，200 能量約 22 分鐘）
+    drainPerCompanion: 0.06, // 每多一位站著的同伴，每秒多消耗這麼多（五位同伴時約 0.45/秒）
+    lowFraction: 0.2, // 低於這個比例時提醒「糧食快吃完了」
+    starveDamage: 2, // 吃完後玩家每秒扣血
+    companionStarveDamage: 2.5, // 吃完後每位同伴每秒扣血（可能會餓到倒下）
+    respawnFood: 30, // 倒下醒來時村民給的應急口糧（糧袋少於這個數才補到這裡）
+    items: [
+      { id: 'bread', name: '麵包', icon: '🍞', energy: 20, price: 12, note: '便宜、能量少' },
+      { id: 'cheese', name: '乳酪', icon: '🧀', energy: 45, price: 25, note: '份量適中' },
+      { id: 'roast', name: '烤雞腿', icon: '🍗', energy: 80, price: 42, note: '飽足感高' },
+      { id: 'ration', name: '旅行乾糧', icon: '🎒', energy: 140, price: 68, note: '最划算，適合遠行' },
+    ],
+  },
+
   // 教堂：不可破壞；周邊（以教堂為中心 healRadius 內）的玩家與同伴會持續回血，但怪物照樣可以攻擊
   chapel: {
     locations: CHAPEL_LOCATIONS,

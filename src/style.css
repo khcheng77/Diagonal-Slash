@@ -787,3 +787,65 @@ body {
 .hud.healing .bar.hp .bar-fill {
   filter: saturate(0.6) brightness(1.25) hue-rotate(80deg);
 }
+
+/* ---------- 食物 ---------- */
+.bar.food .bar-fill {
+  background: linear-gradient(90deg, #c77a2e, #f0b44a);
+}
+
+.bar.food {
+  height: 10px;
+}
+
+.hud .bar.food .bar-text {
+  font-size: 9px;
+  line-height: 10px;
+}
+
+/* 糧食快吃完：慢慢閃爍；吃完了（餓肚子）：血條外框發紅 */
+.hud.food-low .bar.food {
+  animation: food-low 1s ease-in-out infinite alternate;
+}
+
+@keyframes food-low {
+  from {
+    box-shadow: 0 0 0 rgba(255, 120, 60, 0);
+  }
+  to {
+    box-shadow: 0 0 8px 2px rgba(255, 120, 60, 0.9);
+  }
+}
+
+.hud.starving .bar.hp {
+  box-shadow: 0 0 10px 2px rgba(255, 60, 60, 0.85);
+}
+
+.shop-section {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  color: #6b4a2b;
+  text-align: left;
+}
+
+.shop-food-status {
+  margin-bottom: 8px;
+}
+
+.shop-food-status .bar.food {
+  height: 16px;
+}
+
+.shop-food-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #7a6a55;
+  text-align: left;
+}
+
+.shop-swatch.food-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: rgba(240, 180, 74, 0.25);
+}

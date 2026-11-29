@@ -47,6 +47,7 @@ export function loadProgress() {
   return {
     gold: isNum(d.gold) ? Math.max(0, Math.floor(d.gold)) : 0,
     debt: isNum(d.debt) ? Math.max(0, Math.floor(d.debt)) : 0, // 選填：欠下的修繕費
+    food: isNum(d.food) ? Math.min(Math.max(d.food, 0), config.food.max) : config.food.start, // 選填：糧食
     companions,
     downed,
     level: Math.min(Math.max(Math.floor(d.level), 1), config.progression.maxLevel),

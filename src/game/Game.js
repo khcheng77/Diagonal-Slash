@@ -38,6 +38,7 @@ import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { ChapelSystem } from '../systems/ChapelSystem.js';
+import { FoodSystem } from '../systems/FoodSystem.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
@@ -143,6 +144,13 @@ export class Game {
 
     // 金幣、商店、同伴
     this.economy = new Economy();
+    // 食物：人越多吃越快，吃完了所有人扣血
+    this.food = new FoodSystem();
+    this.food.onLow = () => this.banner.show('糧食快吃完了', ['到商店買食物（人越多吃越快）'], 'red');
+    this.food.onEmpty = () => {
+      this.banner.show('糧食吃完了！', ['所有人開始餓肚子扣血，快去商店買食物'], 'red');
+      this.sfx.play('denied');
+    };
     this.goldPopups = new GoldPopups();
     this.compass = new Compass([
       { key: 'shop', color: config.shop.markerColor },
@@ -178,6 +186,7 @@ export class Game {
       onBuy: (kind) => this.buyCompanion(kind),
       onClose: () => this.closeShop(),
       describe: (kind, level) => this.describeCompanion(kind, level),
+      onBuyFood: (id) => this.buyFood(id),
     });
 
     // 存檔與暫停
@@ -253,6 +262,7 @@ export class Game {
     this.player.prevPosition.copy(this.player.position);
     this.economy.gold = p.gold;
     this.economy.debt = p.debt ?? 0;
+    this.food.food = p.food ?? config.food.start;
     this.companions.restore(p.companions, p.downed);
     return true;
   }
@@ -270,6 +280,7 @@ export class Game {
       playTime: this.playTime,
       gold: this.economy.gold,
       debt: this.economy.debt,
+      food: this.food.food,
       companions: this.companions.levels,
       downed: this.companions.downedKinds,
       x: pos.x,
@@ -347,8 +358,10 @@ export class Game {
   }
 
   _shopState() {
+    const alive = this.companions.alive.length;
     return {
       gold: this.economy.gold,
+      food: { food: this.food.food, max: this.food.max, partySize: alive + 1, drain: this.food.drainRate(alive) },
       items: Object.keys(config.companions.types).map((kind) => ({
         kind,
         level: this.companions.levelOf(kind),
@@ -381,6 +394,19 @@ export class Game {
     this.saveNow();
     this.shopMenu.render(this._shopState());
     this.banner.show(level === 1 ? `${name} 加入隊伍！` : `${name} 升到 Lv ${level}`);
+  }
+
+  /** 買食物：能量直接加進糧袋 */
+  buyFood(id) {
+    const item = config.food.items.find((i) => i.id === id);
+    if (!item || this.food.food >= this.food.max - 0.5 || !this.economy.spend(item.price)) {
+      this.sfx.play('denied');
+      return;
+    }
+    this.food.add(item.energy);
+    this.sfx.play('buy');
+    this.saveNow();
+    this.shopMenu.render(this._shopState());
   }
 
   /** 商店裡顯示的能力說明（某職業在某等級） */
@@ -490,6 +516,7 @@ export class Game {
       }
     });
     this.chapels.fixedUpdate(dt, this.player, this.companions.alive);
+    this.food.fixedUpdate(dt, this.player, this.companions);
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
     this.walls.fixedUpdate(dt);
@@ -700,6 +727,7 @@ export class Game {
     this.projectiles.items.forEach((it) => (it.alive = false));
     this.director.onPlayerDeath(hadBoss);
     this.companions.regroup();
+    this.food.add(Math.max(0, config.food.respawnFood - this.food.food)); // 村民給的應急口糧
     this.chunks.update(player.position.x, player.position.z, true);
     player.render(1);
     this.cameraFollow.snap(player.object.position);
@@ -771,6 +799,10 @@ export class Game {
       gold: this.economy.gold,
       debt: this.economy.debt,
       healing: this.chapels.healing,
+      food: this.food.food,
+      foodMax: this.food.max,
+      foodLowFraction: config.food.lowFraction,
+      starving: this.food.starving,
       hurt: this.player.flashTimer > 0,
     });
     this.bossBar.update(boss ? { name: boss.def.name, hp: boss.hp, maxHp: boss.maxHp } : null);
