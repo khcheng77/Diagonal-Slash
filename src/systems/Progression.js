@@ -72,7 +72,11 @@ export class Progression {
   /** 魔法：魔彈傷害 */
   magicStats(level = this.level) {
     const m = config.magic;
-    return { damage: m.damage + m.damagePerLevel * (level - 1), cooldown: m.cooldown };
+    return {
+      damage: m.damage + m.damagePerLevel * (level - 1),
+      cooldown: m.cooldown,
+      chains: Math.min(Math.floor((level - 1) / m.chainsEveryLevels), m.chainsMax), // 連鎖跳幾隻
+    };
   }
 
   /** 爆氣：需要累積多少傷害、威力 */

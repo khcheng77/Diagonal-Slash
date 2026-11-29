@@ -188,6 +188,9 @@ export class Game {
       slashInput: this.slashInput,
     });
     this.abilities.shots.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack');
+    this.abilities.attackBlocked = (ax, az, bx, bz) => this.walls.blocks(ax, az, bx, bz, 'attack');
+    // 觸控：只有按在搖桿周圍才是移動，其他地方都能斬擊／輕點
+    this.slashInput.isReserved = (x, y) => this.input.joystick.inZone(x, y);
     this.combat.onDamage = (amount) => this.abilities.addRage(amount);
     this.actionButtons = new ActionButtons({
       onMode: (id) => this.setWeapon(id),

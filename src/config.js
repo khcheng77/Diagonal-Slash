@@ -780,7 +780,8 @@ export const config = {
     tipColor: '#e8e3d8',
   },
 
-  // 魔法（選魔法時點畫面上的怪物）：射出追蹤魔彈；傷害隨等級增加
+  // 魔法（選魔法時點畫面上的怪物）：瞬間落下閃電（電光特效）；傷害隨等級增加，
+  // 等級高了閃電會連鎖跳到附近的敵人
   magic: {
     cooldown: 0.6,
     damage: 1.4, // 等級 1
@@ -793,8 +794,25 @@ export const config = {
     tapMaxTime: 0.3, // 而且不超過這麼多秒（否則算拖曳／斬擊）
     tapPadding: 28, // 點擊判定：怪物投影框往外擴多少 CSS px
     tapAssist: 180, // 沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（手機只有右半螢幕能點）
-    color: '#8fd3ff',
+    color: '#3f8dff', // 閃電外層光暈（電光藍）
+    coreColor: '#e6f4ff', // 閃電核心
     size: 0.32,
+    chainsEveryLevels: 4, // 每幾級多連鎖一隻（Lv5 起 1 隻、Lv9 起 2 隻…）
+    chainsMax: 3,
+    chainRange: 7, // 連鎖跳到這麼近的敵人（公尺）
+    chainFalloff: 0.7, // 每跳一次傷害乘上這個比例
+    trauma: 0.18, // 畫面震動
+    lightning: {
+      life: 0.32, // 每道閃電顯示多久（秒）
+      flickerInterval: 0.05, // 每隔幾秒重新產生鋸齒形狀（閃爍）
+      segments: 12, // 鋸齒段數
+      jitter: 0.16, // 鋸齒幅度（佔閃電長度的比例）
+      branches: 3, // 分岔數
+      glowWidth: 0.55, // 外層光暈寬度（公尺）
+      coreWidth: 0.12, // 內層核心寬度
+      sparks: 10, // 命中點的放射狀火花數
+      sparkSize: 1.1,
+    },
   },
 
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
@@ -1062,9 +1080,10 @@ export const config = {
   },
 
   input: {
-    // 觸控分區：螢幕左側這個比例為搖桿區，右側為斬擊區（滑鼠斬擊不受限）
-    touchSplit: 0.5,
+    // 觸控：搖桿固定在左下角，只有按在搖桿周圍（activationScale × 底座半徑內）才會移動；
+    // 其他地方（包括左半螢幕）都是斬擊／輕點的範圍
     joystick: {
+      activationScale: 1.7,
       radius: 56, // 底座半徑（CSS px）
       knobRadius: 26,
       deadZone: 0.12, // 0..1

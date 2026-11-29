@@ -223,6 +223,13 @@ export class Sfx {
 
 /** 各音效的配方 */
 const SOUNDS = {
+  // 魔法閃電：劈啪的電流聲＋快速下滑的音
+  zap: (s, t) => {
+    s.hiss(t, { type: 'highpass', f0: 3000, dur: 0.18, gain: 0.32 });
+    s.hiss(t + 0.03, { type: 'bandpass', f0: 1800, q: 3, dur: 0.1, gain: 0.2 });
+    s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
+    s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
+  },
   // 村民修好建築／牆：木槌敲三下
   repair: (s, t) => {
     [0, 0.16, 0.32].forEach((d, i) => {

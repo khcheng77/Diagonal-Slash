@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { projectBoxToScreen } from '../utils/screenMath.js';
 import { PlayerShots } from './PlayerShots.js';
+import { LightningEffects } from './LightningEffects.js';
 
 const _corner = new THREE.Vector3();
 const _from = new THREE.Vector3();
@@ -27,6 +28,9 @@ export class PlayerAbilities {
   constructor({ scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput }) {
     Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
     this.shots = new PlayerShots(scene);
+    this.lightning = new LightningEffects(scene, camera);
+    /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
+    this.attackBlocked = () => false;
     this.mode = config.weapons.default; // 'slash' | 'magic' | 'bow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
@@ -225,18 +229,63 @@ export class PlayerAbilities {
     return _ray.ray.intersectPlane(_plane, new THREE.Vector3());
   }
 
+  /**
+   * 魔法：從手上瞬間劈出閃電打中目標；等級高了再連鎖跳到附近的敵人（每跳傷害打折）。
+   * 被村莊的牆擋住就施放失敗。
+   */
   castMagic(target) {
     if (this.magicCooldown > 0 || this.player.dead) return false;
+    const m = config.magic;
     const stats = this.progression.magicStats();
     const p = this.player.position;
-    _from.set(p.x, p.y + 1.5, p.z);
-    _dir.set(target.position.x - p.x, target.position.y + target.size - _from.y, target.position.z - p.z);
-    this.shots.fire('magic', _from, _dir, target, stats.damage);
-    this.magicCooldown = stats.cooldown;
+    if (this.attackBlocked(p.x, p.z, target.position.x, target.position.z)) {
+      this.sfx.play('denied');
+      return false;
+    }
     this._face(target);
-    this.sfx.play('fire');
+    _from.set(p.x + Math.sin(this.player.yaw) * 0.4, p.y + 1.5, p.z + Math.cos(this.player.yaw) * 0.4);
+    // 連鎖：從目前打中的敵人跳到 chainRange 內最近、還沒被打中的敵人
+    const chain = [target];
+    for (let i = 0; i < stats.chains; i++) {
+      const last = chain[chain.length - 1];
+      let next = null;
+      let best = m.chainRange;
+      for (const o of this.spawner.monsters) {
+        if (!o.alive || o.rising || chain.includes(o)) continue;
+        const d = Math.hypot(o.position.x - last.position.x, o.position.z - last.position.z);
+        if (d < best && !this.attackBlocked(last.position.x, last.position.z, o.position.x, o.position.z)) {
+          best = d;
+          next = o;
+        }
+      }
+      if (!next) break;
+      chain.push(next);
+    }
+    let from = _from.clone();
+    let damage = stats.damage;
+    chain.forEach((mon, i) => {
+      const to = this._bodyCenter(mon);
+      this.lightning.strike(from, to, i === 0 ? 1 : 0.75);
+      this.dust.burst(to.x, to.y, to.z, 0.5, 8, 0.8);
+      this.addRage(Math.min(damage, Math.max(mon.hp, 0)));
+      _n.set(to.x - from.x, 0, to.z - from.z);
+      if (_n.lengthSq() < 1e-4) _n.set(1, 0, 0);
+      _n.normalize().cross(UP).normalize();
+      this.combat.damageMonster(mon, damage, from, _n.clone());
+      from = to;
+      damage *= m.chainFalloff;
+    });
+    this.magicCooldown = stats.cooldown;
+    this.cameraFollow.addTrauma(m.trauma);
+    this.sfx.play('zap');
     this.player.playAttack();
     return true;
+  }
+
+  /** 怪物身體中心（世界座標） */
+  _bodyCenter(m) {
+    m.mesh.updateMatrixWorld(true);
+    return m.localBox.getCenter(new THREE.Vector3()).applyMatrix4(m.mesh.matrixWorld);
   }
 
   _face(target) {
@@ -262,6 +311,7 @@ export class PlayerAbilities {
 
   render(alpha, frameDt) {
     this.shots.render(alpha);
+    this.lightning.update(frameDt);
     // 斬擊範圍光圈：選斬擊、有手指／滑鼠在斬擊時淡入
     const want = this.mode === 'slash' && this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
     this._ringAlpha += (want - this._ringAlpha) * Math.min(1, frameDt * 10);

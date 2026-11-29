@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 
 /**
- * 斬擊輸入：滑鼠左鍵拖曳（整個畫面）或手指滑動（螢幕右側斬擊區）。
+ * 斬擊輸入：滑鼠左鍵拖曳（整個畫面）或手指滑動（搖桿周圍以外的地方）。
  * - 以 pointerId 追蹤，每根手指是獨立的一筆劃，不會和搖桿互相干擾
  * - 產出兩種資料：
  *   1. segments：自上次 consume 以來的新線段（給 CombatSystem 判定）
@@ -18,6 +18,8 @@ export class SlashInput {
     this._nextStrokeId = 1;
     /** 選斬擊以外的攻擊方式時為 false：還是會偵測輕點，但不產生斬擊線段與刀光 */
     this.slashEnabled = true;
+    /** @type {(x:number, y:number) => boolean} 觸控時保留給搖桿的位置（Game 注入） */
+    this.isReserved = () => false;
 
     surface.addEventListener('pointerdown', (e) => this._onDown(e));
     surface.addEventListener('pointermove', (e) => this._onMove(e));
@@ -27,8 +29,8 @@ export class SlashInput {
 
   _accepts(e) {
     if (e.pointerType === 'mouse') return e.button === 0;
-    // 觸控／觸控筆：只在右側斬擊區開始的手指才算
-    return e.clientX >= window.innerWidth * config.input.touchSplit;
+    // 觸控／觸控筆：搖桿周圍以外的地方都可以斬擊、輕點
+    return !this.isReserved(e.clientX, e.clientY);
   }
 
   _onDown(e) {
