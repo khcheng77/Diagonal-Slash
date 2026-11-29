@@ -45,6 +45,7 @@ export class Hud {
     this._set('gold', s.gold ?? 0, (v) => (this.goldEl.textContent = String(v)));
     this._set('debt', s.debt ?? 0, (v) => (this.debtEl.textContent = v > 0 ? `欠 ${v}` : ''));
     this._set('hurt', s.hurt, (v) => this.el.classList.toggle('hurt', v));
+    this._set('healing', !!s.healing, (v) => this.el.classList.toggle('healing', v)); // 在教堂周邊回血中
   }
 
   /** 升級時徽章跳一下 */

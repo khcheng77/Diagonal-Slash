@@ -37,6 +37,7 @@ import { Economy } from '../systems/Economy.js';
 import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
+import { ChapelSystem } from '../systems/ChapelSystem.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
@@ -146,6 +147,7 @@ export class Game {
     this.compass = new Compass([
       { key: 'shop', color: config.shop.markerColor },
       { key: 'village', color: config.shop.villageCompassColor },
+      { key: 'chapel', color: config.chapel.compassColor },
     ]);
     this.companions = new CompanionSystem({
       scene: this.scene,
@@ -165,6 +167,7 @@ export class Game {
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
+    this.chapels = new ChapelSystem(this.scene); // 教堂周邊回血
     // 倒下後在起始村莊的冒險者公會醒來
     this.guild = new GuildSystem(this.scene);
     this.respawnPoints = this._findRespawnPoints(); // 每個村莊一個醒來的地方
@@ -486,6 +489,7 @@ export class Game {
         this.walls.resolve(pos, prev, r, 'ally');
       }
     });
+    this.chapels.fixedUpdate(dt, this.player, this.companions.alive);
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
     this.walls.fixedUpdate(dt);
@@ -727,6 +731,7 @@ export class Game {
     this.projectiles.render(alpha);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
+    this.chapels.render(frameDt);
     this.waterways.update(frameDt);
     this.walls.update(frameDt, [this.player, ...this.companions.alive]); // 開關城門
     this._focus.copy(this.player.object.position);
@@ -749,6 +754,8 @@ export class Game {
     const shop = this.shops.nearest(this.player.position);
     this.compass.update('shop', shop && { ...shop, label: '商店' });
     this.compass.update('village', this._nearestVillage());
+    const chapel = this.chapels.nearest(this.player.position);
+    this.compass.update('chapel', chapel && !this.chapels.playerInside ? { ...chapel, label: '教堂' } : null);
     this.party.update([...this.companions.members.values()]);
     this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs);
     this.fps.tick(frameDt, this.renderer);
@@ -763,6 +770,7 @@ export class Game {
       kills: this.combat.kills,
       gold: this.economy.gold,
       debt: this.economy.debt,
+      healing: this.chapels.healing,
       hurt: this.player.flashTimer > 0,
     });
     this.bossBar.update(boss ? { name: boss.def.name, hp: boss.hp, maxHp: boss.maxHp } : null);

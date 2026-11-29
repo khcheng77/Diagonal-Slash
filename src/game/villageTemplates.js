@@ -116,4 +116,9 @@ export const villageTemplates = {
   // 商店小屋（不可破壞）：石造一樓、煙囪
   shop: () => house({ w: 4, l: 4, stories: 1, ground: 'UnevenBrick', chimney: true }),
   tower: () => tower({ stories: 3 }),
+  // 教堂（不可破壞）：石造正殿 4×6，後面接兩層鐘樓；區域座標 x ∈ [-2, 2]、z ∈ [-7.2, 3]，門朝 +z
+  chapel: () => [
+    ...house({ w: 4, l: 6, stories: 1, ground: 'UnevenBrick' }),
+    ...tower({ stories: 2 }).map((p) => ({ ...p, z: p.z - 5.2 })),
+  ],
 };

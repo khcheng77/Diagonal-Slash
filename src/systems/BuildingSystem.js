@@ -61,7 +61,8 @@ export class BuildingSystem {
     const v = config.village;
     const palette = { ...v.colors, window: WINDOW_COLOR };
     const shops = config.shop.locations.map((s) => ({ ...s, type: 'shed', indestructible: true }));
-    for (const place of [...v.layout, ...shops]) {
+    const chapels = config.chapel.locations.map((c) => ({ ...c, rot: 0, type: 'tower', indestructible: true })); // 方塊版：以塔樓代替
+    for (const place of [...v.layout, ...shops, ...chapels]) {
       const template = buildingTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const group = this._newGroup(false);

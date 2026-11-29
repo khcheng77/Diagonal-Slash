@@ -84,6 +84,12 @@ export class ModelBuildingSystem {
         this.clusters.find((c) => c.name && Math.hypot(s.x - c.x, s.z - c.z) < c.radius) ?? this._newCluster(null, s.x, s.z, 6);
       places.push({ ...s, type: 'shop', indestructible: true, cluster });
     }
+    // 教堂（不可破壞）：村莊裡的併入該村，野外的自成一個聚落
+    for (const c of config.chapel.locations) {
+      const cluster =
+        this.clusters.find((k) => k.name && Math.hypot(c.x - k.x, c.z - k.z) < k.radius) ?? this._newCluster(null, c.x, c.z, 10);
+      places.push({ ...c, type: 'chapel', indestructible: true, cluster });
+    }
     for (const place of places) {
       const template = villageTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);

@@ -762,7 +762,7 @@ body {
     left: auto;
     bottom: auto;
     right: max(8px, env(safe-area-inset-right));
-    top: calc(max(8px, env(safe-area-inset-top)) + 186px);
+    top: calc(max(8px, env(safe-area-inset-top)) + 216px); /* 指引箭頭最多三行（商店、村莊、教堂） */
   }
 }
 
@@ -777,4 +777,13 @@ body {
   font-style: normal;
   font-weight: 700;
   color: #ff8a80;
+}
+
+/* 在教堂周邊回血中：血條發出綠光 */
+.hud.healing .bar.hp {
+  box-shadow: 0 0 10px 2px rgba(150, 255, 180, 0.75);
+}
+
+.hud.healing .bar.hp .bar-fill {
+  filter: saturate(0.6) brightness(1.25) hue-rotate(80deg);
 }

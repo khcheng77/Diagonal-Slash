@@ -111,6 +111,17 @@ export class Minimap {
     ctx.font = `bold ${font}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
+    // 教堂：小十字；地圖範圍外的貼在邊緣、半透明（看得出方向）
+    ctx.fillStyle = m.chapelColor;
+    for (const c of config.chapel.locations) {
+      const k = Math.max(2.5, s / 50);
+      const [u, v] = this._toMap(c.x, c.z, k + 2);
+      const [ru, rv] = this._toMap(c.x, c.z, -1e6);
+      ctx.globalAlpha = ru === u && rv === v ? 1 : 0.55;
+      ctx.fillRect(u - k * 0.25, v - k, k * 0.5, k * 2);
+      ctx.fillRect(u - k * 0.7, v - k * 0.45, k * 1.4, k * 0.5);
+    }
+    ctx.globalAlpha = 1;
     // 村莊的城牆／圍欄（圓圈）
     for (const v of this.villages) {
       if (!v.walls) continue;

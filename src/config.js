@@ -73,6 +73,20 @@ const VILLAGES = [
   },
 ];
 
+// 教堂（不可破壞，周邊會持續回血）：每個村莊一間，野外另外四間。
+// 村莊裡的位置與野外的四個位置由固定種子隨機挑選（避開村莊、巢穴、商店、河流、道路、橋與山脊，彼此至少 260 公尺，
+// 而且附近地形接近平地），挑好後寫在這裡，地圖每次都一樣。
+// rot：門的方向（0 = 朝南 +z，90 = 朝東，180 = 朝北，270 = 朝西）
+const CHAPEL_LOCATIONS = [
+  { x: -14, z: 5, rot: 270, village: '晨風村' },
+  { x: PINE.x - 19, z: PINE.z + 13, rot: 0, village: '松林村' },
+  { x: VALE.x + 20, z: VALE.z + 7, rot: 180, village: '河谷村' },
+  { x: 186, z: 432, rot: 0 },
+  { x: 483, z: 269, rot: 270 },
+  { x: -414, z: 31, rot: 90 },
+  { x: 408, z: -455, rot: 0 },
+];
+
 // 區域魔王的巢穴：每個村莊外圍一個
 const LAIRS = VILLAGES.map((v) => ({ ...v.areaBoss, village: v.name }));
 
@@ -122,6 +136,7 @@ export const config = {
       { x: 0, z: 0, radius: 14, falloff: 22 },
       ...VILLAGES.map((v) => ({ x: v.x, z: v.z, radius: v.radius, falloff: 24 })),
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
+      ...CHAPEL_LOCATIONS.filter((c) => !c.village).map((c) => ({ x: c.x, z: c.z, radius: 12, falloff: 16 })), // 野外教堂
       ...LAIRS.map((l) => ({ x: l.x, z: l.z, radius: 11, falloff: 16 })), // 區域魔王的戰場
     ],
     colors: {
@@ -434,12 +449,28 @@ export const config = {
     ridgeColor: 'rgba(120, 92, 60, 0.35)',
     stoneWallColor: 'rgba(225, 222, 214, 0.9)',
     fenceColor: 'rgba(170, 120, 70, 0.9)',
+    chapelColor: '#c8ffd8',
     roadColor: 'rgba(214, 182, 128, 0.85)',
     villageMinRadius: 3.5, // 村莊圓點最小半徑（px）
     lairColor: '#e0443a', // 區域魔王巢穴（菱形）
     lairEngagedColor: '#ff7a5c', // 開戰中（閃爍）
     lairDefeatedColor: 'rgba(150, 150, 150, 0.6)', // 已擊敗、等待重生
     lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
+  },
+
+  // 教堂：不可破壞；周邊（以教堂為中心 healRadius 內）的玩家與同伴會持續回血，但怪物照樣可以攻擊
+  chapel: {
+    locations: CHAPEL_LOCATIONS,
+    healRadius: 9, // 回血範圍（從教堂中心算，教堂本身約 4×10 公尺）
+    healPerSecond: 6, // 每秒回多少血（玩家最大 100）
+    companionHealPerSecond: 8,
+    ringColor: '#9ff0c0', // 地面上的回血範圍光圈
+    ringOpacity: 0.32,
+    ringActiveOpacity: 0.55, // 玩家在範圍內時
+    markerColor: '#ffe9a8', // 屋頂上方的十字（不受霧影響，遠遠看得到）
+    markerHeight: 12,
+    markerSize: 1.1,
+    compassColor: '#b8f5c8', // 「最近的教堂」指引箭頭
   },
 
   // 村莊的防護：主要的大村莊是石造城牆，其他是木圍欄（VILLAGES[].walls）。
