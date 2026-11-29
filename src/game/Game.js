@@ -841,9 +841,12 @@ export class Game {
     if (this.death) {
       this.slashInput.consumeSegments();
       this.slashInput.consumeTaps();
+      this.slashInput.consumePresses();
     } else {
       this.combat.update();
-      this.abilities.handleTaps(this.slashInput.consumeTaps()); // 輕點：魔法或弓箭（依選擇的攻擊方式）
+      this.slashInput.consumeTaps();
+      // 魔法／弓箭：按下就射、按住依冷卻連發（冷卻隨等級縮短）
+      this.abilities.handlePointer(this.slashInput.consumePresses(), this.slashInput.held());
     }
     this._renderFade();
     this.trail.render();

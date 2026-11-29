@@ -763,9 +763,12 @@ export const config = {
   },
 
   // 弓箭（選弓箭時點畫面）：一次射出多支箭——點到怪物就先射牠、其他箭射牠附近的敵人；
-  // 點地面就往那個方向射；箭數隨等級增加
+  // 點地面就往那個方向射；箭數隨等級增加。按下就射，按住不放就依冷卻連發
   bow: {
-    cooldown: 1.4, // 秒
+    // 冷卻隨等級縮短：max(cooldownMin, cooldown − cooldownPerLevel × (等級−1))；按住可以連發
+    cooldown: 0.7, // 秒（等級 1）
+    cooldownPerLevel: 0.04,
+    cooldownMin: 0.18,
     range: 32, // 瞄準範圍（公尺）
     arrows: 1, // 等級 1 的箭數
     arrowsEveryLevels: 2, // 每幾級多一支箭
@@ -784,7 +787,10 @@ export const config = {
   // 魔法（選魔法時點畫面上的怪物）：瞬間落下閃電（電光特效）；傷害隨等級增加，
   // 等級高了閃電會連鎖跳到附近的敵人
   magic: {
-    cooldown: 0.6,
+    // 冷卻隨等級縮短（同弓箭）；按住可以連發
+    cooldown: 0.5,
+    cooldownPerLevel: 0.03,
+    cooldownMin: 0.15,
     damage: 1.4, // 等級 1
     damagePerLevel: 1.0,
     speed: 20,

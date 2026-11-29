@@ -6,7 +6,8 @@ import { config } from '../config.js';
  * - 產出兩種資料：
  *   1. segments：自上次 consume 以來的新線段（給 CombatSystem 判定）
  *   2. trails：帶時間戳的點（給 SlashTrail 畫刀光）
- *   3. taps：輕點（按下到放開很快、幾乎沒移動），給魔法用
+ *   3. taps：輕點（按下到放開很快、幾乎沒移動）
+ *   4. presses／held：選魔法或弓箭時，按下的位置與按住中的手指位置（按下就射、按住連發）
  */
 export class SlashInput {
   constructor(surface) {
@@ -15,6 +16,7 @@ export class SlashInput {
     this.trails = []; // { points: [{x, y, t}], ended }
     this._segments = [];
     this._taps = [];
+    this._presses = [];
     this._nextStrokeId = 1;
     /** 選斬擊以外的攻擊方式時為 false：還是會偵測輕點，但不產生斬擊線段與刀光 */
     this.slashEnabled = true;
@@ -39,6 +41,7 @@ export class SlashInput {
     const t = e.timeStamp / 1000;
     const trail = { points: [{ x: e.clientX, y: e.clientY, t, weak: false }], ended: false };
     if (this.slashEnabled) this.trails.push(trail);
+    else this._presses.push({ x: e.clientX, y: e.clientY });
     this.active.set(e.pointerId, {
       id: this._nextStrokeId++,
       x: e.clientX,
@@ -108,6 +111,18 @@ export class SlashInput {
     if (e.type === 'pointerup' && stroke.moved <= m.tapMaxMove && e.timeStamp / 1000 - stroke.t0 <= m.tapMaxTime) {
       this._taps.push({ x: stroke.x0, y: stroke.y0 });
     }
+  }
+
+  /** 取出並清空這段期間按下的位置（魔法／弓箭：按下就射） */
+  consumePresses() {
+    const out = this._presses;
+    this._presses = [];
+    return out;
+  }
+
+  /** 按住中的手指／滑鼠目前的位置（魔法／弓箭：按住連發） */
+  held() {
+    return [...this.active.values()].map((s) => ({ x: s.x, y: s.y }));
   }
 
   /** 取出並清空累積的輕點 */

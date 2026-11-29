@@ -189,9 +189,21 @@ export class PlayerAbilities {
     return true;
   }
 
-  /** 輕點：依目前的攻擊方式施放魔法或射箭（斬擊模式下不處理） */
+  /**
+   * 魔法／弓箭的輸入（斬擊模式下不處理）：
+   * presses 是這一幀剛按下的位置（按下就射，快速輕點也不會漏掉），
+   * held 是按住中的位置（冷卻一好就再射一次＝連發）
+   */
+  handlePointer(presses, held) {
+    if (this.mode === 'slash') return;
+    this.handleTaps(presses);
+    if (presses.length === 0) this.handleTaps(held);
+  }
+
+  /** 在某些螢幕位置施放魔法或射箭（冷卻中就跳過） */
   handleTaps(taps) {
     for (const tap of taps) {
+      if (this.mode === 'magic' ? this.magicCooldown > 0 : this.bowCooldown > 0) return;
       if (this.mode === 'magic') {
         const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
         if (m) this.castMagic(m);

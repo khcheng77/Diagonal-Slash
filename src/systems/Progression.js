@@ -64,7 +64,7 @@ export class Progression {
     return {
       arrows: Math.min(b.arrows + Math.floor(n / b.arrowsEveryLevels), b.arrowsMax),
       damage: this.slashStats(level).damage * b.damageRatio,
-      cooldown: b.cooldown,
+      cooldown: Math.max(b.cooldownMin, b.cooldown - b.cooldownPerLevel * n), // 等級越高越快
       range: b.range,
     };
   }
@@ -74,7 +74,7 @@ export class Progression {
     const m = config.magic;
     return {
       damage: m.damage + m.damagePerLevel * (level - 1),
-      cooldown: m.cooldown,
+      cooldown: Math.max(m.cooldownMin, m.cooldown - m.cooldownPerLevel * (level - 1)), // 等級越高越快
       chains: Math.min(Math.floor((level - 1) / m.chainsEveryLevels), m.chainsMax), // 連鎖跳幾隻
     };
   }
