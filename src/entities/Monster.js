@@ -92,6 +92,7 @@ export class Monster {
     const e = config.elite;
     this.type = type;
     this.lair = lair;
+    this.squad = null; // 弓箭手部隊（ArcherSquads 設定）
     this.waypoint = null;
     this.routeTimer = 0;
     this.engaged = !lair;

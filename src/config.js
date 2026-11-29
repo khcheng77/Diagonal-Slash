@@ -411,6 +411,24 @@ export const config = {
     telegraphColor: '#ff3b2a',
   },
 
+  // 北邊山路（山脊稜線道路）的弓箭手部隊：玩家走上山（站在山脊上）時，在前方山路上出現 size 名弓箭手；
+  // 一次只有一隊，整隊被消滅或被甩開後，冷卻 cooldown 秒才出下一隊
+  archerSquad: {
+    size: 10,
+    triggerRidge: 0.35, // 玩家所在位置的山脊程度（ridgeAt().p，0..1）超過這個值才會出現（＝在山上）
+    spawnAhead: 38, // 沿山路離玩家多遠出現（公尺）
+    minDistance: 26, // 出現位置至少離玩家這麼遠
+    columns: 5, // 隊形：5 人一排，排成 2 排
+    spacing: 2.2, // 同一排的間距（公尺）
+    rowGap: 2.6, // 兩排之間的距離
+    firstDelay: 3, // 第一次上山後幾秒出現
+    cooldown: 70, // 下一隊出現前的冷卻（秒）
+    despawnDistance: 110, // 隊伍離玩家超過這麼遠就撤退（不給獎勵）
+    hpMultiplier: 1, // 相對一般弓手
+    rewardGold: 150, // 整隊消滅的獎勵
+    rewardXp: 120,
+  },
+
   // 區域魔王：每個村莊外圍的巢穴各一隻，行為同 Boss（重踏＋召喚），數值以 boss 為基準放大。
   // 只在玩家走近巢穴時生成；玩家進入 aggroRadius（或砍牠）才開戰，離巢穴太遠就脫戰回巢並回血。
   areaBoss: {

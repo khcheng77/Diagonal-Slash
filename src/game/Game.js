@@ -42,6 +42,7 @@ import { FoodSystem } from '../systems/FoodSystem.js';
 import { PlayerAbilities } from '../systems/PlayerAbilities.js';
 import { ActionButtons } from '../ui/ActionButtons.js';
 import { ShotEffects } from '../systems/ShotEffects.js';
+import { ArcherSquads } from './ArcherSquads.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
@@ -106,6 +107,7 @@ export class Game {
     this.projectiles = new Projectiles(this.scene);
     this.sfx = new Sfx();
     this.director = new EncounterDirector(this);
+    this.squads = new ArcherSquads(this); // 北邊山路的弓箭手部隊
     this.buildings.onImpact = () => this.sfx.play('impact');
     // 建築被村民修好：玩家在附近才播放音效
     this.buildings.onRepair = (pos) => {
@@ -553,6 +555,7 @@ export class Game {
       this.director.hurt(target, damage, from.x, from.z),
     );
     this.director.fixedUpdate(dt);
+    this.squads.fixedUpdate(dt);
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
@@ -664,6 +667,7 @@ export class Game {
 
   onKill(monster) {
     if (monster.isBoss) this.director.onBossKilled(monster);
+    this.squads.onKill(monster);
     const gold = this.economy.goldFor(monster, this.progression.level);
     if (gold > 0) {
       this.economy.add(gold);
@@ -788,6 +792,7 @@ export class Game {
     this.spawner.spawnTimer = config.respawn.safeTime;
     this.projectiles.items.forEach((it) => (it.alive = false));
     this.abilities.reset();
+    this.squads.reset();
     this.director.onPlayerDeath(hadBoss);
     this.companions.regroup();
     this.food.add(Math.max(0, config.food.respawnFood - this.food.food)); // 村民給的應急口糧
