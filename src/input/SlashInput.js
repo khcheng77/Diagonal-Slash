@@ -6,6 +6,7 @@ import { config } from '../config.js';
  * - 產出兩種資料：
  *   1. segments：自上次 consume 以來的新線段（給 CombatSystem 判定）
  *   2. trails：帶時間戳的點（給 SlashTrail 畫刀光）
+ *   3. taps：輕點（按下到放開很快、幾乎沒移動），給魔法用
  */
 export class SlashInput {
   constructor(surface) {
@@ -13,6 +14,7 @@ export class SlashInput {
     this.active = new Map(); // pointerId -> stroke
     this.trails = []; // { points: [{x, y, t}], ended }
     this._segments = [];
+    this._taps = [];
     this._nextStrokeId = 1;
 
     surface.addEventListener('pointerdown', (e) => this._onDown(e));
@@ -39,6 +41,10 @@ export class SlashInput {
       y: e.clientY,
       t,
       trail,
+      x0: e.clientX, // 輕點判定：起點、起始時間、最大位移
+      y0: e.clientY,
+      t0: t,
+      moved: 0,
     });
     e.preventDefault();
   }
@@ -76,6 +82,7 @@ export class SlashInput {
       speed: len / dt,
     });
     stroke.trail.points.push(point);
+    stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x0, y - stroke.y0));
     stroke.x = x;
     stroke.y = y;
     stroke.t = t;
@@ -87,6 +94,17 @@ export class SlashInput {
     stroke.trail.ended = true;
     this.active.delete(e.pointerId);
     this._segments.push({ strokeId: stroke.id, ended: true });
+    const m = config.magic;
+    if (e.type === 'pointerup' && stroke.moved <= m.tapMaxMove && e.timeStamp / 1000 - stroke.t0 <= m.tapMaxTime) {
+      this._taps.push({ x: stroke.x0, y: stroke.y0 });
+    }
+  }
+
+  /** 取出並清空累積的輕點 */
+  consumeTaps() {
+    const out = this._taps;
+    this._taps = [];
+    return out;
   }
 
   /** 取出並清空累積的線段。 */

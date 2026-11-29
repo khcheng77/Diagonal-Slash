@@ -849,3 +849,133 @@ body {
   font-size: 22px;
   background: rgba(240, 180, 74, 0.25);
 }
+
+/* ---------- 弓箭、爆氣按鈕（右下角；手機在同伴血條上方） ---------- */
+.action-buttons {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 12;
+}
+
+.action-btn {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 236, 190, 0.8);
+  background: rgba(40, 30, 20, 0.62);
+  color: #fff;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.action-icon {
+  position: relative;
+  font-size: 26px;
+  line-height: 62px;
+  pointer-events: none;
+}
+
+.action-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.action-count {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe08a;
+  pointer-events: none;
+}
+
+.action-btn kbd {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  font-size: 9px;
+  opacity: 0.7;
+  font-family: inherit;
+  pointer-events: none;
+}
+
+/* 弓箭冷卻：由下往上的遮罩 */
+.action-cool {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* 怒氣：圓環填滿 */
+.action-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(255, 150, 60, 0.75) var(--p, 0%), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%);
+  pointer-events: none;
+}
+
+.action-btn.rage:not(.ready) .action-icon,
+.action-btn.rage:not(.ready) .action-label {
+  opacity: 0.45;
+}
+
+.action-btn.rage.ready {
+  border-color: #ffb04a;
+  box-shadow: 0 0 16px 4px rgba(255, 150, 60, 0.75);
+  animation: rage-ready 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes rage-ready {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@media (pointer: coarse) {
+  .action-btn kbd {
+    display: none;
+  }
+}
+
+/* 手機：同伴血條在右下角，按鈕放在它上方 */
+@media (max-width: 640px) {
+  .action-buttons {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 140px);
+    gap: 10px;
+  }
+
+  .action-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .action-icon {
+    line-height: 54px;
+    font-size: 22px;
+  }
+}

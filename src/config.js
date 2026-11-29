@@ -735,6 +735,8 @@ export const config = {
     damagePerLevel: 0.75,
     targetsEveryLevels: 2, // 每幾級可多砍一隻
     targetsMax: 12,
+    reachPerLevel: 0.25, // 斬擊範圍（公尺）
+    reachMax: 9,
   },
 
   slash: {
@@ -744,6 +746,60 @@ export const config = {
     hitPadding: 10, // 判定粗細：包圍盒向外擴張多少 CSS px
     damage: 1,
     maxTargets: 3, // 一筆劃最多砍中幾隻
+    reach: 5.5, // 斬擊只打得到玩家周圍這個距離內的目標（公尺；怪物、樹、牆、建築、箭）
+    reachRingColor: '#ffffff', // 斬擊時腳下顯示範圍的光圈
+    reachRingOpacity: 0.35,
+  },
+
+  // 弓箭：按鈕（桌機 F 鍵）一次射出多支箭，自動瞄準最近的敵人；箭數隨等級增加
+  bow: {
+    key: 'KeyF',
+    cooldown: 1.4, // 秒
+    range: 32, // 瞄準範圍（公尺）
+    arrows: 1, // 等級 1 的箭數
+    arrowsEveryLevels: 2, // 每幾級多一支箭
+    arrowsMax: 7,
+    damageRatio: 0.6, // 每支箭的傷害 = 斬擊傷害 × 這個比例
+    speed: 32, // 公尺／秒
+    homing: 5, // 追蹤強度（越大轉向越快）
+    lifetime: 1.6,
+    fanSpread: 0.14, // 沒有目標時扇形散開的角度間隔（弧度）
+    hitRadius: 0.7, // 打中判定（乘上怪物體型）
+    shaftColor: '#8a6a43',
+    tipColor: '#e8e3d8',
+  },
+
+  // 魔法：點擊（輕點）畫面上的怪物，射出追蹤魔彈；傷害隨等級增加
+  magic: {
+    cooldown: 0.6,
+    damage: 1.4, // 等級 1
+    damagePerLevel: 1.0,
+    speed: 20,
+    homing: 12,
+    lifetime: 2.5,
+    hitRadius: 0.8,
+    tapMaxMove: 14, // 輕點：按下到放開移動不超過這麼多 CSS px
+    tapMaxTime: 0.3, // 而且不超過這麼多秒（否則算拖曳／斬擊）
+    tapPadding: 28, // 點擊判定：怪物投影框往外擴多少 CSS px
+    color: '#8fd3ff',
+    size: 0.32,
+  },
+
+  // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
+  // 畫面上的敵人受到傷害，與距離成反比：傷害 = power × refDistance ÷ max(距離, minDistance)
+  rage: {
+    key: 'KeyR',
+    required: 30, // 等級 1 時需要累積的傷害
+    requiredPerLevel: 6, // 每升一級需要多累積（斬擊傷害也會變大）
+    power: 6, // 等級 1、距離 refDistance 時的傷害
+    powerPerLevel: 2.5,
+    refDistance: 4,
+    minDistance: 2, // 再近也只算這個距離（避免無限大）
+    hitStop: 0.18,
+    trauma: 0.9,
+    ringColor: '#ffb04a',
+    ringSpeed: 40, // 衝擊波擴散速度（公尺／秒）
+    ringMaxRadius: 36,
   },
 
   trail: {

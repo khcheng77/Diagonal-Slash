@@ -1,0 +1,238 @@
+import * as THREE from 'three';
+import { config } from '../config.js';
+import { projectBoxToScreen } from '../utils/screenMath.js';
+import { PlayerShots } from './PlayerShots.js';
+
+const _corner = new THREE.Vector3();
+const _from = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * 玩家除了斬擊以外的攻擊：
+ * - 弓箭（按鈕／F 鍵）：一次射出 bowStats().arrows 支，各自追蹤最近的敵人；沒有敵人就往面向扇形射出
+ * - 魔法（輕點畫面上的怪物）：射出追蹤魔彈，傷害 magicStats().damage
+ * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
+ *   畫面上的每個敵人受到 power × refDistance ÷ max(距離, minDistance) 的傷害
+ * 另外畫出斬擊範圍的光圈（斬擊中才顯示）與爆氣的衝擊波。
+ * 與等級有關的數值一律由 Progression 換算。
+ */
+export class PlayerAbilities {
+  constructor({ scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput }) {
+    Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
+    this.shots = new PlayerShots(scene);
+    this.bowCooldown = 0;
+    this.magicCooldown = 0;
+    this.rage = 0;
+    this._rageAnnounced = false;
+    /** 傷害（斬擊、弓箭、魔法）造成時呼叫，用來累積怒氣 */
+    this.onDamage = (amount) => this.addRage(amount);
+
+    // 斬擊範圍光圈（半徑 1，依 reach 縮放）
+    const ring = new THREE.RingGeometry(0.96, 1, 64);
+    ring.rotateX(-Math.PI / 2);
+    this.reachRing = new THREE.Mesh(
+      ring,
+      new THREE.MeshBasicMaterial({ color: config.slash.reachRingColor, transparent: true, opacity: 0, depthWrite: false }),
+    );
+    this.reachRing.renderOrder = 1;
+    this.reachRing.visible = false;
+    scene.add(this.reachRing);
+    this._ringAlpha = 0;
+
+    // 爆氣衝擊波
+    const wave = new THREE.RingGeometry(0.85, 1, 64);
+    wave.rotateX(-Math.PI / 2);
+    this.wave = new THREE.Mesh(
+      wave,
+      new THREE.MeshBasicMaterial({ color: config.rage.ringColor, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.wave.visible = false;
+    this.wave.renderOrder = 2;
+    scene.add(this.wave);
+    this._waveR = -1;
+  }
+
+  // ---------- 怒氣 ----------
+
+  get rageRequired() {
+    return this.progression.rageStats().required;
+  }
+
+  get rageReady() {
+    return this.rage >= this.rageRequired;
+  }
+
+  addRage(amount) {
+    if (!(amount > 0)) return;
+    const wasReady = this.rageReady;
+    this.rage = Math.min(this.rageRequired, this.rage + amount);
+    if (!wasReady && this.rageReady && !this._rageAnnounced) {
+      this._rageAnnounced = true;
+      this.banner.show('怒氣已滿！', [`按下「爆氣」${matchMedia('(pointer: fine)').matches ? '（R 鍵）' : ''}，畫面上的敵人越近傷害越大`]);
+    }
+  }
+
+  /** 爆氣：畫面上的敵人依距離成反比受到傷害 */
+  burst() {
+    if (!this.rageReady || this.player.dead) return false;
+    const r = config.rage;
+    const power = this.progression.rageStats().power;
+    const p = this.player.position;
+    let hits = 0;
+    for (const m of [...this.spawner.monsters]) {
+      if (!m.alive || !this._onScreen(m)) continue;
+      const d = Math.hypot(m.position.x - p.x, m.position.z - p.z);
+      const dmg = (power * r.refDistance) / Math.max(d, r.minDistance);
+      // 從玩家往外的方向，切面是直立、垂直於這個方向的平面（像被衝擊波由內往外劈開）
+      _n.set(m.position.x - p.x, 0, m.position.z - p.z);
+      if (_n.lengthSq() < 1e-4) _n.set(1, 0, 0);
+      _n.normalize().cross(UP).normalize();
+      this.combat.damageMonster(m, dmg, p, _n.clone());
+      hits++;
+    }
+    this.rage = 0;
+    this.hitStop.trigger(r.hitStop);
+    this.cameraFollow.addTrauma(r.trauma);
+    this.dust.burst(p.x, p.y + 0.3, p.z, 3, 50, 1.6);
+    this.sfx.play('slam');
+    this.sfx.play('roar');
+    this._waveR = 0.5;
+    this.onBurst?.(hits);
+    return true;
+  }
+
+  _onScreen(m) {
+    m.mesh.updateMatrixWorld(true);
+    m.localBox.getCenter(_v).applyMatrix4(m.mesh.matrixWorld).project(this.camera);
+    return _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1;
+  }
+
+  // ---------- 弓箭 ----------
+
+  /** 一次射出多支箭：分配給最近的幾個敵人，沒有敵人就往面向扇形射出 */
+  fireBow() {
+    if (this.bowCooldown > 0 || this.player.dead) return false;
+    const stats = this.progression.bowStats();
+    const p = this.player.position;
+    const targets = this.spawner.monsters
+      .filter((m) => m.alive && !m.rising && Math.hypot(m.position.x - p.x, m.position.z - p.z) <= stats.range)
+      .sort((a, b) => a.position.distanceToSquared(p) - b.position.distanceToSquared(p));
+    _from.set(p.x, p.y + 1.35, p.z);
+    for (let i = 0; i < stats.arrows; i++) {
+      const target = targets.length ? targets[i % targets.length] : null;
+      // 同一目標的第二輪以後的箭稍微散開
+      const round = targets.length ? Math.floor(i / targets.length) : i - (stats.arrows - 1) / 2;
+      if (target) _dir.set(target.position.x - p.x, target.position.y + target.size - _from.y + 0.2, target.position.z - p.z);
+      else _dir.set(Math.sin(this.player.yaw), 0.05, Math.cos(this.player.yaw));
+      const spread = (targets.length ? round * (i % 2 ? 1 : -1) : round) * config.bow.fanSpread;
+      _dir.applyAxisAngle(UP, spread);
+      this.shots.fire('arrow', _from, _dir, target, stats.damage);
+    }
+    if (targets[0]) this._face(targets[0]);
+    this.bowCooldown = stats.cooldown;
+    this.sfx.play('bow');
+    this.player.playAttack();
+    return true;
+  }
+
+  // ---------- 魔法 ----------
+
+  /** 輕點：找點到的怪物（投影框外擴 tapPadding，取離點最近的），射出魔彈 */
+  handleTaps(taps) {
+    for (const tap of taps) {
+      const m = this._monsterAt(tap.x, tap.y);
+      if (m) this.castMagic(m);
+    }
+  }
+
+  _monsterAt(x, y) {
+    const pad = config.magic.tapPadding;
+    let best = null;
+    let bestD = Infinity;
+    for (const m of this.spawner.monsters) {
+      if (!m.alive) continue;
+      m.mesh.updateMatrixWorld(true);
+      const r = projectBoxToScreen(m.localBox, m.mesh.matrixWorld, this.camera, _corner);
+      if (!r || x < r[0] - pad || x > r[2] + pad || y < r[1] - pad || y > r[3] + pad) continue;
+      const d = Math.hypot(x - (r[0] + r[2]) / 2, y - (r[1] + r[3]) / 2);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  castMagic(target) {
+    if (this.magicCooldown > 0 || this.player.dead) return false;
+    const stats = this.progression.magicStats();
+    const p = this.player.position;
+    _from.set(p.x, p.y + 1.5, p.z);
+    _dir.set(target.position.x - p.x, target.position.y + target.size - _from.y, target.position.z - p.z);
+    this.shots.fire('magic', _from, _dir, target, stats.damage);
+    this.magicCooldown = stats.cooldown;
+    this._face(target);
+    this.sfx.play('fire');
+    this.player.playAttack();
+    return true;
+  }
+
+  _face(target) {
+    const p = this.player.position;
+    this.player.yaw = Math.atan2(target.position.x - p.x, target.position.z - p.z);
+  }
+
+  // ---------- 更新 ----------
+
+  fixedUpdate(dt) {
+    this.bowCooldown = Math.max(0, this.bowCooldown - dt);
+    this.magicCooldown = Math.max(0, this.magicCooldown - dt);
+    this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
+      // 命中：傷害、切片、經驗金幣都走 combat.damageMonster；箭與魔彈都會累積怒氣
+      this.addRage(Math.min(shot.damage, Math.max(m.hp, 0)));
+      _n.copy(shot.vel).setY(0);
+      if (_n.lengthSq() < 1e-4) _n.set(1, 0, 0);
+      _n.normalize().cross(UP).normalize();
+      this.combat.damageMonster(m, shot.damage, shot.prev, _n.clone());
+      if (shot.kind === 'magic') this.dust.burst(shot.pos.x, shot.pos.y, shot.pos.z, 0.4, 10, 0.6);
+    });
+  }
+
+  render(alpha, frameDt) {
+    this.shots.render(alpha);
+    // 斬擊範圍光圈：有手指／滑鼠在斬擊時淡入
+    const want = this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
+    this._ringAlpha += (want - this._ringAlpha) * Math.min(1, frameDt * 10);
+    this.reachRing.visible = this._ringAlpha > 0.01;
+    if (this.reachRing.visible) {
+      const o = this.player.object.position;
+      this.reachRing.position.set(o.x, o.y + 0.06, o.z);
+      this.reachRing.scale.setScalar(this.progression.slashStats().reach);
+      this.reachRing.material.opacity = this._ringAlpha;
+    }
+    // 爆氣衝擊波往外擴散
+    if (this._waveR >= 0) {
+      const r = config.rage;
+      this._waveR += r.ringSpeed * frameDt;
+      const t = this._waveR / r.ringMaxRadius;
+      if (t >= 1) {
+        this._waveR = -1;
+        this.wave.visible = false;
+      } else {
+        const o = this.player.object.position;
+        this.wave.visible = true;
+        this.wave.position.set(o.x, o.y + 0.3, o.z);
+        this.wave.scale.setScalar(this._waveR);
+        this.wave.material.opacity = 0.85 * (1 - t);
+      }
+    }
+  }
+
+  /** 換新遊戲／倒下時清空 */
+  reset() {
+    this.shots.items.forEach((it) => (it.alive = false));
+  }
+}

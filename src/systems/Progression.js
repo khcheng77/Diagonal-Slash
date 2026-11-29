@@ -53,7 +53,33 @@ export class Progression {
       damage: s.damage + g.damagePerLevel * n,
       maxTargets: Math.min(s.maxTargets + Math.floor(n / g.targetsEveryLevels), g.targetsMax),
       minSpeed: s.minSpeed,
+      reach: Math.min(s.reach + g.reachPerLevel * n, g.reachMax), // 斬擊範圍（公尺）
     };
+  }
+
+  /** 弓箭：一次射幾支、每支傷害（跟著斬擊傷害成長） */
+  bowStats(level = this.level) {
+    const b = config.bow;
+    const n = level - 1;
+    return {
+      arrows: Math.min(b.arrows + Math.floor(n / b.arrowsEveryLevels), b.arrowsMax),
+      damage: this.slashStats(level).damage * b.damageRatio,
+      cooldown: b.cooldown,
+      range: b.range,
+    };
+  }
+
+  /** 魔法：魔彈傷害 */
+  magicStats(level = this.level) {
+    const m = config.magic;
+    return { damage: m.damage + m.damagePerLevel * (level - 1), cooldown: m.cooldown };
+  }
+
+  /** 爆氣：需要累積多少傷害、威力 */
+  rageStats(level = this.level) {
+    const r = config.rage;
+    const n = level - 1;
+    return { required: r.required + r.requiredPerLevel * n, power: r.power + r.powerPerLevel * n };
   }
 
   /** 生成怪物用的難度參數 */

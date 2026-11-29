@@ -20,6 +20,7 @@ const _pt = new THREE.Vector3();
  * - 擊殺時用「鏡頭位置 + 螢幕上的斬擊線」決定切割平面，切面看起來就和刀光重合
  * - 建築：等級足夠時，斬擊線碰到建築的投影範圍就用同樣的平面把它切開（不佔連砍數）
  * - 樹木：斬擊線碰到附近樹木的投影範圍就砍倒（另有每筆劃上限，不佔怪物連砍數）
+ * - 斬擊只打得到玩家周圍 reach 公尺內的目標（隨等級變大，見 Progression.slashStats）
  * - 村莊的圍欄／城牆：斬擊線碰到附近牆段的投影範圍就砍斷，出現缺口（城牆要等級夠）
  */
 export class CombatSystem {
@@ -109,11 +110,15 @@ export class CombatSystem {
         this.onSwing?.();
       }
 
-      this._slashProjectiles(seg);
+      this._slashProjectiles(seg, stats.reach);
 
+      const p0 = this.player.position;
       for (const monster of [...this.spawner.monsters]) {
         if (stroke.targets >= stats.maxTargets) break;
         if (stroke.hit.has(monster)) continue;
+        // 斬擊範圍：只砍得到身邊的怪物
+        const reach = stats.reach + config.monster.radius * monster.size;
+        if (Math.hypot(monster.position.x - p0.x, monster.position.z - p0.z) > reach) continue;
         const r = this._screenRect(monster);
         if (!r) continue;
         const p = stats.padding;
@@ -125,17 +130,17 @@ export class CombatSystem {
       }
 
       this._slashBuildings(stroke, seg, stats);
-      this._slashTrees(stroke, seg);
-      this._slashWalls(stroke, seg);
+      this._slashTrees(stroke, seg, stats.reach);
+      this._slashWalls(stroke, seg, stats.reach);
     }
   }
 
   /** 砍村莊的圍欄／城牆：每段一筆劃只算一次，城牆等級不夠時提示砍不動 */
-  _slashWalls(stroke, seg) {
+  _slashWalls(stroke, seg, reach = this.progression.slashStats().reach) {
     if (!this.walls) return;
     const cfg = config.walls;
     const p = this.player.position;
-    for (const ws of this.walls.segmentsNear(p.x, p.z, cfg.cutRange)) {
+    for (const ws of this.walls.segmentsNear(p.x, p.z, Math.min(cfg.cutRange, reach + 2))) {
       if (stroke.walls >= cfg.maxPerStroke) return;
       if (stroke.hit.has(ws)) continue;
       const box = this.walls.geometryOf(ws).boundingBox;
@@ -174,10 +179,10 @@ export class CombatSystem {
   }
 
   /** 玩家附近樹木的螢幕投影（每幀最多算一次） */
-  _treeCandidates() {
+  _treeCandidates(reach = this.progression.slashStats().reach) {
     if (this._trees) return this._trees;
     const p = this.player.position;
-    this._trees = this.chunks.treesNear(p.x, p.z, config.trees.cutRange).map((entry) => {
+    this._trees = this.chunks.treesNear(p.x, p.z, Math.min(config.trees.cutRange, reach + 1)).map((entry) => {
       const matrix = this.chunks.instanceMatrix(entry.item, false);
       const box = this.chunks.treeGeometry(entry.kind).boundingBox;
       return { entry, matrix, rect: projectBoxToScreen(box, matrix, this.camera, _corner) };
@@ -185,9 +190,9 @@ export class CombatSystem {
     return this._trees;
   }
 
-  _slashTrees(stroke, seg) {
+  _slashTrees(stroke, seg, reach = this.progression.slashStats().reach) {
     if (!this.chunks || this.progression.level < config.trees.cutMinLevel) return;
-    for (const t of this._treeCandidates()) {
+    for (const t of this._treeCandidates(reach)) {
       if (stroke.trees >= config.trees.maxPerStroke) return;
       if (t.cut || !t.rect || stroke.hit.has(t.entry.item)) continue;
       const r = t.rect;
@@ -227,10 +232,12 @@ export class CombatSystem {
   }
 
   /** 斬落飛行中的箭（不佔連砍數） */
-  _slashProjectiles(seg) {
+  _slashProjectiles(seg, reach = this.progression.slashStats().reach) {
     if (!this.projectiles) return;
     const pad = config.projectile.slashPadding;
+    const p = this.player.position;
     for (const it of this.projectiles.active) {
+      if (Math.hypot(it.pos.x - p.x, it.pos.z - p.z) > reach + 1) continue; // 只斬得落身邊的箭
       _corner.copy(it.pos).project(this.camera);
       if (_corner.z > 1) continue;
       const x = ((_corner.x + 1) / 2) * window.innerWidth;
@@ -244,8 +251,14 @@ export class CombatSystem {
   _slashBuildings(stroke, seg, stats) {
     if (!this.buildings) return;
     const canCut = this.progression.level >= config.building.cutMinLevel;
+    const p = this.player.position;
     for (const group of this.buildings.standing) {
       if (stroke.hit.has(group)) continue;
+      // 斬擊範圍：玩家到建築外框（XZ）的距離
+      const b = group.bounds;
+      const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x);
+      const dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+      if (Math.hypot(dx, dz) > stats.reach) continue;
       const r = projectBoxToScreen(group.bounds, null, this.camera, _corner);
       if (!r) continue;
       if (!segmentIntersectsRect(seg.x0, seg.y0, seg.x1, seg.y1, r[0], r[1], r[2], r[3])) continue;
@@ -262,6 +275,7 @@ export class CombatSystem {
   }
 
   _strike(monster, seg, damage) {
+    this.onDamage?.(Math.min(damage, Math.max(monster.hp, 0))); // 累積怒氣（不算溢出的傷害）
     const killed = monster.hit(damage, this.player.position.x, this.player.position.z);
     if (killed) this._kill(monster, this._cutPlane(seg, monster));
     this.onHit?.(killed, monster);

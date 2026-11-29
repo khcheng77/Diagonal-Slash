@@ -39,6 +39,8 @@ import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { ChapelSystem } from '../systems/ChapelSystem.js';
 import { FoodSystem } from '../systems/FoodSystem.js';
+import { PlayerAbilities } from '../systems/PlayerAbilities.js';
+import { ActionButtons } from '../ui/ActionButtons.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
@@ -170,6 +172,30 @@ export class Game {
     });
     this.companions.wallBlocks = (ax, az, bx, bz, who) => this.walls.blocks(ax, az, bx, bz, who);
     this.projectiles.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack'); // 箭射不進牆內
+    // 弓箭、魔法（輕點怪物）、爆氣
+    this.abilities = new PlayerAbilities({
+      scene: this.scene,
+      camera: this.camera,
+      player: this.player,
+      spawner: this.spawner,
+      combat: this.combat,
+      progression: this.progression,
+      sfx: this.sfx,
+      dust: this.dust,
+      cameraFollow: this.cameraFollow,
+      hitStop: this.hitStop,
+      banner: this.banner,
+      slashInput: this.slashInput,
+    });
+    this.abilities.shots.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack');
+    this.combat.onDamage = (amount) => this.abilities.addRage(amount);
+    this.actionButtons = new ActionButtons({
+      onBow: () => !this.paused && !this.death && this.abilities.fireBow(),
+      onRage: () => {
+        if (this.paused || this.death) return;
+        if (!this.abilities.burst()) this.sfx.play('denied');
+      },
+    });
     this.party = new PartyPanel();
     this.minimap = new Minimap();
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
@@ -429,6 +455,11 @@ export class Game {
 
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
+      // 弓箭、爆氣快捷鍵
+      if (!e.repeat && !this.paused && !this.death) {
+        if (e.code === config.bow.key) this.abilities.fireBow();
+        else if (e.code === config.rage.key && !this.abilities.burst()) this.sfx.play('denied');
+      }
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
       if (this.shopMenu?.isOpen) this.closeShop();
       else if (this.paused) this.resume();
@@ -498,6 +529,7 @@ export class Game {
       this.director.hurt(target, damage, from.x, from.z),
     );
     this.director.fixedUpdate(dt);
+    this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
     this.shops.fixedUpdate(dt, this.player);
@@ -725,6 +757,7 @@ export class Game {
     this.spawner.clear();
     this.spawner.spawnTimer = config.respawn.safeTime;
     this.projectiles.items.forEach((it) => (it.alive = false));
+    this.abilities.reset();
     this.director.onPlayerDeath(hadBoss);
     this.companions.regroup();
     this.food.add(Math.max(0, config.food.respawnFood - this.food.food)); // 村民給的應急口糧
@@ -757,6 +790,7 @@ export class Game {
     this.slices.render(alpha);
     this.buildings.render(alpha);
     this.projectiles.render(alpha);
+    this.abilities.render(alpha, frameDt);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
     this.chapels.render(frameDt);
@@ -773,8 +807,13 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
 
     // 判定使用這一幀已更新的矩陣；擊殺產生的切片下一幀出現（倒下中不能斬擊）
-    if (this.death) this.slashInput.consumeSegments();
-    else this.combat.update();
+    if (this.death) {
+      this.slashInput.consumeSegments();
+      this.slashInput.consumeTaps();
+    } else {
+      this.combat.update();
+      this.abilities.handleTaps(this.slashInput.consumeTaps()); // 輕點怪物：魔法
+    }
     this._renderFade();
     this.trail.render();
 
@@ -785,6 +824,14 @@ export class Game {
     const chapel = this.chapels.nearest(this.player.position);
     this.compass.update('chapel', chapel && !this.chapels.playerInside ? { ...chapel, label: '教堂' } : null);
     this.party.update([...this.companions.members.values()]);
+    const bow = this.progression.bowStats();
+    this.actionButtons.update({
+      bowCooldown: this.abilities.bowCooldown,
+      bowMax: bow.cooldown,
+      arrows: bow.arrows,
+      rage: this.abilities.rage,
+      rageRequired: this.abilities.rageRequired,
+    });
     this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
