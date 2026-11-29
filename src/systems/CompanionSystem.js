@@ -357,7 +357,12 @@ export class CompanionSystem {
     const mult = m.levelMultiplier;
     // 對象：玩家（hp/maxHp）與同伴（hp/maxHp getter）
     const targets = [player, ...this.alive];
-    for (const t of targets) t.hp = Math.min(t.maxHp, t.hp + m.def.regenPerSecond * mult * dt);
+    const mote = config.vfx.healMote;
+    for (const t of targets) {
+      // 持續回血：還沒滿血的人身邊偶爾冒出綠色光點
+      if (t.hp < t.maxHp && this.vfx && Math.random() < mote.perSecond * dt) this.vfx.mote(_v.copy(t.position).setY(t.position.y + 0.6), 'healMote');
+      t.hp = Math.min(t.maxHp, t.hp + m.def.regenPerSecond * mult * dt);
+    }
     this.healTimer += dt;
     if (this.healTimer >= m.def.healInterval) {
       this.healTimer = 0;
@@ -366,6 +371,15 @@ export class CompanionSystem {
         m.triggerAttack();
         this._playHealRing();
         this.sfx.play('heal');
+        // 特效：神官連到每個人的治療光束、每個人腳下的光柱與往上飄的光點
+        if (this.vfx) {
+          const from = m.position.clone().setY(m.position.y + 1.7);
+          for (const t of targets) {
+            const at = t.position.clone();
+            if (t !== m) this.vfx.burst('healBeam', from, 1, at.clone().setY(at.y + 1.1));
+            this.vfx.burst('healBurst', at.setY(at.y + 0.1));
+          }
+        }
       }
     }
   }

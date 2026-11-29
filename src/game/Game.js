@@ -192,6 +192,11 @@ export class Game {
     // 箭與火球的特效（拖尾、光暈、火花、爆炸）
     this.vfx = new ShotEffects(this.scene, this.camera);
     this.abilities.vfx = this.vfx;
+    // 爆氣震倒建築：圍欄、城牆、房屋（照樣收修繕費）
+    this.abilities.walls = this.walls;
+    this.abilities.buildings = this.buildings;
+    this.abilities.onWallToppled = (seg) => this.onWallCut(seg);
+    this.abilities.onBuildingToppled = (group) => this.onBuildingCut(group);
     this.companions.vfx = this.vfx;
     this.abilities.attackBlocked = (ax, az, bx, bz) => this.walls.blocks(ax, az, bx, bz, 'attack');
     // 觸控：只有按在搖桿周圍才是移動，其他地方都能斬擊／輕點

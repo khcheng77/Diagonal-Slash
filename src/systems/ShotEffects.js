@@ -16,7 +16,8 @@ const BLACK = new THREE.Color(0, 0, 0);
  * 飛行道具的特效（加法混色，全部共用一個動態 geometry，1 個 draw call）：
  * - 拖尾（trail）：每幀把擁有者的位置記下來，畫成面向鏡頭、越舊越細越暗的帶子
  * - 光暈（glow）：面向鏡頭的圓形漸層（三角扇，中心亮、邊緣黑＝透明），只畫這一幀
- * - 爆發（burst）：命中火花、發射閃光、火球爆炸（閃光＋擴散的衝擊環＋往外飛的火星）
+ * - 爆發（burst）：命中火花、發射閃光、火球爆炸（閃光＋擴散的衝擊環＋往外飛的火星）、
+ *   治療（光束 beam：from → to 的柔和光帶；光柱 pillar：往上的光；往上飄的光點）
  * - 火星（ember）：小光點粒子，有速度、重力，隨時間變暗
  * 樣式數值在 config.vfx。
  */
@@ -75,19 +76,33 @@ export class ShotEffects {
     this.glows.push({ pos: pos.clone(), size, color, intensity });
   }
 
-  /** 爆發特效：'arrowHit' | 'arrowLaunch' | 'explosion'；scale 放大（爆炸用爆炸半徑） */
-  burst(kind, pos, scale = 1) {
+  /**
+   * 爆發特效（config.vfx 的樣式名稱）；scale 放大（爆炸用爆炸半徑）；
+   * to：有 beam 的樣式（治療光束）從 pos 畫到 to
+   */
+  burst(kind, pos, scale = 1, to = null) {
     const s = config.vfx[kind];
-    this.bursts.push({ kind, pos: pos.clone(), age: 0, life: s.life, scale });
-    for (let i = 0; i < (s.embers ?? 0); i++) this._ember(pos, s.emberSpeed * scale, s.emberLife, s.emberSize, s.emberColor, true);
+    this.bursts.push({ kind, pos: pos.clone(), to: to?.clone() ?? null, age: 0, life: s.life, scale });
+    const spread = s.emberSpread ?? 0;
+    for (let i = 0; i < (s.embers ?? 0); i++) {
+      const p = spread ? pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, Math.random() * spread, (Math.random() - 0.5) * spread)) : pos;
+      this._ember(p, s.emberSpeed * scale, s.emberLife, s.emberSize, s.emberColor, true, s.emberGravity ?? 1);
+    }
   }
 
-  _ember(pos, speed, life, size, color, burst = false) {
+  /** 一顆往上飄的小光點（樣式 config.vfx[kind]），例如持續回血時身邊冒出的綠光 */
+  mote(pos, kind) {
+    const s = config.vfx[kind];
+    const p = pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * s.spread, Math.random() * s.spread, (Math.random() - 0.5) * s.spread));
+    this._ember(p, s.speed, s.life, s.size, s.color, false, s.gravity);
+  }
+
+  _ember(pos, speed, life, size, color, burst = false, gravity = 1) {
     if (this.embers.length > 400) return;
     const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * (burst ? 0.9 : 0.4) + (burst ? 0.1 : 0.2), Math.random() - 0.5)
       .normalize()
       .multiplyScalar(speed * (0.4 + Math.random() * 0.8));
-    this.embers.push({ pos: pos.clone(), vel: v, age: 0, life: life * (0.6 + Math.random() * 0.6), size, color });
+    this.embers.push({ pos: pos.clone(), vel: v, age: 0, life: life * (0.6 + Math.random() * 0.6), size, color, gravity });
   }
 
   // ---------- 更新與繪製 ----------
@@ -115,7 +130,7 @@ export class ShotEffects {
         this.embers.splice(i, 1);
         continue;
       }
-      e.vel.y -= g * dt;
+      e.vel.y -= g * e.gravity * dt; // gravity < 0：往上飄
       e.vel.multiplyScalar(1 - 1.5 * dt);
       e.pos.addScaledVector(e.vel, dt);
     }
@@ -180,6 +195,24 @@ export class ShotEffects {
       }
     };
 
+    // 面向鏡頭的直線光帶（治療光束、光柱）：中線是 color（b 端是 colorB），兩側邊緣漸層成黑（＝透明），看起來是柔和的光
+    const strip = (a, b, width, color, colorB = color) => {
+      _d.subVectors(b, a);
+      _toCam.copy(cam).sub(a);
+      _side.crossVectors(_d, _toCam).normalize().multiplyScalar(width / 2);
+      for (const sgn of [-1, 1]) {
+        const sx = _side.x * sgn;
+        const sy = _side.y * sgn;
+        const sz = _side.z * sgn;
+        push(a.x, a.y, a.z, color);
+        push(b.x, b.y, b.z, colorB);
+        push(a.x + sx, a.y + sy, a.z + sz, BLACK);
+        push(a.x + sx, a.y + sy, a.z + sz, BLACK);
+        push(b.x, b.y, b.z, colorB);
+        push(b.x + sx, b.y + sy, b.z + sz, BLACK);
+      }
+    };
+
     // 拖尾
     for (const t of this.trails.values()) {
       const s = config.vfx[t.style];
@@ -213,6 +246,19 @@ export class ShotEffects {
       const t = b.age / b.life;
       const k = 1 - t;
       if (s.flashSize) disc(b.pos, s.flashSize * b.scale * (0.6 + t * 0.6), _c.set(s.flashColor).multiplyScalar(k * k * s.intensity).clone(), 14);
+      // 治療光束：柔和、微微波動的光帶（外層寬而淡、內層細而亮）
+      if (s.beamWidth && b.to) {
+        const wob = 1 + Math.sin(b.age * 30) * 0.15;
+        strip(b.pos, b.to, s.beamWidth * wob * k, _c.set(s.beamColor).multiplyScalar(k * s.intensity * 0.6).clone());
+        strip(b.pos, b.to, s.beamWidth * 0.3 * k, _c.set(s.beamCoreColor ?? s.beamColor).multiplyScalar(k * s.intensity).clone());
+      }
+      // 光柱：從腳下往上（先長高再淡出）
+      if (s.pillar) {
+        const top = b.pos.clone().setY(b.pos.y + s.pillar * Math.min(1, t * 4));
+        // 下面亮、往上漸漸淡掉
+        strip(b.pos, top, s.pillarWidth * (0.6 + 0.4 * k), _c.set(s.pillarColor).multiplyScalar(k * s.intensity * 0.8).clone(), BLACK);
+        strip(b.pos, top, s.pillarWidth * 0.3, _c.set(s.pillarColor).multiplyScalar(k * s.intensity).clone(), BLACK);
+      }
       if (s.ringSize) ring(b.pos.clone().setY(b.pos.y - 0.3), s.ringSize * b.scale * (0.2 + t), 0.5 * b.scale, _c.set(s.ringColor).multiplyScalar(k).clone());
       if (s.sparks) {
         // 放射狀的火花（面向鏡頭的細三角形）

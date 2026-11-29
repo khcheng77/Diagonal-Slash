@@ -850,6 +850,26 @@ export const config = {
       emberColor: '#ff8a20',
     },
     fireGlow: { size: 0.95, color: '#c2500f', flicker: 0.3 },
+    // 神官：大量治療時從神官連到每個人的光束、被治療者腳下升起的光柱與往上飄的光點；
+    // 持續回血時身邊偶爾冒出的綠色光點
+    healBeam: { life: 0.7, beamWidth: 0.5, beamColor: '#6dff9a', beamCoreColor: '#e8ffe0', intensity: 1.0 },
+    healBurst: {
+      life: 1.0,
+      flashSize: 1.0,
+      flashColor: '#57d97a',
+      pillar: 2.8,
+      pillarWidth: 0.9,
+      pillarColor: '#a8ffc4',
+      intensity: 0.9,
+      embers: 16,
+      emberSpread: 0.8,
+      emberSpeed: 1.0,
+      emberLife: 1.1,
+      emberSize: 0.1,
+      emberColor: '#e2ffb8',
+      emberGravity: -0.8, // 往上飄
+    },
+    healMote: { spread: 0.7, speed: 0.6, life: 1.0, size: 0.08, color: '#8cff9e', gravity: -0.6, perSecond: 2.5 },
     // 火球爆炸：大閃光、地上擴散的衝擊環、往外飛的火星（大小乘上爆炸半徑）
     explosion: {
       life: 0.6,
@@ -884,6 +904,16 @@ export const config = {
     ringColor: '#ffb04a',
     ringSpeed: 40, // 衝擊波擴散速度（公尺／秒）
     ringMaxRadius: 36,
+    // 震倒建築：每個目標受到的「震力」也是 power × refDistance ÷ 距離，超過門檻就倒（照樣收修繕費、之後自動修復）
+    topple: {
+      fence: 3, // 圍欄一段
+      building: 6, // 房屋（等級要能切建築的物理載入完成才會倒）
+      stone: 8, // 城牆一段
+      maxSegments: 30, // 一次最多震倒幾段牆（離得近的優先）
+      maxBuildings: 6,
+      height: 0.3, // 斷在多高（佔高度的比例）
+      tilt: 0.35, // 切面往遠離玩家的方向傾斜（上半部往外倒）
+    },
   },
 
   trail: {

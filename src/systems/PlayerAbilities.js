@@ -104,6 +104,7 @@ export class PlayerAbilities {
       this.combat.damageMonster(m, dmg, p, _n.clone());
       hits++;
     }
+    this._toppleStructures(power);
     this.rage = 0;
     this.hitStop.trigger(r.hitStop);
     this.cameraFollow.addTrauma(r.trauma);
@@ -113,6 +114,64 @@ export class PlayerAbilities {
     this._waveR = 0.5;
     this.onBurst?.(hits);
     return true;
+  }
+
+  /**
+   * 爆氣震倒建築：圍欄、城牆段、房屋各自受到 power × refDistance ÷ 距離 的震力，
+   * 超過門檻（config.rage.topple）就從下半部斷開、上半部往遠離玩家的方向倒下。
+   * 修繕費與音效由 onWallToppled／onBuildingToppled（Game）處理。
+   */
+  _toppleStructures(power) {
+    const r = config.rage;
+    const t = r.topple;
+    const p = this.player.position;
+    const force = (d) => (power * r.refDistance) / Math.max(d, r.minDistance);
+    // 牆段（圍欄、城牆）
+    if (this.walls) {
+      const segs = [];
+      for (const ring of this.walls.rings) {
+        const maxD = (power * r.refDistance) / t[ring.kind];
+        if (Math.abs(Math.hypot(p.x - ring.cx, p.z - ring.cz) - ring.R) > maxD) continue;
+        for (const seg of ring.segments) {
+          if (seg.gate || seg.broken) continue;
+          const d = Math.hypot(seg.x - p.x, seg.z - p.z);
+          if (force(d) >= t[ring.kind]) segs.push({ seg, d });
+        }
+      }
+      segs.sort((a, b) => a.d - b.d);
+      for (const { seg } of segs.slice(0, t.maxSegments)) {
+        const h = seg.ring.cfg.height;
+        const plane = this._topplePlane(seg.x, seg.y + h * t.height, seg.z);
+        if (this.walls.cut(seg, plane, p)) this.onWallToppled?.(seg);
+      }
+    }
+    // 房屋
+    if (this.buildings?.ready) {
+      const list = [];
+      for (const g of this.buildings.standing) {
+        const b = g.bounds;
+        const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x);
+        const dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+        const d = Math.hypot(dx, dz);
+        if (force(d) >= t.building) list.push({ g, d });
+      }
+      list.sort((a, b) => a.d - b.d);
+      for (const { g } of list.slice(0, t.maxBuildings)) {
+        const b = g.bounds;
+        const c = b.getCenter(new THREE.Vector3());
+        const plane = this._topplePlane(c.x, b.min.y + (b.max.y - b.min.y) * t.height, c.z);
+        if (this.buildings.cut(g, plane)) this.onBuildingToppled?.(g);
+      }
+    }
+  }
+
+  /** 震倒用的切面：通過 (x, y, z)，法線朝上並往遠離玩家的方向傾斜（上半部往外滑倒） */
+  _topplePlane(x, y, z) {
+    const p = this.player.position;
+    _n.set(x - p.x, 0, z - p.z);
+    if (_n.lengthSq() < 1e-4) _n.set(1, 0, 0);
+    _n.normalize().multiplyScalar(config.rage.topple.tilt).add(UP).normalize();
+    return new THREE.Plane().setFromNormalAndCoplanarPoint(_n.clone(), new THREE.Vector3(x, y, z));
   }
 
   _onScreen(m) {
