@@ -167,6 +167,7 @@ export class Game {
     this.shops = new ShopSystem(this.scene, () => this.openShop());
     // 倒下後在起始村莊的冒險者公會醒來
     this.guild = new GuildSystem(this.scene);
+    this.respawnPoints = this._findRespawnPoints(); // 每個村莊一個醒來的地方
     this.fade = new ScreenFade();
     /** @type {{phase: 'out'|'hold'|'in', t: number, hadBoss: boolean}|null} 倒下的演出 */
     this.death = null;
@@ -257,7 +258,7 @@ export class Game {
     if (this._skipSaveOnExit) return; // 重新開始時：清除進度後不要再被存回去
     const prog = this.progression;
     // 倒下中（還沒在公會醒來）就存公會門口，重新載入時不會停在戰場上
-    const pos = this.player.dead ? this.guild.respawn : this.player.position;
+    const pos = this.player.dead && this.death ? this.death.respawn : this.player.position;
     saveProgress({
       level: prog.level,
       xp: prog.xp,
@@ -608,9 +609,52 @@ export class Game {
     this.banner.show(`LEVEL UP!  Lv ${prog.level}`, lines);
   }
 
-  /** 倒下：播放倒地動作、畫面漸暗，之後在冒險者公會醒來（等級、經驗、金幣都保留）。 */
+  /**
+   * 每個村莊的醒來地點：有冒險者公會的村莊在公會門口；
+   * 其他村莊從村中心往外一圈一圈找空地（不在房子上、在牆內、離商店門口夠遠）
+   */
+  _findRespawnPoints() {
+    const r = config.respawn;
+    const doors = this.shops.shops.map((s) => s.door);
+    const ok = (x, z, maxR, v) =>
+      !this.buildings.isBlocked(x, z, r.clearance) &&
+      Math.hypot(x - v.x, z - v.z) < maxR &&
+      doors.every((d) => Math.hypot(x - d.x, z - d.z) > config.shop.triggerRadius + r.shopClearance);
+    return config.villageModels.villages.map((v) => {
+      if (v.name === this.guild.villageName) {
+        return { village: v.name, x: this.guild.respawn.x, z: this.guild.respawn.z, facing: this.guild.facing, place: '冒險者公會' };
+      }
+      const maxR = v.radius - r.clearance;
+      for (let rad = 0; rad < maxR; rad += r.searchStep) {
+        const n = rad === 0 ? 1 : r.searchAngles;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          const x = v.x + Math.cos(a) * rad;
+          const z = v.z + Math.sin(a) * rad;
+          if (ok(x, z, maxR, v)) return { village: v.name, x, z, facing: Math.PI, place: null };
+        }
+      }
+      return { village: v.name, x: v.x, z: v.z, facing: Math.PI, place: null };
+    });
+  }
+
+  /** 離某點最近的村莊的醒來地點 */
+  _nearestRespawn(pos) {
+    let best = this.respawnPoints[0];
+    let bestD = Infinity;
+    for (const p of this.respawnPoints) {
+      const d = Math.hypot(pos.x - p.x, pos.z - p.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** 倒下：播放倒地動作、畫面漸暗，之後在最近的村莊醒來（等級、經驗、金幣都保留）。 */
   onPlayerDeath() {
-    this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss };
+    this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss, respawn: this._nearestRespawn(this.player.position) };
     this.player.dead = true;
     this.player.velocity.set(0, 0, 0);
     this.sfx.play('down');
@@ -624,13 +668,14 @@ export class Game {
     const r = config.respawn;
     d.t += dt;
     if (d.phase === 'out' && d.t >= r.fadeOut) {
-      this._respawnAtGuild(d.hadBoss);
+      this._respawnAt(d.respawn, d.hadBoss);
       d.phase = 'hold';
       d.t = 0;
     } else if (d.phase === 'hold' && d.t >= r.hold) {
       d.phase = 'in';
       d.t = 0;
-      this.banner.show('在冒險者公會醒來了', ['等級、經驗與金幣都保留']);
+      const where = d.respawn.place ? `${d.respawn.village}的${d.respawn.place}` : d.respawn.village;
+      this.banner.show(`在${where}醒來了`, ['等級、經驗與金幣都保留']);
     } else if (d.phase === 'in' && d.t >= r.fadeIn) {
       this.death = null;
       this.sfx.setDucked(this.paused);
@@ -639,12 +684,11 @@ export class Game {
     return d.phase !== 'in';
   }
 
-  /** 畫面全黑時：回滿血、移到公會門口、清場（同伴也一起回來） */
-  _respawnAtGuild(hadBoss) {
-    const g = this.guild;
+  /** 畫面全黑時：回滿血、移到村莊的醒來地點、清場（同伴也一起回來） */
+  _respawnAt(point, hadBoss) {
     const player = this.player;
     player.reset();
-    player.placeAt(g.respawn.x, g.respawn.z, g.facing);
+    player.placeAt(point.x, point.z, point.facing);
     this.buildings.resolveCircle(player.position, config.village.collisionRadius);
     player.prevPosition.copy(player.position);
     this.spawner.clear();

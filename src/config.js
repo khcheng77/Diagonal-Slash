@@ -489,6 +489,11 @@ export const config = {
     fadeColor: '#000000',
     signHeight: 3.35, // 公會招牌高度（門上方）
     signOffset: 4.4, // 招牌在建築中心前方多遠（公會是 6×8 的長屋，正面在 +4）
+    // 在離倒下位置最近的村莊醒來：有冒險者公會的村莊在公會門口，其他村莊在村中心附近找一塊空地
+    searchStep: 3, // 找空地時每圈半徑增加多少（公尺）
+    searchAngles: 16, // 每圈試幾個方向
+    clearance: 2, // 離建築至少多遠
+    shopClearance: 4, // 離商店門口的觸發區至少多遠（醒來時不要直接打開商店）
   },
 
   projectile: {
