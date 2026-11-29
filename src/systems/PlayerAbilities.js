@@ -29,6 +29,8 @@ export class PlayerAbilities {
     Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
     this.shots = new PlayerShots(scene);
     this.lightning = new LightningEffects(scene, camera);
+    /** @type {import('./ShotEffects.js').ShotEffects | null} 箭的特效（Game 注入） */
+    this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
     this.attackBlocked = () => false;
     this.mode = config.weapons.default; // 'slash' | 'magic' | 'bow'
@@ -174,6 +176,7 @@ export class PlayerAbilities {
       this.shots.fire('arrow', _from, _dir, target, stats.damage);
     }
     if (targets[0]) this._face(targets[0]);
+    this.vfx?.burst('arrowLaunch', _from); // 拉弓的閃光
     this.bowCooldown = stats.cooldown;
     this.sfx.play('bow');
     this.player.playAttack();
@@ -299,6 +302,7 @@ export class PlayerAbilities {
     this.bowCooldown = Math.max(0, this.bowCooldown - dt);
     this.magicCooldown = Math.max(0, this.magicCooldown - dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
+      if (shot.kind === 'arrow') this.vfx?.burst('arrowHit', shot.pos); // 命中火花
       // 命中：傷害、切片、經驗金幣都走 combat.damageMonster；箭與魔彈都會累積怒氣
       this.addRage(Math.min(shot.damage, Math.max(m.hp, 0)));
       _n.copy(shot.vel).setY(0);
@@ -311,6 +315,12 @@ export class PlayerAbilities {
 
   render(alpha, frameDt) {
     this.shots.render(alpha);
+    // 箭的光之拖尾
+    if (this.vfx) {
+      for (const s of this.shots.items) {
+        if (s.alive && s.kind === 'arrow') this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'arrowTrail');
+      }
+    }
     this.lightning.update(frameDt);
     // 斬擊範圍光圈：選斬擊、有手指／滑鼠在斬擊時淡入
     const want = this.mode === 'slash' && this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;

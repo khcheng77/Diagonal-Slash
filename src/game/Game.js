@@ -41,6 +41,7 @@ import { ChapelSystem } from '../systems/ChapelSystem.js';
 import { FoodSystem } from '../systems/FoodSystem.js';
 import { PlayerAbilities } from '../systems/PlayerAbilities.js';
 import { ActionButtons } from '../ui/ActionButtons.js';
+import { ShotEffects } from '../systems/ShotEffects.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
@@ -188,6 +189,10 @@ export class Game {
       slashInput: this.slashInput,
     });
     this.abilities.shots.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack');
+    // 箭與火球的特效（拖尾、光暈、火花、爆炸）
+    this.vfx = new ShotEffects(this.scene, this.camera);
+    this.abilities.vfx = this.vfx;
+    this.companions.vfx = this.vfx;
     this.abilities.attackBlocked = (ax, az, bx, bz) => this.walls.blocks(ax, az, bx, bz, 'attack');
     // 觸控：只有按在搖桿周圍才是移動，其他地方都能斬擊／輕點
     this.slashInput.isReserved = (x, y) => this.input.joystick.inZone(x, y);
@@ -802,6 +807,7 @@ export class Game {
     this.projectiles.render(alpha);
     this.abilities.render(alpha, frameDt);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
+    this.vfx.update(frameDt);
     this.shops.render(frameDt);
     this.chapels.render(frameDt);
     this.waterways.update(frameDt);

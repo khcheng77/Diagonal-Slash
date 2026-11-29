@@ -815,6 +815,60 @@ export const config = {
     },
   },
 
+  // 飛行道具特效（systems/ShotEffects.js，加法混色）：玩家的箭、同伴巫師的火球
+  vfx: {
+    emberGravity: 3, // 火星往下掉的加速度
+    // 箭的拖尾：一道淡金色的光
+    arrowTrail: { life: 0.16, width: 0.16, color: '#fff1c2', endColor: '#ffb648', intensity: 1.1 },
+    // 箭發射時的閃光、命中時的火花
+    arrowLaunch: { life: 0.15, flashSize: 0.9, flashColor: '#ffe7a8', intensity: 0.9 },
+    arrowHit: {
+      life: 0.28,
+      flashSize: 0.8,
+      flashColor: '#fff0c0',
+      sparks: 8,
+      sparkSize: 0.9,
+      sparkColor: '#ffd27a',
+      intensity: 1.2,
+      embers: 6,
+      emberSpeed: 4,
+      emberLife: 0.35,
+      emberSize: 0.08,
+      emberColor: '#ffc860',
+    },
+    // 火球：火焰拖尾（黃 → 紅）、一路噴火星、外圍的光暈
+    fireTrail: {
+      life: 0.45,
+      width: 0.9,
+      color: '#ffb040',
+      endColor: '#c01800',
+      intensity: 0.9,
+      embersPerSecond: 45,
+      emberSpeed: 1.5,
+      emberLife: 0.5,
+      emberSize: 0.12,
+      emberColor: '#ff8a20',
+    },
+    fireGlow: { size: 0.95, color: '#c2500f', flicker: 0.3 },
+    // 火球爆炸：大閃光、地上擴散的衝擊環、往外飛的火星（大小乘上爆炸半徑）
+    explosion: {
+      life: 0.6,
+      flashSize: 1.0,
+      flashColor: '#d2621a',
+      ringSize: 1.25,
+      ringColor: '#ff6a10',
+      sparks: 14,
+      sparkSize: 1.0,
+      sparkColor: '#ff9a30',
+      intensity: 1.0,
+      embers: 26,
+      emberSpeed: 3.2,
+      emberLife: 0.7,
+      emberSize: 0.14,
+      emberColor: '#ff7a1a',
+    },
+  },
+
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
   // 畫面上的敵人受到傷害，與距離成反比：傷害 = power × refDistance ÷ max(距離, minDistance)
   rage: {

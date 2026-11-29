@@ -37,6 +37,8 @@ export class CompanionSystem {
    */
   constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned, models = null }) {
     /** @type {(ax:number, az:number, bx:number, bz:number, who:string) => boolean} 村莊的牆是否擋住（Game 注入） */
+    /** @type {import('./ShotEffects.js').ShotEffects | null} 火球特效（Game 注入） */
+    this.vfx = null;
     this.wallBlocks = NEVER;
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** 動畫模型（characterAssets）；沒有就用方塊模型 */
@@ -425,6 +427,7 @@ export class CompanionSystem {
   _explode(b) {
     b.alive = false;
     this.dust.burst(b.pos.x, b.pos.y, b.pos.z, 0.6, 18, 1.4);
+    this.vfx?.burst('explosion', b.pos, b.blastRadius); // 火球爆炸：閃光、衝擊環、火星
     this.sfx.play('blast');
     for (const mon of [...this.spawner.monsters]) {
       if (!mon.alive) continue;
@@ -480,10 +483,17 @@ export class CompanionSystem {
       m.render(alpha);
       m.animate(animDt);
     }
+    const glow = config.vfx.fireGlow;
     this.balls.forEach((b, i) => {
       if (!b.alive) return this.fireballs.setMatrixAt(i, ZERO);
       _v.lerpVectors(b.prev, b.pos, alpha);
-      this.fireballs.setMatrixAt(i, _m.makeTranslation(_v.x, _v.y, _v.z));
+      // 火球本體微微脈動、外圍光暈閃爍、身後拖著火焰
+      const pulse = 1 + Math.sin(b.age * 40 + i) * 0.12;
+      this.fireballs.setMatrixAt(i, _m.makeScale(pulse, pulse, pulse).setPosition(_v.x, _v.y, _v.z));
+      if (this.vfx) {
+        this.vfx.glow(_v, glow.size * (1 + (Math.random() - 0.5) * glow.flicker), glow.color);
+        this.vfx.trail(b, _v, 'fireTrail');
+      }
     });
     this.fireballs.instanceMatrix.needsUpdate = true;
   }
