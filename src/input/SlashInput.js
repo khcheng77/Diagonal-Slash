@@ -16,6 +16,8 @@ export class SlashInput {
     this._segments = [];
     this._taps = [];
     this._nextStrokeId = 1;
+    /** 選斬擊以外的攻擊方式時為 false：還是會偵測輕點，但不產生斬擊線段與刀光 */
+    this.slashEnabled = true;
 
     surface.addEventListener('pointerdown', (e) => this._onDown(e));
     surface.addEventListener('pointermove', (e) => this._onMove(e));
@@ -34,7 +36,7 @@ export class SlashInput {
     this.surface.setPointerCapture?.(e.pointerId);
     const t = e.timeStamp / 1000;
     const trail = { points: [{ x: e.clientX, y: e.clientY, t, weak: false }], ended: false };
-    this.trails.push(trail);
+    if (this.slashEnabled) this.trails.push(trail);
     this.active.set(e.pointerId, {
       id: this._nextStrokeId++,
       x: e.clientX,
@@ -71,6 +73,13 @@ export class SlashInput {
     // 時間差下限，避免時間戳相同時速度爆大
     const dt = Math.max(t - stroke.t, 1 / 240);
     const point = { x, y, t, weak: false };
+    stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x0, y - stroke.y0));
+    if (!this.slashEnabled) {
+      stroke.x = x;
+      stroke.y = y;
+      stroke.t = t;
+      return;
+    }
     this._segments.push({
       strokeId: stroke.id,
       point, // CombatSystem 會把不算數的部分標成 weak，刀光畫得較暗
@@ -82,7 +91,6 @@ export class SlashInput {
       speed: len / dt,
     });
     stroke.trail.points.push(point);
-    stroke.moved = Math.max(stroke.moved, Math.hypot(x - stroke.x0, y - stroke.y0));
     stroke.x = x;
     stroke.y = y;
     stroke.t = t;

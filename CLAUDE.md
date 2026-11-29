@@ -60,7 +60,7 @@ npm run build    # 產出 dist/
 
 - 斬擊速度用 pointer 事件自身的 `timeStamp` 計算，不要用處理當下的 `performance.now()`（事件會對齊幀派送，低幀率時速度會被低估）。
 - 斬擊判定在 `renderer.render` 之後執行，使用這一幀的矩陣；擊殺產生的切片下一幀才出現。斬擊只打得到玩家周圍 `slashStats().reach` 公尺內的目標（怪物、建築外框、樹、牆段、箭），斬擊中腳下顯示範圍光圈。
-- 弓箭／魔法／爆氣：`systems/PlayerAbilities.js`（數值在 `config.bow`／`magic`／`rage`，等級換算在 `Progression.bowStats／magicStats／rageStats`）。魔法：`SlashInput` 偵測輕點（移動與時間都很小，`consumeTaps()`），點到怪物（投影框外擴 `tapPadding`）就射追蹤魔彈。弓箭：按鈕或 F 鍵，一次射出多支、分配給最近的敵人。箭與魔彈在 `systems/PlayerShots.js`（物件池、追蹤、各一個 InstancedMesh、被牆擋住），命中走 `combat.damageMonster()`。爆氣：玩家造成的傷害（`combat.onDamage`、箭與魔彈命中）累積怒氣，滿了按鈕或 R 鍵，畫面上的敵人受到 `power × refDistance ÷ max(距離, minDistance)` 的傷害。按鈕在 `ui/ActionButtons.js`（pointerdown 觸發並擋下事件，不會變成斬擊或搖桿；手機放在同伴血條上方）。
+- 攻擊方式三選一（`config.weapons`：斬擊／魔法／弓箭，一次只用一種；`PlayerAbilities.mode`，按鈕或 1／2／3 鍵切換）。非斬擊模式時 `SlashInput.slashEnabled = false`：不產生斬擊線段與刀光，只偵測輕點（`consumeTaps()`，移動與時間都很小）。`systems/PlayerAbilities.js`（數值在 `config.bow`／`magic`／`rage`，等級換算在 `Progression.bowStats／magicStats／rageStats`）。魔法：點到怪物（投影框外擴 `tapPadding`，沒點中就選 `tapAssist` px 內最近的）射追蹤魔彈。弓箭：點怪物（先射牠，其他箭射牠 `targetRadius` 內的敵人）或地面（往那個方向扇形射）。箭與魔彈在 `systems/PlayerShots.js`（物件池、追蹤、各一個 InstancedMesh、被牆擋住），命中走 `combat.damageMonster()`。爆氣：玩家造成的傷害（`combat.onDamage`、箭與魔彈命中）累積怒氣，滿了按鈕或 R 鍵，畫面上的敵人受到 `power × refDistance ÷ max(距離, minDistance)` 的傷害。按鈕在 `ui/ActionButtons.js`（攻擊方式選擇一排三個＋爆氣；pointerdown 觸發並擋下事件，不會變成斬擊或搖桿；手機放在同伴血條上方）。
 - 切片材質共用一個 shader program（`customProgramCacheKey`），並在啟動時 `renderer.compile` 預熱，避免第一次擊殺卡頓。
 - 與等級有關的數值（斬擊長度／粗細／傷害／連砍數、怪物數量／生成間隔／血量／精英機率）一律由 `systems/Progression.js` 換算，其他模組不要自己套成長公式。
 - 精英怪用同一個幾何體，靠 `mesh.scale` 與材質 `color`（乘在頂點色上）區分；切片會沿用原材質顏色。

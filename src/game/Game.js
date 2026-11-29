@@ -190,7 +190,7 @@ export class Game {
     this.abilities.shots.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack');
     this.combat.onDamage = (amount) => this.abilities.addRage(amount);
     this.actionButtons = new ActionButtons({
-      onBow: () => !this.paused && !this.death && this.abilities.fireBow(),
+      onMode: (id) => this.setWeapon(id),
       onRage: () => {
         if (this.paused || this.death) return;
         if (!this.abilities.burst()) this.sfx.play('denied');
@@ -455,9 +455,10 @@ export class Game {
 
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
-      // 弓箭、爆氣快捷鍵
+      // 攻擊方式（1／2／3）與爆氣快捷鍵
       if (!e.repeat && !this.paused && !this.death) {
-        if (e.code === config.bow.key) this.abilities.fireBow();
+        const weapon = config.weapons.list.find((w) => w.key === e.code);
+        if (weapon) this.setWeapon(weapon.id);
         else if (e.code === config.rage.key && !this.abilities.burst()) this.sfx.play('denied');
       }
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
@@ -580,6 +581,12 @@ export class Game {
     this.hitStop.trigger(t.hitStop);
     this.cameraFollow.addTrauma(t.trauma);
     this.sfx.play('chop');
+  }
+
+  /** 切換攻擊方式（斬擊／魔法／弓箭，一次只用一種） */
+  setWeapon(id) {
+    if (this.paused || this.death) return;
+    if (this.abilities.setMode(id)) this.sfx.play('swing');
   }
 
   /** 砍斷一段圍欄／城牆：要付修繕費 */
@@ -812,7 +819,7 @@ export class Game {
       this.slashInput.consumeTaps();
     } else {
       this.combat.update();
-      this.abilities.handleTaps(this.slashInput.consumeTaps()); // 輕點怪物：魔法
+      this.abilities.handleTaps(this.slashInput.consumeTaps()); // 輕點：魔法或弓箭（依選擇的攻擊方式）
     }
     this._renderFade();
     this.trail.render();
@@ -826,8 +833,11 @@ export class Game {
     this.party.update([...this.companions.members.values()]);
     const bow = this.progression.bowStats();
     this.actionButtons.update({
-      bowCooldown: this.abilities.bowCooldown,
-      bowMax: bow.cooldown,
+      mode: this.abilities.mode,
+      cooldowns: {
+        bow: this.abilities.bowCooldown / bow.cooldown,
+        magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
+      },
       arrows: bow.arrows,
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,

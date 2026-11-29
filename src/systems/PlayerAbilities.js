@@ -9,11 +9,15 @@ const _dir = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const _ndc = new THREE.Vector2();
+const _ray = new THREE.Raycaster();
+const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /**
- * 玩家除了斬擊以外的攻擊：
- * - 弓箭（按鈕／F 鍵）：一次射出 bowStats().arrows 支，各自追蹤最近的敵人；沒有敵人就往面向扇形射出
- * - 魔法（輕點畫面上的怪物）：射出追蹤魔彈，傷害 magicStats().damage
+ * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
+ * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
+ * - 魔法：點畫面上的怪物，射出追蹤魔彈，傷害 magicStats().damage
+ * - 弓箭：點畫面，一次射出 bowStats().arrows 支——點到的怪物先射，其他箭射牠附近的敵人；點地面就往那個方向扇形射出
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
  *   畫面上的每個敵人受到 power × refDistance ÷ max(距離, minDistance) 的傷害
  * 另外畫出斬擊範圍的光圈（斬擊中才顯示）與爆氣的衝擊波。
@@ -23,6 +27,7 @@ export class PlayerAbilities {
   constructor({ scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput }) {
     Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
     this.shots = new PlayerShots(scene);
+    this.mode = config.weapons.default; // 'slash' | 'magic' | 'bow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
     this.rage = 0;
@@ -110,16 +115,49 @@ export class PlayerAbilities {
     return _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1;
   }
 
+  // ---------- 攻擊方式 ----------
+
+  setMode(mode) {
+    if (!config.weapons.list.some((w) => w.id === mode) || mode === this.mode) return false;
+    this.mode = mode;
+    this.slashInput.slashEnabled = mode === 'slash';
+    return true;
+  }
+
+  /** 輕點：依目前的攻擊方式施放魔法或射箭（斬擊模式下不處理） */
+  handleTaps(taps) {
+    for (const tap of taps) {
+      if (this.mode === 'magic') {
+        const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
+        if (m) this.castMagic(m);
+      } else if (this.mode === 'bow') {
+        const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
+        this.fireBow(m ? { monster: m } : { point: this._groundPoint(tap.x, tap.y) });
+      }
+    }
+  }
+
   // ---------- 弓箭 ----------
 
-  /** 一次射出多支箭：分配給最近的幾個敵人，沒有敵人就往面向扇形射出 */
-  fireBow() {
+  /**
+   * 一次射出多支箭。
+   * @param {{monster?: object, point?: THREE.Vector3|null}} aim 點到的怪物（先射牠，其他箭射牠附近的敵人），或點到的地面位置
+   */
+  fireBow(aim = {}) {
     if (this.bowCooldown > 0 || this.player.dead) return false;
     const stats = this.progression.bowStats();
     const p = this.player.position;
-    const targets = this.spawner.monsters
-      .filter((m) => m.alive && !m.rising && Math.hypot(m.position.x - p.x, m.position.z - p.z) <= stats.range)
-      .sort((a, b) => a.position.distanceToSquared(p) - b.position.distanceToSquared(p));
+    const center = aim.monster?.position ?? aim.point ?? null;
+    const inRange = (m) => m.alive && !m.rising && Math.hypot(m.position.x - p.x, m.position.z - p.z) <= stats.range;
+    let targets = [];
+    if (center) {
+      targets = this.spawner.monsters
+        .filter((m) => inRange(m) && Math.hypot(m.position.x - center.x, m.position.z - center.z) <= config.bow.targetRadius)
+        .sort((a, b) => a.position.distanceToSquared(center) - b.position.distanceToSquared(center));
+      if (aim.monster && !targets.includes(aim.monster)) targets.unshift(aim.monster);
+    }
+    // 點地面：先面向那個方向（沒有敵人時扇形往那裡射）
+    if (!targets.length && aim.point) this.player.yaw = Math.atan2(aim.point.x - p.x, aim.point.z - p.z);
     _from.set(p.x, p.y + 1.35, p.z);
     for (let i = 0; i < stats.arrows; i++) {
       const target = targets.length ? targets[i % targets.length] : null;
@@ -140,14 +178,7 @@ export class PlayerAbilities {
 
   // ---------- 魔法 ----------
 
-  /** 輕點：找點到的怪物（投影框外擴 tapPadding，取離點最近的），射出魔彈 */
-  handleTaps(taps) {
-    for (const tap of taps) {
-      const m = this._monsterAt(tap.x, tap.y);
-      if (m) this.castMagic(m);
-    }
-  }
-
+  /** 點到的怪物：投影框外擴 tapPadding，取離點最近的 */
   _monsterAt(x, y) {
     const pad = config.magic.tapPadding;
     let best = null;
@@ -164,6 +195,34 @@ export class PlayerAbilities {
       }
     }
     return best;
+  }
+
+  /** 沒點中時的輔助瞄準：離點擊位置 maxPx 內、畫面上最近的怪物 */
+  _nearestOnScreen(x, y, maxPx) {
+    let best = null;
+    let bestD = maxPx;
+    for (const m of this.spawner.monsters) {
+      if (!m.alive || m.rising) continue;
+      m.mesh.updateMatrixWorld(true);
+      m.localBox.getCenter(_v).applyMatrix4(m.mesh.matrixWorld).project(this.camera);
+      if (_v.z > 1) continue;
+      const sx = ((_v.x + 1) / 2) * window.innerWidth;
+      const sy = ((1 - _v.y) / 2) * window.innerHeight;
+      const d = Math.hypot(sx - x, sy - y);
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  /** 螢幕座標 → 玩家腳下高度的水平面上的點 */
+  _groundPoint(x, y) {
+    _ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+    _ray.setFromCamera(_ndc, this.camera);
+    _plane.constant = -this.player.position.y;
+    return _ray.ray.intersectPlane(_plane, new THREE.Vector3());
   }
 
   castMagic(target) {
@@ -203,8 +262,8 @@ export class PlayerAbilities {
 
   render(alpha, frameDt) {
     this.shots.render(alpha);
-    // 斬擊範圍光圈：有手指／滑鼠在斬擊時淡入
-    const want = this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
+    // 斬擊範圍光圈：選斬擊、有手指／滑鼠在斬擊時淡入
+    const want = this.mode === 'slash' && this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
     this._ringAlpha += (want - this._ringAlpha) * Math.min(1, frameDt * 10);
     this.reachRing.visible = this._ringAlpha > 0.01;
     if (this.reachRing.visible) {

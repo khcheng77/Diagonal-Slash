@@ -751,9 +751,19 @@ export const config = {
     reachRingOpacity: 0.35,
   },
 
-  // 弓箭：按鈕（桌機 F 鍵）一次射出多支箭，自動瞄準最近的敵人；箭數隨等級增加
+  // 攻擊方式：斬擊、魔法、弓箭三選一（右下角的選擇按鈕，桌機 1／2／3 鍵切換），一次只用一種
+  weapons: {
+    default: 'slash',
+    list: [
+      { id: 'slash', name: '斬擊', icon: '⚔️', key: 'Digit1' },
+      { id: 'magic', name: '魔法', icon: '✨', key: 'Digit2' },
+      { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit3' },
+    ],
+  },
+
+  // 弓箭（選弓箭時點畫面）：一次射出多支箭——點到怪物就先射牠、其他箭射牠附近的敵人；
+  // 點地面就往那個方向射；箭數隨等級增加
   bow: {
-    key: 'KeyF',
     cooldown: 1.4, // 秒
     range: 32, // 瞄準範圍（公尺）
     arrows: 1, // 等級 1 的箭數
@@ -764,12 +774,13 @@ export const config = {
     homing: 5, // 追蹤強度（越大轉向越快）
     lifetime: 1.6,
     fanSpread: 0.14, // 沒有目標時扇形散開的角度間隔（弧度）
+    targetRadius: 14, // 點到的位置附近多遠內的敵人會分到其他箭（公尺）
     hitRadius: 0.7, // 打中判定（乘上怪物體型）
     shaftColor: '#8a6a43',
     tipColor: '#e8e3d8',
   },
 
-  // 魔法：點擊（輕點）畫面上的怪物，射出追蹤魔彈；傷害隨等級增加
+  // 魔法（選魔法時點畫面上的怪物）：射出追蹤魔彈；傷害隨等級增加
   magic: {
     cooldown: 0.6,
     damage: 1.4, // 等級 1
@@ -781,6 +792,7 @@ export const config = {
     tapMaxMove: 14, // 輕點：按下到放開移動不超過這麼多 CSS px
     tapMaxTime: 0.3, // 而且不超過這麼多秒（否則算拖曳／斬擊）
     tapPadding: 28, // 點擊判定：怪物投影框往外擴多少 CSS px
+    tapAssist: 180, // 沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（手機只有右半螢幕能點）
     color: '#8fd3ff',
     size: 0.32,
   },
