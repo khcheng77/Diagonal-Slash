@@ -18,7 +18,7 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
  * - 魔法：點畫面上的怪物，射出追蹤魔彈，傷害 magicStats().damage
- * - 弓箭：點畫面，一次射出 bowStats().arrows 支——點到的怪物先射，其他箭射牠附近的敵人；點地面就往那個方向扇形射出
+ * - 弓箭：點畫面就連發 bowStats().arrows 支（依序射出），連發結束後冷卻；點到的怪物先射，牠倒了射附近的敵人；點地面就往那個方向射
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
  *   畫面上的每個敵人受到 power × refDistance ÷ max(距離, minDistance) 的傷害
  * 另外畫出斬擊範圍的光圈（斬擊中才顯示）與爆氣的衝擊波。
@@ -217,41 +217,71 @@ export class PlayerAbilities {
   // ---------- 弓箭 ----------
 
   /**
-   * 一次射出多支箭。
-   * @param {{monster?: object, point?: THREE.Vector3|null}} aim 點到的怪物（先射牠，其他箭射牠附近的敵人），或點到的地面位置
+   * 弓箭連發：一次按下會依序射出 bowStats().arrows 支箭（每支間隔 burstInterval 秒），
+   * 連發結束後才開始冷卻 bowStats().cooldown。
+   * @param {{monster?: object, point?: THREE.Vector3|null}} aim 點到的怪物（先射牠，牠倒了就射附近的敵人），或點到的地面位置
    */
   fireBow(aim = {}) {
-    if (this.bowCooldown > 0 || this.player.dead) return false;
+    if (this.bowCooldown > 0 || this._burst || this.player.dead) return false;
     const stats = this.progression.bowStats();
     const p = this.player.position;
-    const center = aim.monster?.position ?? aim.point ?? null;
-    const inRange = (m) => m.alive && !m.rising && Math.hypot(m.position.x - p.x, m.position.z - p.z) <= stats.range;
-    let targets = [];
-    if (center) {
-      targets = this.spawner.monsters
-        .filter((m) => inRange(m) && Math.hypot(m.position.x - center.x, m.position.z - center.z) <= config.bow.targetRadius)
-        .sort((a, b) => a.position.distanceToSquared(center) - b.position.distanceToSquared(center));
-      if (aim.monster && !targets.includes(aim.monster)) targets.unshift(aim.monster);
-    }
-    // 點地面：先面向那個方向（沒有敵人時扇形往那裡射）
-    if (!targets.length && aim.point) this.player.yaw = Math.atan2(aim.point.x - p.x, aim.point.z - p.z);
-    _from.set(p.x, p.y + 1.35, p.z);
-    for (let i = 0; i < stats.arrows; i++) {
-      const target = targets.length ? targets[i % targets.length] : null;
-      // 同一目標的第二輪以後的箭稍微散開
-      const round = targets.length ? Math.floor(i / targets.length) : i - (stats.arrows - 1) / 2;
-      if (target) _dir.set(target.position.x - p.x, target.position.y + target.size - _from.y + 0.2, target.position.z - p.z);
-      else _dir.set(Math.sin(this.player.yaw), 0.05, Math.cos(this.player.yaw));
-      const spread = (targets.length ? round * (i % 2 ? 1 : -1) : round) * config.bow.fanSpread;
-      _dir.applyAxisAngle(UP, spread);
-      this.shots.fire('arrow', _from, _dir, target, stats.damage);
-    }
-    if (targets[0]) this._face(targets[0]);
-    this.vfx?.burst('arrowLaunch', _from); // 拉弓的閃光
-    this.bowCooldown = stats.cooldown;
-    this.sfx.play('bow');
+    if (!aim.monster && aim.point) this.player.yaw = Math.atan2(aim.point.x - p.x, aim.point.z - p.z);
+    this._burst = {
+      left: stats.arrows,
+      index: 0,
+      timer: 0, // 第一支馬上射
+      monster: aim.monster ?? null,
+      center: (aim.monster?.position ?? aim.point ?? null)?.clone() ?? null,
+      yaw: this.player.yaw,
+    };
+    this.bowCooldown = stats.cooldown; // 連發中按鈕顯示冷卻中、也不能再開新的一輪
     this.player.playAttack();
     return true;
+  }
+
+  /** 連發中：時間到就射下一支（固定步長） */
+  _updateBurst(dt) {
+    const b = this._burst;
+    if (!b) return;
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    if (this.player.dead) {
+      this._burst = null;
+      return;
+    }
+    const stats = this.progression.bowStats();
+    const p = this.player.position;
+    // 目標：點到的怪物還活著就射牠；不然射點的位置附近、範圍內最近的敵人；都沒有就往原本的方向射
+    let target = b.monster?.alive ? b.monster : null;
+    if (!target && b.center) {
+      let best = config.bow.targetRadius;
+      for (const m of this.spawner.monsters) {
+        if (!m.alive || m.rising || Math.hypot(m.position.x - p.x, m.position.z - p.z) > stats.range) continue;
+        const d = Math.hypot(m.position.x - b.center.x, m.position.z - b.center.z);
+        if (d < best) {
+          best = d;
+          target = m;
+        }
+      }
+    }
+    _from.set(p.x, p.y + 1.35, p.z);
+    if (target) {
+      _dir.set(target.position.x - p.x, target.position.y + target.size - _from.y + 0.2, target.position.z - p.z);
+      this._face(target);
+    } else {
+      // 沒有目標：往原本的方向射，左右輕微交錯
+      _dir.set(Math.sin(b.yaw), 0.05, Math.cos(b.yaw)).applyAxisAngle(UP, (b.index % 2 ? 1 : -1) * Math.ceil(b.index / 2) * config.bow.fanSpread * 0.5);
+    }
+    this.shots.fire('arrow', _from, _dir, target, stats.damage);
+    this.vfx?.burst('arrowLaunch', _from); // 每支箭拉弓的閃光
+    this.sfx.play('bow');
+    b.index++;
+    b.left--;
+    b.timer = config.bow.burstInterval;
+    if (b.left <= 0) {
+      this._burst = null;
+      this.bowCooldown = stats.cooldown; // 連發結束後才開始冷卻
+    }
   }
 
   // ---------- 魔法 ----------
@@ -370,7 +400,8 @@ export class PlayerAbilities {
   // ---------- 更新 ----------
 
   fixedUpdate(dt) {
-    this.bowCooldown = Math.max(0, this.bowCooldown - dt);
+    this._updateBurst(dt);
+    if (!this._burst) this.bowCooldown = Math.max(0, this.bowCooldown - dt); // 連發中不倒數
     this.magicCooldown = Math.max(0, this.magicCooldown - dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
       if (shot.kind === 'arrow') this.vfx?.burst('arrowHit', shot.pos); // 命中火花
@@ -424,5 +455,6 @@ export class PlayerAbilities {
   /** 換新遊戲／倒下時清空 */
   reset() {
     this.shots.items.forEach((it) => (it.alive = false));
+    this._burst = null;
   }
 }
