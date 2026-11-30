@@ -14,10 +14,14 @@ const UP = new THREE.Vector3(0, 1, 0);
  * - 玩家在最近的村莊倒下後於該村公會門口醒來（`byVillage.get(name).respawn`）
  * - 門口上方的招牌（LandmarkSigns，與商店、教堂同一套樣式）
  * - 屋頂上方旋轉的交叉雙劍（全部公會共用一個 InstancedMesh，不受霧影響）
+ * - 門口觸發：走到門口打開任務選單（QuestSystem）；要先離開觸發區才會再開（在門口醒來時不會馬上打開）
  */
 export class GuildSystem {
-  constructor(scene) {
+  /** @param {(guild: object) => void} [onEnter] 走到公會門口（開任務選單） */
+  constructor(scene, onEnter = null) {
     const r = config.respawn;
+    this.onEnter = onEnter;
+    this.inside = null; // 目前站在哪間公會的門口（要先離開才會再觸發）
     this.guilds = [];
     for (const village of config.villageModels.villages) {
       const place = village.layout.find((p) => p.guild);
@@ -48,6 +52,22 @@ export class GuildSystem {
     this.markers.name = 'guild-markers';
     scene.add(this.markers);
     this._time = 0;
+  }
+
+  /** 每個邏輯步檢查玩家是否走到某間公會的門口 */
+  fixedUpdate(player) {
+    const r = config.quests.triggerRadius;
+    let current = null;
+    if (!player.dead) {
+      for (const g of this.guilds) if (Math.hypot(player.position.x - g.respawn.x, player.position.z - g.respawn.z) < r) current = g;
+    }
+    if (current && current !== this.inside) this.onEnter?.(current);
+    this.inside = current;
+  }
+
+  /** 在某間公會門口醒來：當作已經站在觸發區內（不會馬上打開選單） */
+  suppressAt(villageName) {
+    this.inside = this.byVillage.get(villageName) ?? null;
   }
 
   render(frameDt) {

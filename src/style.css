@@ -1095,3 +1095,126 @@ body {
   background: #e24a3b;
   color: #fff;
 }
+
+/* ---------- 公會任務 ---------- */
+.quest-tracker {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  top: calc(max(8px, env(safe-area-inset-top)) + 58px);
+  width: 250px;
+  padding: 7px 10px 8px;
+  border-radius: 10px;
+  background: rgba(20, 14, 8, 0.62);
+  border: 1px solid rgba(217, 178, 95, 0.55);
+  color: #f6ead0;
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 10;
+  display: none;
+}
+
+.quest-tracker.visible {
+  display: block;
+}
+
+.quest-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.quest-head b {
+  flex: 1;
+  color: #f4dc9c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-arrow {
+  display: inline-block;
+  color: #ffd34d;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.quest-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.quest-timer.urgent {
+  color: #ff6a5a;
+  animation: quest-blink 0.8s steps(2) infinite;
+}
+
+.quest-line {
+  margin-top: 3px;
+  opacity: 0.92;
+}
+
+.quest-bar {
+  position: relative;
+  margin-top: 5px;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.quest-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#f2c45a, #c48a25);
+  transition: width 0.2s;
+}
+
+.quest-bar i.low {
+  background: linear-gradient(#ff6a5a, #c02a1a);
+}
+
+.quest-bar span {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+}
+
+.quest-village {
+  margin: -6px 0 6px;
+  text-align: center;
+  color: #d9b25f;
+  font-weight: 700;
+}
+
+.shop-swatch.quest-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  background: rgba(217, 178, 95, 0.25);
+}
+
+.pause-panel .quest-abandon {
+  align-self: center;
+  min-width: 64px;
+}
+
+/* 手機：HUD 在上方，任務欄放在左側 HUD 下方（右側是指引箭頭與小地圖） */
+@media (max-width: 640px) {
+  .quest-tracker {
+    top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+    width: min(230px, calc(100vw - 160px));
+    font-size: 11px;
+  }
+}
+
+@keyframes quest-blink {
+  50% {
+    opacity: 0.35;
+  }
+}

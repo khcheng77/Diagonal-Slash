@@ -37,6 +37,7 @@ export class EncounterDirector {
     // 村莊的牆（含門）擋住攻擊：牆內是安全的，除非牆被砍出缺口
     if (this.game.walls?.blocks(fromX, fromZ, target.position.x, target.position.z, 'attack')) return false;
     if (target === this.game.player) return this.hurtPlayer(damage, fromX, fromZ, extraKnockback);
+    if (target.isCaravan) return this.game.quests.hurtCaravan(damage);
     return this.game.companions.hurt(target, damage, fromX, fromZ, extraKnockback);
   }
 
@@ -64,7 +65,7 @@ export class EncounterDirector {
         case 'slam': {
           const b = config.boss;
           // 重踏打中範圍內的玩家與所有同伴
-          for (const t of [g.player, ...g.companions.alive]) {
+          for (const t of [g.player, ...g.companions.alive, ...g.quests.targets]) {
             const d = Math.hypot(t.position.x - event.x, t.position.z - event.z);
             if (d <= event.radius) this.hurt(t, event.damage, event.x, event.z, b.slamKnockback);
           }

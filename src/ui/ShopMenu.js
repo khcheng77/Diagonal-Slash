@@ -23,7 +23,7 @@ export class ShopMenu {
     this.overlay.className = 'pause-overlay shop-overlay';
     this.overlay.innerHTML = `
       <div class="pause-panel shop-panel" role="dialog" aria-modal="true" aria-labelledby="shop-title">
-        <h2 id="shop-title">冒險者公會</h2>
+        <h2 id="shop-title">商店</h2>
         <div class="shop-gold"><i class="coin"></i><b></b></div>
         <h3 class="shop-section">食物</h3>
         <div class="shop-food-status"></div>

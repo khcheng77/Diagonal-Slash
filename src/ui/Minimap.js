@@ -186,14 +186,46 @@ export class Minimap {
     });
   }
 
+  /** 任務標記：目的地＝金色圓圈、商隊＝金色方塊、大軍＝紅點 */
+  _drawQuest(quest) {
+    const m = config.minimap;
+    const ctx = this.ctx;
+    const k = this.css / m.size;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(20, 10, 0, 0.9)';
+    for (const q of quest) {
+      const [x, y] = this._toMap(q.x, q.z, 3);
+      if (q.kind === 'enemy') {
+        ctx.fillStyle = m.questEnemyColor;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1.8, 2.2 * k), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (q.kind === 'goal') {
+        ctx.strokeStyle = m.questColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(5, 7 * k), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(20, 10, 0, 0.9)';
+        ctx.lineWidth = 1.5;
+      } else {
+        const r = Math.max(3, 4.5 * k);
+        ctx.fillStyle = m.questColor;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+  }
+
   /**
    * @param {number} dt 實際經過秒數
    * @param {{x:number, z:number}} pos 玩家位置
    * @param {number} yaw 玩家朝向（atan2(dx, dz)）
    * @param {string|null} currentVillage 目前所在的村莊名稱
    * @param {{x:number, z:number, monster: object|null, respawnTimer: number}[]} lairs 區域魔王巢穴狀態
+   * @param {{x:number, z:number, kind:'caravan'|'goal'|'enemy'}[]} quest 進行中任務的標記（商隊、目的地、大軍）
    */
-  update(dt, pos, yaw, currentVillage, lairs = []) {
+  update(dt, pos, yaw, currentVillage, lairs = [], quest = []) {
     if (currentVillage !== this._current) {
       this._current = currentVillage;
       this._drawBase(currentVillage);
@@ -205,7 +237,8 @@ export class Minimap {
     this._blink = !this._blink;
     const [x, y] = this._toMap(pos.x, pos.z, 5);
     const lairState = lairs.map((l) => (l.respawnTimer > 0 ? 'd' : l.monster?.engaged ? (this._blink ? 'E' : 'e') : 'a')).join('');
-    const key = `${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(yaw * 8)},${lairState}`;
+    const questKey = quest.map((q) => this._toMap(q.x, q.z, 3).map(Math.round).join(':')).join(';');
+    const key = `${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(yaw * 8)},${lairState},${questKey}`;
     if (key === this._px) return;
     this._px = key;
 
@@ -216,6 +249,7 @@ export class Minimap {
     ctx.drawImage(this.base, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this._drawLairs(lairs, lairState);
+    this._drawQuest(quest);
     // 玩家：朝向箭頭（世界方向 (sin yaw, cos yaw) → 地圖 (x 右, z 下)）
     const size = Math.max(7, s / 14);
     ctx.translate(x, y);

@@ -285,7 +285,7 @@ export class MonsterSpawner {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = diff.spawnInterval;
-      const regular = this.monsters.reduce((n, m) => n + (m.lair || m.squad ? 0 : 1), 0); // 巢穴魔王、弓箭手部隊不佔名額
+      const regular = this.monsters.reduce((n, m) => n + (m.lair || m.squad || m.quest ? 0 : 1), 0); // 巢穴魔王、弓箭手部隊、任務怪物不佔名額
       if (regular < cap) this._spawnNear(player);
     }
 
@@ -303,13 +303,14 @@ export class MonsterSpawner {
       // 太遠就回收；弓箭手部隊用自己的（較遠的）距離
       const limit = monster.squad ? config.archerSquad.despawnDistance : m.despawnDistance;
       const far = monster.position.distanceTo(player.position) > limit;
-      if (far && !monster.isBoss) this.remove(monster);
+      if (far && !monster.isBoss && !monster.quest) this.remove(monster);
     }
     return events;
   }
 
-  /** 預設打玩家；有同伴明顯比玩家近時改打同伴 */
+  /** 預設打玩家；有同伴（或護送的商隊）明顯比玩家近時改打它 */
   _chooseTarget(monster, player, allies) {
+    if (monster.questTarget?.alive) return monster.questTarget; // 護送任務的伏兵：一定先打商隊
     const p = monster.position;
     let target = player;
     let best = Math.hypot(player.position.x - p.x, player.position.z - p.z) * config.monster.targetCompanionFactor;

@@ -86,6 +86,20 @@ export class Progression {
     return { required: r.required + r.requiredPerLevel * n, power: r.power + r.powerPerLevel * n };
   }
 
+  /** 公會任務：報酬、商隊血量、伏兵數、大軍數量倍率 */
+  questStats(level = this.level) {
+    const e = config.quests.escort;
+    const d = config.quests.defense;
+    const n = level - 1;
+    return {
+      escortReward: Math.round(e.reward + e.rewardPerLevel * n),
+      caravanHp: e.hp + e.hpPerLevel * n,
+      ambushCount: Math.min(e.ambushMax, Math.round(e.ambushCount + e.ambushPerLevel * n)),
+      defenseReward: Math.round(d.reward + d.rewardPerLevel * n),
+      armyScale: Math.min(d.scaleMax, 1 + d.scalePerLevel * n),
+    };
+  }
+
   /** 生成怪物用的難度參數 */
   difficulty(level = this.level) {
     const m = config.monster;

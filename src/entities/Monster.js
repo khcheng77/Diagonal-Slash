@@ -93,6 +93,8 @@ export class Monster {
     this.type = type;
     this.lair = lair;
     this.squad = null; // 弓箭手部隊（ArcherSquads 設定）
+    this.quest = null; // 公會任務的怪物（QuestSystem 設定：不佔名額、不會被回收）
+    this.questTarget = null; // 一定要打的目標（護送任務的伏兵 → 商隊）
     this.waypoint = null;
     this.routeTimer = 0;
     this.engaged = !lair;
@@ -170,9 +172,11 @@ export class Monster {
 
     const dx = player.position.x - this.position.x;
     const dz = player.position.z - this.position.z;
-    const dist = Math.hypot(dx, dz) || 0.0001;
-    const ux = dx / dist;
-    const uz = dz / dist;
+    const raw = Math.hypot(dx, dz) || 0.0001;
+    const ux = dx / raw;
+    const uz = dz / raw;
+    // 體型大的目標（護送任務的商隊）：距離從它的外緣算起
+    const dist = Math.max(0.0001, raw - (player.bodyRadius ?? 0));
 
     // ---- 行為：決定期望速度與事件 ----
     let wantX = 0;
@@ -223,7 +227,7 @@ export class Monster {
     const pdx = this.position.x - player.position.x;
     const pdz = this.position.z - player.position.z;
     const pd = Math.hypot(pdx, pdz);
-    const minPlayer = this.contact * 0.8;
+    const minPlayer = this.contact * 0.8 + (player.bodyRadius ?? 0);
     if (pd > 0 && pd < minPlayer) {
       this.position.x = player.position.x + (pdx / pd) * minPlayer;
       this.position.z = player.position.z + (pdz / pd) * minPlayer;

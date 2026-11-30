@@ -419,6 +419,63 @@ export const config = {
 
   // 北邊山路（山脊稜線道路）的弓箭手部隊：玩家走上山（站在山脊上）時，在前方山路上出現 size 名弓箭手；
   // 一次只有一隊，整隊被消滅或被甩開後，冷卻 cooldown 秒才出下一隊
+  // 冒險者公會的任務（systems/QuestSystem.js）：一次只能接一個；完成得到金幣，失敗（或放棄）賠償報酬的一半（不夠就記成欠款）
+  // 報酬、商隊血量、伏兵與大軍數量隨等級成長（Progression.questStats）
+  quests: {
+    failPenalty: 0.5, // 失敗賠償 = 報酬 × 這個比例
+    triggerRadius: 1.6, // 公會門口多近會打開任務選單
+    abandonConfirmTime: 3, // 「放棄任務」要在幾秒內按第二次
+    // 商隊護送：晨風村（最大的村莊）的公會接；從晨風村的城門出發，沿道路走到另一個村莊
+    escort: {
+      list: [
+        { id: 'escort-pine', title: '護送商隊到松林村', from: '晨風村', to: '松林村', road: '晨風村 → 松林村', startGate: 'north', endGate: 'west', rewardFactor: 1 },
+        { id: 'escort-vale', title: '護送商隊到河谷村', from: '晨風村', to: '河谷村', road: '晨風村 → 河谷村', startGate: 'west', endGate: 'south', rewardFactor: 0.95 },
+      ],
+      gateInset: 6, // 商隊在城門內多遠出發／抵達
+      speed: 2.2, // 商隊速度（公尺／秒）：比哥布林慢，伏兵追得上
+      blockedRange: 2.2, // 怪物貼在馬車外緣這個距離內時商隊停下來（被包圍就走不了）
+      followRange: 16, // 玩家在這個距離內商隊才會前進（太遠就停下來等）
+      hp: 420, // 商隊血量（商人與馬車共用；歸零＝任務失敗）
+      hpPerLevel: 70,
+      bodyRadius: 1.5, // 怪物攻擊、推擠用的半徑（馬車中心）
+      reward: 140,
+      rewardPerLevel: 22,
+      ambushAt: [0.2, 0.45, 0.68, 0.88], // 走到路程的這些比例時，路邊出現伏兵（一定先打商隊）
+      ambushCount: 4,
+      ambushPerLevel: 0.35, // 每級多幾隻
+      ambushMax: 10,
+      ambushDistance: 24, // 從商隊前方側邊多遠的地方出現
+      ambushTypes: ['goblin', 'goblin', 'runner', 'archer', 'brute'],
+      warnFractions: [0.5, 0.25], // 商隊血量低於這些比例時跳出警告
+      merchant: { file: 'Rogue', height: 1.75, tint: '#e0b98a', side: -1.35, forward: 0.4 }, // 走在馬車左側的商人
+      colors: { wood: '#8a5a32', darkWood: '#4a3020', canvas: '#efe3c4', horse: '#6b4a2e', mane: '#2e2016', crate: '#b08850' },
+      flashColor: '#ff3020',
+    },
+    // 擊退怪物大軍：山邊的村莊（松林村、河谷村）的公會接；大軍從山路那一側分波殺過來
+    defense: {
+      list: [
+        { id: 'defend-pine', title: '擊退來襲的怪物大軍', village: '松林村', from: [134, -298] },
+        { id: 'defend-vale', title: '擊退來襲的怪物大軍', village: '河谷村', from: [-176, -312] },
+      ],
+      // 每一波的組成（數量再乘上等級倍率）；最後一波有精英食人魔
+      waves: [
+        { goblin: 5, runner: 3 },
+        { goblin: 4, archer: 3, runner: 2 },
+        { goblin: 4, archer: 2, brute: 2, eliteBrute: 1 },
+      ],
+      scalePerLevel: 0.08, // 數量倍率 = 1 + scalePerLevel × (等級 − 1)
+      scaleMax: 2.2,
+      firstDelay: 6, // 接下任務後幾秒第一波出現
+      nextWaveAlive: 2, // 這一波剩下幾隻以下就叫下一波
+      waveDelay: 5,
+      spread: 9, // 每一波在出發點周圍多大範圍出現
+      timeLimit: 300, // 秒：時間到還沒打完＝村莊失守
+      leaveDistance: 150, // 離開村莊這麼遠＝丟下村莊（失敗）
+      reward: 180,
+      rewardPerLevel: 26,
+    },
+  },
+
   archerSquad: {
     size: 10,
     triggerRidge: 0.35, // 玩家所在位置的山脊程度（ridgeAt().p，0..1）超過這個值才會出現（＝在山上）
@@ -459,6 +516,8 @@ export const config = {
 
   // 小地圖：標出所有村莊與玩家位置。範圍自動涵蓋所有村莊（外加 margin），玩家走出範圍時貼在邊緣
   minimap: {
+    questColor: '#ffd34d', // 任務：商隊（方塊）與目的地（圓圈）
+    questEnemyColor: '#ff4a3a', // 任務：怪物大軍（紅點）
     size: 168, // 桌機邊長（CSS px）
     mobileSize: 112, // 手機（寬度 ≤ 640px）
     margin: 70, // 村莊外再多涵蓋幾公尺

@@ -37,6 +37,9 @@ import { Economy } from '../systems/Economy.js';
 import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
+import { QuestSystem } from '../systems/QuestSystem.js';
+import { QuestMenu } from '../ui/QuestMenu.js';
+import { QuestTracker } from '../ui/QuestTracker.js';
 import { ChapelSystem } from '../systems/ChapelSystem.js';
 import { FoodSystem } from '../systems/FoodSystem.js';
 import { PlayerAbilities } from '../systems/PlayerAbilities.js';
@@ -217,8 +220,15 @@ export class Game {
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
     this.chapels = new ChapelSystem(this.scene); // 教堂周邊回血
-    // 倒下後在起始村莊的冒險者公會醒來
-    this.guild = new GuildSystem(this.scene);
+    // 冒險者公會：倒下後在最近村莊的公會門口醒來；走到門口打開任務選單
+    this.guild = new GuildSystem(this.scene, (guild) => this.openGuild(guild));
+    this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null);
+    this.questMenu = new QuestMenu({
+      onAccept: (id) => this.acceptQuest(id),
+      onAbandon: () => this.abandonQuest(),
+      onClose: () => this.closeGuild(),
+    });
+    this.questTracker = new QuestTracker();
     this.respawnPoints = this._findRespawnPoints(); // 每個村莊一個醒來的地方
     this.fade = new ScreenFade();
     /** @type {{phase: 'out'|'hold'|'in', t: number, hadBoss: boolean}|null} 倒下的演出 */
@@ -306,6 +316,7 @@ export class Game {
     this.economy.debt = p.debt ?? 0;
     this.food.food = p.food ?? config.food.start;
     this.companions.restore(p.companions, p.downed);
+    this.quests.settleInterrupted(p.quest); // 上次進行中的任務在重新載入時中斷＝失敗
     return true;
   }
 
@@ -325,6 +336,7 @@ export class Game {
       food: this.food.food,
       companions: this.companions.levels,
       downed: this.companions.downedKinds,
+      quest: this.quests.pendingPenalty,
       x: pos.x,
       z: pos.z,
     });
@@ -389,6 +401,50 @@ export class Game {
     this.saveNow();
     this.sfx.play('shop');
     this.shopMenu.open(this._shopState());
+  }
+
+  /** 走到冒險者公會門口：打開任務選單（遊戲暫停） */
+  openGuild(guild) {
+    if (this.paused || this.death) return;
+    this.paused = true;
+    this.loop.stop();
+    this.saveNow();
+    this.sfx.play('shop');
+    this._guildOpen = guild;
+    this.questMenu.open(this._questState());
+  }
+
+  closeGuild() {
+    if (!this.questMenu.isOpen) return;
+    this.questMenu.close();
+    this._guildOpen = null;
+    this.paused = false;
+    this.input.keyboard.down.clear();
+    this.loop.start();
+  }
+
+  _questState() {
+    const village = this._guildOpen?.village ?? '';
+    const s = this.quests.status();
+    return {
+      village,
+      gold: this.economy.gold,
+      active: s ? { title: s.title, line: s.line, penalty: this.quests.active.penalty } : null,
+      offers: this.quests.offersAt(village),
+    };
+  }
+
+  acceptQuest(id) {
+    if (!this.quests.accept(id, this._guildOpen?.village)) {
+      this.sfx.play('denied');
+      return;
+    }
+    this.closeGuild();
+  }
+
+  abandonQuest() {
+    this.quests.abandon();
+    this.questMenu.render(this._questState());
   }
 
   closeShop() {
@@ -488,6 +544,7 @@ export class Game {
       }
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
       if (this.shopMenu?.isOpen) this.closeShop();
+      else if (this.questMenu?.isOpen) this.closeGuild();
       else if (this.paused) this.resume();
       else this.pause();
     });
@@ -543,7 +600,7 @@ export class Game {
     resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
     this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
 
-    const events = this.spawner.fixedUpdate(dt, this.player, this.companions.alive);
+    const events = this.spawner.fixedUpdate(dt, this.player, [...this.companions.alive, ...this.quests.targets]);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
@@ -551,15 +608,17 @@ export class Game {
       this.walls.resolve(m.position, m.prevPosition, config.monster.radius * m.size, 'monster'); // 怪物只能從缺口進出
     }
     this.director.handleEvents(events);
-    this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive], (target, damage, from) =>
+    this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive, ...this.quests.targets], (target, damage, from) =>
       this.director.hurt(target, damage, from.x, from.z),
     );
     this.director.fixedUpdate(dt);
     this.squads.fixedUpdate(dt);
+    this.quests.fixedUpdate(dt);
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
     this.shops.fixedUpdate(dt, this.player);
+    this.guild.fixedUpdate(this.player);
     // 走進村莊時顯示村名
     const village = this.buildings.villageAt?.(this.player.position) ?? null;
     if (village !== this._village) {
@@ -668,6 +727,7 @@ export class Game {
   onKill(monster) {
     if (monster.isBoss) this.director.onBossKilled(monster);
     this.squads.onKill(monster);
+    this.quests.onKill(monster);
     const gold = this.economy.goldFor(monster, this.progression.level);
     if (gold > 0) {
       this.economy.add(gold);
@@ -753,6 +813,7 @@ export class Game {
     this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss, respawn: this._nearestRespawn(this.player.position) };
     this.player.dead = true;
     this.player.velocity.set(0, 0, 0);
+    this.quests.onPlayerDeath(); // 進行中的任務失敗
     this.sfx.play('down');
     this.sfx.setDucked(true);
   }
@@ -792,6 +853,7 @@ export class Game {
     this.projectiles.items.forEach((it) => (it.alive = false));
     this.abilities.reset();
     this.squads.reset();
+    if (point.place) this.guild.suppressAt(point.village); // 在公會門口醒來：不要馬上打開任務選單
     this.director.onPlayerDeath(hadBoss);
     this.companions.regroup();
     this.food.add(Math.max(0, config.food.respawnFood - this.food.food)); // 村民給的應急口糧
@@ -828,6 +890,7 @@ export class Game {
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.vfx.update(frameDt);
     this.shops.render(frameDt);
+    this.quests.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.chapels.render(frameDt);
     this.guild.render(frameDt);
     this.waterways.update(frameDt);
@@ -874,7 +937,9 @@ export class Game {
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
     });
-    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs);
+    const quest = this.quests.status();
+    this.questTracker.update(quest);
+    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs, quest?.markers ?? []);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({

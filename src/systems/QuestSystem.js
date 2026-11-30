@@ -1,0 +1,409 @@
+import * as THREE from 'three';
+import { config } from '../config.js';
+import { roads } from '../game/waterways.js';
+import { heightAt } from '../game/terrain.js';
+import { Caravan } from '../entities/Caravan.js';
+
+const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+
+/**
+ * 冒險者公會的任務（一次只能接一個）：
+ * - 商隊護送（晨風村）：商隊從城門內出發，沿道路走到另一個村莊。玩家在 followRange 內商隊才前進；
+ *   走到路程的幾個比例時路邊出現伏兵（一定先打商隊）。商隊血量歸零＝失敗。
+ *   商隊是怪物的攻擊目標之一（Game 把它加進 allies），玩家與同伴的攻擊打不到它。
+ * - 擊退怪物大軍（松林村、河谷村）：大軍從山路那一側分波殺過來；全部打倒＝成功，
+ *   時間到、或玩家離開村莊太遠＝失敗。
+ * 玩家倒下時進行中的任務失敗。完成得到報酬；失敗（含放棄）賠償報酬 × failPenalty（不夠付就記成欠款）。
+ * 任務怪物 monster.quest 指向目前的任務：不佔一般怪物名額、不會因為離玩家太遠被回收。
+ */
+export class QuestSystem {
+  constructor(game, merchantModel) {
+    this.game = game;
+    /** @type {object|null} 進行中的任務 */
+    this.active = null;
+    this.caravan = new Caravan(game.scene, merchantModel);
+    this.routes = new Map(config.quests.escort.list.map((q) => [q.id, this._buildRoute(q)]));
+  }
+
+  /** 某個公會（村莊名稱）可以接的任務定義 */
+  offersAt(village) {
+    const q = config.quests;
+    const stats = this.game.progression.questStats();
+    const out = [];
+    for (const e of q.escort.list) {
+      if (e.from !== village) continue;
+      const reward = Math.round(stats.escortReward * e.rewardFactor);
+      out.push({
+        id: e.id,
+        kind: 'escort',
+        title: e.title,
+        desc: `商隊在${gateName(e.startGate)}等你。跟在商隊旁邊（離太遠它會停下來等），沿路會有伏兵專打商隊。商人和馬車被打倒就失敗。`,
+        detail: `商隊血量 ${Math.round(stats.caravanHp)}・路上約 ${q.escort.ambushAt.length} 批伏兵、每批 ${stats.ambushCount} 隻`,
+        reward,
+        penalty: Math.round(reward * q.failPenalty),
+      });
+    }
+    for (const d of q.defense.list) {
+      if (d.village !== village) continue;
+      const reward = stats.defenseReward;
+      const total = this._armySize(stats.armyScale);
+      out.push({
+        id: d.id,
+        kind: 'defense',
+        title: d.title,
+        desc: `怪物大軍正從山路往${village}殺過來，分 ${q.defense.waves.length} 波進攻。在 ${Math.round(q.defense.timeLimit / 60)} 分鐘內全部打倒；離開村莊太遠也算失敗。`,
+        detail: `大軍約 ${total} 隻（最後一波有精英食人魔）`,
+        reward,
+        penalty: Math.round(reward * q.failPenalty),
+      });
+    }
+    return out;
+  }
+
+  /** 接任務；回傳是否成功 */
+  accept(id, village) {
+    if (this.active) return false;
+    const offer = this.offersAt(village).find((o) => o.id === id);
+    if (!offer) return false;
+    const g = this.game;
+    const q = { ...offer, killed: 0, time: 0 };
+    if (offer.kind === 'escort') {
+      const def = config.quests.escort.list.find((e) => e.id === id);
+      const route = this.routes.get(id); // pts 是 Vector2（x, y = 世界 x, z）
+      Object.assign(q, { def, route, distance: 0, ambushIndex: 0, warnIndex: 0, met: false, waitingNotice: 0 });
+      const p0 = route.pts[0];
+      const p1 = route.pts[1];
+      this.caravan.start(p0.x, p0.y, Math.atan2(p1.x - p0.x, p1.y - p0.y), g.progression.questStats().caravanHp);
+      this.active = q;
+      g.banner.show(`接下任務：${offer.title}`, [`商隊在晨風村${gateName(def.startGate)}等你`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
+    } else {
+      const def = config.quests.defense.list.find((d) => d.id === id);
+      const v = config.villageModels.villages.find((x) => x.name === def.village);
+      Object.assign(q, { def, village: v, wave: 0, waveTimer: config.quests.defense.firstDelay, members: [], total: this._armySize(g.progression.questStats().armyScale) });
+      this.active = q;
+      g.banner.show(`接下任務：${offer.title}`, [`${config.quests.defense.firstDelay} 秒後大軍從山路殺到`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
+    }
+    g.sfx.play('buy');
+    return true;
+  }
+
+  /** 放棄＝失敗（賠償） */
+  abandon() {
+    if (this.active) this.fail('放棄了任務');
+  }
+
+  /** 商隊（給怪物當目標用）；沒有護送任務時不在清單裡 */
+  get targets() {
+    return this.active?.kind === 'escort' && this.caravan.alive ? [this.caravan] : [];
+  }
+
+  /** 怪物打中商隊（EncounterDirector.hurt） */
+  hurtCaravan(damage) {
+    const q = this.active;
+    if (!q || q.kind !== 'escort' || !this.caravan.alive) return false;
+    const c = this.caravan;
+    c.hp = Math.max(0, c.hp - damage);
+    c.flash();
+    const warn = config.quests.escort.warnFractions;
+    if (q.warnIndex < warn.length && c.hp / c.maxHp <= warn[q.warnIndex]) {
+      q.warnIndex++;
+      this.game.banner.show('商隊遭到攻擊！', [`商隊血量剩 ${Math.round((c.hp / c.maxHp) * 100)}%`], 'red');
+    }
+    if (c.hp <= 0) this.fail('商隊被消滅了');
+    return true;
+  }
+
+  onKill(monster) {
+    const q = this.active;
+    if (q && monster.quest === q) q.killed++;
+  }
+
+  /** 玩家倒下（Game.onPlayerDeath） */
+  onPlayerDeath() {
+    if (this.active) this.fail('你倒下了');
+  }
+
+  fixedUpdate(dt) {
+    const q = this.active;
+    if (!q) return;
+    q.time += dt;
+    if (q.kind === 'escort') this._updateEscort(q, dt);
+    else this._updateDefense(q, dt);
+  }
+
+  // ---------- 商隊護送 ----------
+
+  /** 路線：城門內 → 城門 → 道路 → 目的地的門 → 門內 */
+  _buildRoute(def) {
+    const c = config.quests.escort;
+    const villages = config.villageModels.villages;
+    const gate = (name, dir, inset) => {
+      const v = villages.find((x) => x.name === name);
+      const [dx, dz] = GATE_DIRS[dir];
+      const r = v.radius + config.walls.offset - inset;
+      return { x: v.x + dx * r, z: v.z + dz * r };
+    };
+    const road = roads.find((r) => r.name === def.road);
+    const pts = [gate(def.from, def.startGate, c.gateInset), gate(def.from, def.startGate, 0), ...road.pts, gate(def.to, def.endGate, 0), gate(def.to, def.endGate, c.gateInset)].map(
+      (p) => new THREE.Vector2(p.x, p.z),
+    );
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    return { pts, cum, length: cum[cum.length - 1] };
+  }
+
+  /** 路線上距離 s 的位置與方向 */
+  _pointAt(route, s, out) {
+    const { pts, cum } = route;
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = pts[i - 1];
+    const b = pts[i];
+    const t = Math.min(1, Math.max(0, (s - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1])));
+    out.x = a.x + (b.x - a.x) * t;
+    out.z = a.y + (b.y - a.y) * t;
+    out.yaw = Math.atan2(b.x - a.x, b.y - a.y);
+    return out;
+  }
+
+  _updateEscort(q, dt) {
+    const c = config.quests.escort;
+    const g = this.game;
+    const car = this.caravan;
+    car.prevPosition.copy(car.position);
+    car.prevYaw = car.yaw;
+    const near = Math.hypot(g.player.position.x - car.position.x, g.player.position.z - car.position.z) < c.followRange;
+    if (near && !q.met) {
+      q.met = true;
+      g.banner.show('商隊出發了', [`目的地：${q.def.to}`, '跟緊商隊，保護它不被怪物打倒']);
+    }
+    // 怪物貼在馬車旁邊時停下來（被包圍就走不了，要玩家把怪物打跑）
+    const reach = car.bodyRadius + c.blockedRange;
+    q.blocked = g.spawner.monsters.some((m) => m.alive && Math.hypot(m.position.x - car.position.x, m.position.z - car.position.z) < reach + config.monster.radius * m.size);
+    car.moving = near && !q.blocked && q.distance < q.route.length;
+    if (car.moving) q.distance = Math.min(q.route.length, q.distance + c.speed * dt);
+    const at = this._pointAt(q.route, q.distance, {});
+    car.position.set(at.x, heightAt(at.x, at.z), at.z);
+    // 轉向平滑一點
+    const dy = Math.atan2(Math.sin(at.yaw - car.yaw), Math.cos(at.yaw - car.yaw));
+    car.yaw += dy * Math.min(1, dt * 4);
+    // 前後輪高度差 → 車身前後傾斜
+    const fx = Math.sin(car.yaw) * 1.6;
+    const fz = Math.cos(car.yaw) * 1.6;
+    car.pitch = Math.atan2(heightAt(at.x + fx, at.z + fz) - heightAt(at.x - fx, at.z - fz), 3.2);
+
+    // 推開玩家與怪物（不要穿過馬車）
+    pushOut(g.player.position, car.position, car.bodyRadius + config.village.collisionRadius);
+    for (const m of g.spawner.monsters) pushOut(m.position, car.position, car.bodyRadius + config.monster.radius * m.size);
+
+    // 伏兵
+    const frac = q.distance / q.route.length;
+    if (q.ambushIndex < c.ambushAt.length && frac >= c.ambushAt[q.ambushIndex]) {
+      q.ambushIndex++;
+      this._ambush(q, at);
+    }
+    if (q.distance >= q.route.length) this.succeed(`商隊平安抵達${q.def.to}`);
+  }
+
+  _ambush(q, at) {
+    const c = config.quests.escort;
+    const g = this.game;
+    const n = g.progression.questStats().ambushCount;
+    // 商隊前方、道路的一側（隨機左右）
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const fx = Math.sin(at.yaw);
+    const fz = Math.cos(at.yaw);
+    const cx = at.x + fx * c.ambushDistance * 0.6 + fz * side * c.ambushDistance * 0.8;
+    const cz = at.z + fz * c.ambushDistance * 0.6 - fx * side * c.ambushDistance * 0.8;
+    let spawned = 0;
+    for (let i = 0; i < n; i++) {
+      const type = c.ambushTypes[Math.floor(Math.random() * c.ambushTypes.length)];
+      const m = this._spawnNear(type, cx, cz, 5, this.caravan.position, false, q);
+      if (m) {
+        m.questTarget = this.caravan; // 伏兵一定先打商隊
+        spawned++;
+      }
+    }
+    if (spawned) {
+      g.sfx.play('roar');
+      g.banner.show('伏兵！', [`${spawned} 隻怪物衝向商隊`], 'red');
+    }
+  }
+
+  // ---------- 擊退大軍 ----------
+
+  _armySize(scale) {
+    return config.quests.defense.waves.reduce((n, w) => n + Object.values(w).reduce((a, k) => a + Math.max(1, Math.round(k * scale)), 0), 0);
+  }
+
+  _updateDefense(q, dt) {
+    const d = config.quests.defense;
+    const g = this.game;
+    const v = q.village;
+    if (Math.hypot(g.player.position.x - v.x, g.player.position.z - v.z) > d.leaveDistance) {
+      this.fail(`你丟下${v.name}離開了`);
+      return;
+    }
+    if (q.time >= d.timeLimit) {
+      this.fail(`${v.name}失守了`);
+      return;
+    }
+    const alive = q.members.filter((m) => m.alive && m.quest === q).length;
+    if (q.wave < d.waves.length) {
+      if (q.wave > 0 && alive > d.nextWaveAlive) return;
+      q.waveTimer -= dt;
+      if (q.waveTimer <= 0) {
+        this._spawnWave(q);
+        q.waveTimer = d.waveDelay;
+      }
+    } else if (alive === 0) {
+      this.succeed(`擊退了攻擊${v.name}的怪物大軍`);
+    }
+  }
+
+  _spawnWave(q) {
+    const d = config.quests.defense;
+    const g = this.game;
+    const scale = g.progression.questStats().armyScale;
+    const wave = d.waves[q.wave];
+    const [fx, fz] = q.def.from;
+    const ref = { x: fx, z: fz }; // 出發點本身（以村莊中心為參考會被牆擋住）
+    for (const [key, count] of Object.entries(wave)) {
+      const elite = key.startsWith('elite');
+      const type = elite ? key.slice(5).toLowerCase() : key;
+      const n = Math.max(1, Math.round(count * scale));
+      for (let i = 0; i < n; i++) {
+        const m = this._spawnNear(type, fx, fz, d.spread, ref, elite, q);
+        if (m) q.members.push(m);
+      }
+    }
+    q.wave++;
+    g.sfx.play('roar');
+    g.cameraFollow.addTrauma(0.25);
+    g.banner.show(`第 ${q.wave} 波大軍來襲！`, [q.wave === d.waves.length ? '最後一波：精英食人魔領軍' : '從山路殺過來了'], 'red');
+  }
+
+  /** 在 (cx, cz) 附近找一個可以生成的位置（不在牆內、不隔著河），找不到就算了 */
+  _spawnNear(type, cx, cz, spread, ref, elite, q) {
+    const s = this.game.spawner;
+    for (let k = 0; k < 10; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * spread;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      if (s.isBlocked(x, z, ref.x, ref.z)) continue;
+      const m = s._spawn(type, x, z, { elite });
+      m.quest = q;
+      return m;
+    }
+    return null;
+  }
+
+  // ---------- 結束 ----------
+
+  succeed(message) {
+    const q = this.active;
+    const g = this.game;
+    this._end();
+    g.economy.add(q.reward);
+    g.goldPopups.show(g.player.position.clone().setY(g.player.position.y + 2.2), q.reward);
+    g.sfx.play('victory');
+    g.banner.show('任務完成！', [message, `報酬 ${q.reward} 金幣`]);
+    g.saveNow();
+  }
+
+  fail(reason) {
+    const q = this.active;
+    const g = this.game;
+    this._end();
+    const { owed } = g.economy.charge(q.penalty);
+    g.goldPopups.show(g.player.position.clone().setY(g.player.position.y + 2.2), -q.penalty);
+    g.sfx.play('denied');
+    g.banner.show('任務失敗', [reason, `賠償 ${q.penalty} 金幣${owed > 0 ? `（欠 ${owed}）` : ''}`], 'red');
+    g.saveNow();
+  }
+
+  /** 收尾：剩下的任務怪物變回一般怪物，商隊消失 */
+  _end() {
+    const q = this.active;
+    this.active = null;
+    for (const m of this.game.spawner.monsters) {
+      if (m.quest === q) m.quest = null;
+      if (m.questTarget === this.caravan) m.questTarget = null;
+    }
+    this.caravan.hide();
+  }
+
+  /** 存檔：進行中的任務記成「待賠償」（重新載入＝任務中斷＝失敗） */
+  get pendingPenalty() {
+    return this.active ? { title: this.active.title, penalty: this.active.penalty } : null;
+  }
+
+  /** 讀檔時：上次的任務中斷了，照樣賠償 */
+  settleInterrupted(p) {
+    if (!p) return;
+    const g = this.game;
+    g.economy.charge(p.penalty);
+    g.banner.show('上次的任務中斷了', [`「${p.title}」失敗，賠償 ${p.penalty} 金幣`], 'red');
+  }
+
+  /** 給 HUD 任務欄與小地圖的狀態 */
+  status() {
+    const q = this.active;
+    if (!q) return null;
+    const g = this.game;
+    const p = g.player.position;
+    if (q.kind === 'escort') {
+      const car = this.caravan;
+      const left = Math.max(0, q.route.length - q.distance);
+      const target = q.met ? (Math.hypot(car.position.x - p.x, car.position.z - p.z) > config.quests.escort.followRange ? car.position : null) : car.position;
+      const end = q.route.pts[q.route.pts.length - 1];
+      return {
+        title: q.title,
+        line: !q.met ? `到${gateName(q.def.startGate)}與商隊會合` : car.moving ? `前往${q.def.to}・剩 ${Math.round(left)}m` : q.blocked ? '商隊被怪物包圍了！' : '商隊在等你（靠近它）',
+        bar: car.hp / car.maxHp,
+        barLabel: '商隊',
+        target: target ? { dx: target.x - p.x, dz: target.z - p.z, distance: Math.hypot(target.x - p.x, target.z - p.z) } : { dx: end.x - p.x, dz: end.y - p.z, distance: Math.hypot(end.x - p.x, end.y - p.z) },
+        markers: [
+          { x: car.position.x, z: car.position.z, kind: 'caravan' },
+          { x: end.x, z: end.y, kind: 'goal' },
+        ],
+      };
+    }
+    const d = config.quests.defense;
+    const alive = q.members.filter((m) => m.alive && m.quest === q);
+    const left = Math.max(0, d.timeLimit - q.time);
+    let tx = q.def.from[0];
+    let tz = q.def.from[1];
+    if (alive.length) {
+      tx = alive.reduce((a, m) => a + m.position.x, 0) / alive.length;
+      tz = alive.reduce((a, m) => a + m.position.z, 0) / alive.length;
+    }
+    return {
+      title: `${q.title}（${q.village.name}）`,
+      line: q.wave === 0 ? `大軍即將來襲・${Math.ceil(q.waveTimer)} 秒` : `第 ${q.wave}/${d.waves.length} 波・已擊倒 ${q.killed}/${q.total}・剩 ${alive.length} 隻在場`,
+      timer: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`,
+      urgent: left < 60,
+      target: { dx: tx - p.x, dz: tz - p.z, distance: Math.hypot(tx - p.x, tz - p.z) },
+      markers: alive.map((m) => ({ x: m.position.x, z: m.position.z, kind: 'enemy' })),
+    };
+  }
+
+  render(alpha, frameDt) {
+    this.caravan.render(alpha, frameDt);
+  }
+}
+
+function gateName(dir) {
+  return { north: '北門', south: '南門', east: '東門', west: '西門' }[dir];
+}
+
+function pushOut(pos, center, r) {
+  const dx = pos.x - center.x;
+  const dz = pos.z - center.z;
+  const d = Math.hypot(dx, dz);
+  if (d > 0 && d < r) {
+    pos.x = center.x + (dx / d) * r;
+    pos.z = center.z + (dz / d) * r;
+  }
+}

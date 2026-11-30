@@ -47,6 +47,8 @@ export function loadProgress() {
   return {
     gold: isNum(d.gold) ? Math.max(0, Math.floor(d.gold)) : 0,
     debt: isNum(d.debt) ? Math.max(0, Math.floor(d.debt)) : 0, // 選填：欠下的修繕費
+    // 選填：存檔時進行中的任務（重新載入＝中斷＝失敗，要賠償）
+    quest: d.quest && typeof d.quest === 'object' && isNum(d.quest.penalty) && d.quest.penalty > 0 ? { title: String(d.quest.title ?? '任務'), penalty: Math.floor(d.quest.penalty) } : null,
     food: isNum(d.food) ? Math.min(Math.max(d.food, 0), config.food.max) : config.food.start, // 選填：糧食
     companions,
     downed,
