@@ -524,7 +524,7 @@ export const config = {
     questColor: '#ffd34d', // 任務：商隊（方塊）與目的地（圓圈）
     questEnemyColor: '#ff4a3a', // 任務：怪物大軍（紅點）
     size: 168, // 桌機邊長（CSS px）
-    mobileSize: 112, // 手機（寬度 ≤ 640px）
+    mobileSize: 112, // 手機（寬度 ≤ 640px，或橫向且高度 ≤ 500px）
     margin: 70, // 村莊外再多涵蓋幾公尺
     updateInterval: 0.1, // 秒；玩家標記的重繪間隔
     background: 'rgba(30, 40, 28, 0.62)',
@@ -1282,7 +1282,13 @@ export const config = {
       radius: 56, // 底座半徑（CSS px）
       knobRadius: 26,
       deadZone: 0.12, // 0..1
-      restMargin: 36, // 靜止時距左下角的距離（CSS px）
+      restMargin: 36, // 靜止時距左下角的距離（CSS px，另外加上瀏海／Home 指示條的安全區）
+    },
+    // iOS Safari：防止點兩下放大、轉向後重新排版（input/preventZoom.js）
+    mobileGuard: {
+      doubleTapMs: 350, // 兩次 touchend 間隔小於這個就當成雙擊（擋掉第二下的預設行為）
+      zoomTolerance: 1.01, // visualViewport.scale 超過這個就重設成 1 倍
+      orientationRefreshMs: [120, 400, 900], // 轉向後在這些時間點補發 resize
     },
   },
 

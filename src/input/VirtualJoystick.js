@@ -52,6 +52,10 @@ export class VirtualJoystick {
     this.knob.style.margin = `${-knobRadius}px 0 0 ${-knobRadius}px`;
     this.base.appendChild(this.knob);
     document.body.appendChild(this.base);
+    // 讀取安全區（env(safe-area-inset-*)）用的隱形元素
+    this.safeProbe = document.createElement('div');
+    this.safeProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(this.safeProbe);
   }
 
   show() {
@@ -71,7 +75,11 @@ export class VirtualJoystick {
 
   _placeAtRest() {
     const { radius, restMargin } = this.cfg;
-    this.rest = { x: restMargin + radius, y: window.innerHeight - restMargin - radius };
+    // 避開瀏海（橫向時在左右）與 Home 指示條
+    const cs = getComputedStyle(this.safeProbe);
+    const left = parseFloat(cs.paddingLeft) || 0;
+    const bottom = parseFloat(cs.paddingBottom) || 0;
+    this.rest = { x: restMargin + left + radius, y: window.innerHeight - restMargin - bottom - radius };
     this._setBase(this.rest.x, this.rest.y);
     this._setKnob(0, 0);
   }

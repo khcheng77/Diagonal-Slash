@@ -4,6 +4,9 @@ import { config } from './config.js';
 import { loadVillageAssets } from './game/villageAssets.js';
 import { loadMonsterAssets } from './game/monsterAssets.js';
 import { loadCharacterAssets } from './game/characterAssets.js';
+import { installMobileGuards } from './input/preventZoom.js';
+
+installMobileGuards(); // iOS Safari：擋掉點兩下／捏合放大、轉向後重新排版
 
 /** 載入外部模型（失敗時改用內建方塊模型，遊戲照常進行） */
 async function loadAssets() {

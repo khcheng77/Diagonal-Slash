@@ -43,7 +43,8 @@ export class Minimap {
   /** 依螢幕寬度決定大小，重畫靜態圖層 */
   resize() {
     const m = config.minimap;
-    const css = window.innerWidth <= 640 ? m.mobileSize : m.size;
+    const small = window.matchMedia('(max-width: 640px), (orientation: landscape) and (max-height: 500px)').matches; // 與 style.css 的手機版面一致
+    const css = small ? m.mobileSize : m.size;
     const dpr = Math.min(window.devicePixelRatio || 1, config.render.maxPixelRatio);
     this.css = css;
     this.dpr = dpr;
