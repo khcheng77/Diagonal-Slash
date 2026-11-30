@@ -16,7 +16,7 @@ const FLASH_MATERIAL = new THREE.MeshLambertMaterial({ vertexColors: true, emiss
 /**
  * 一位同伴：位置、朝向、移動與揮武器的動畫、血量。
  * 怎麼找目標、怎麼攻擊由 CompanionSystem 決定（依職業）。
- * 血量歸零就倒下（躺在原地一陣子後消失），等級保留，回商店付費復活。
+ * 血量歸零就倒下（躺在原地一陣子後消失），等級保留，回冒險者公會付費復活。
  */
 export class Companion {
   /**

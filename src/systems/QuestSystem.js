@@ -8,7 +8,7 @@ const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }
 
 /**
  * 冒險者公會的任務（一次只能接一個）：
- * - 商隊護送（晨風村）：商隊從城門內出發，沿道路走到另一個村莊。玩家在 followRange 內商隊才前進；
+ * - 商隊護送（每個村莊）：商隊從城門內出發，沿道路走到另一個村莊。玩家在 followRange 內商隊才前進；
  *   走到路程的幾個比例時路邊出現伏兵（一定先打商隊）。商隊血量歸零＝失敗。
  *   商隊是怪物的攻擊目標之一（Game 把它加進 allies），玩家與同伴的攻擊打不到它。
  * - 擊退怪物大軍（松林村、河谷村）：大軍從山路那一側分波殺過來；全部打倒＝成功，
@@ -75,7 +75,7 @@ export class QuestSystem {
       const p1 = route.pts[1];
       this.caravan.start(p0.x, p0.y, Math.atan2(p1.x - p0.x, p1.y - p0.y), g.progression.questStats().caravanHp);
       this.active = q;
-      g.banner.show(`接下任務：${offer.title}`, [`商隊在晨風村${gateName(def.startGate)}等你`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
+      g.banner.show(`接下任務：${offer.title}`, [`商隊在${def.from}${gateName(def.startGate)}等你`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
     } else {
       const def = config.quests.defense.list.find((d) => d.id === id);
       const v = config.villageModels.villages.find((x) => x.name === def.village);
@@ -144,7 +144,8 @@ export class QuestSystem {
       return { x: v.x + dx * r, z: v.z + dz * r };
     };
     const road = roads.find((r) => r.name === def.road);
-    const pts = [gate(def.from, def.startGate, c.gateInset), gate(def.from, def.startGate, 0), ...road.pts, gate(def.to, def.endGate, 0), gate(def.to, def.endGate, c.gateInset)].map(
+    const roadPts = def.reverse ? [...road.pts].reverse() : road.pts;
+    const pts = [gate(def.from, def.startGate, c.gateInset), gate(def.from, def.startGate, 0), ...roadPts, gate(def.to, def.endGate, 0), gate(def.to, def.endGate, c.gateInset)].map(
       (p) => new THREE.Vector2(p.x, p.z),
     );
     const cum = [0];

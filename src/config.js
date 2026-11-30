@@ -425,11 +425,16 @@ export const config = {
     failPenalty: 0.5, // 失敗賠償 = 報酬 × 這個比例
     triggerRadius: 1.6, // 公會門口多近會打開任務選單
     abandonConfirmTime: 3, // 「放棄任務」要在幾秒內按第二次
-    // 商隊護送：晨風村（最大的村莊）的公會接；從晨風村的城門出發，沿道路走到另一個村莊
+    // 商隊護送：每個村莊的公會都接；從出發村莊的門內出發，沿道路走到另一個村莊
     escort: {
       list: [
         { id: 'escort-pine', title: '護送商隊到松林村', from: '晨風村', to: '松林村', road: '晨風村 → 松林村', startGate: 'north', endGate: 'west', rewardFactor: 1 },
         { id: 'escort-vale', title: '護送商隊到河谷村', from: '晨風村', to: '河谷村', road: '晨風村 → 河谷村', startGate: 'west', endGate: 'south', rewardFactor: 0.95 },
+        // reverse：沿道路反方向走（道路的控制點是從另一頭寫的）
+        { id: 'escort-pine-morning', title: '護送商隊到晨風村', from: '松林村', to: '晨風村', road: '晨風村 → 松林村', reverse: true, startGate: 'west', endGate: 'north', rewardFactor: 1 },
+        { id: 'escort-pine-vale', title: '護送商隊翻山到河谷村', from: '松林村', to: '河谷村', road: '河谷村 → 松林村', reverse: true, startGate: 'north', endGate: 'north', rewardFactor: 1.35 }, // 山脊路較長，還有弓箭手部隊
+        { id: 'escort-vale-morning', title: '護送商隊到晨風村', from: '河谷村', to: '晨風村', road: '晨風村 → 河谷村', reverse: true, startGate: 'south', endGate: 'west', rewardFactor: 0.95 },
+        { id: 'escort-vale-pine', title: '護送商隊翻山到松林村', from: '河谷村', to: '松林村', road: '河谷村 → 松林村', startGate: 'north', endGate: 'north', rewardFactor: 1.35 },
       ],
       gateInset: 6, // 商隊在城門內多遠出發／抵達
       speed: 2.2, // 商隊速度（公尺／秒）：比哥布林慢，伏兵追得上

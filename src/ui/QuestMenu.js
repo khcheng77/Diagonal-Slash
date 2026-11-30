@@ -1,7 +1,10 @@
 import { config } from '../config.js';
+import { PartyRoster } from './PartyRoster.js';
 
 /**
- * 冒險者公會的任務選單：這間公會可以接的任務（說明、報酬、失敗賠償）、進行中的任務與「放棄」。
+ * 冒險者公會的選單：
+ * - 任務：這間公會可以接的任務（說明、報酬、失敗賠償）、進行中的任務與「放棄」
+ * - 同伴：雇用、升級、復活、解散（PartyRoster）
  * 一次只能接一個任務。開著時遊戲暫停（由 Game 控制），選單蓋住整個畫面並攔下指標事件。
  */
 export class QuestMenu {
@@ -10,8 +13,11 @@ export class QuestMenu {
    * @param {(id: string) => void} handlers.onAccept
    * @param {() => void} handlers.onAbandon
    * @param {() => void} handlers.onClose
+   * @param {(kind: string) => void} handlers.onBuyCompanion 雇用／升級／復活同伴
+   * @param {(kind: string) => void} handlers.onRelease 解散同伴
+   * @param {(kind: string, level: number) => string} handlers.describe 同伴在某等級的能力說明
    */
-  constructor({ onAccept, onAbandon, onClose }) {
+  constructor({ onAccept, onAbandon, onClose, onBuyCompanion, onRelease, describe }) {
     this.handlers = { onAccept, onAbandon, onClose };
     this.isOpen = false;
     this._confirm = false;
@@ -26,8 +32,10 @@ export class QuestMenu {
         <div class="quest-active"></div>
         <h3 class="shop-section">任務</h3>
         <div class="shop-list quest-list"></div>
+        <h3 class="shop-section">同伴</h3>
+        <div class="shop-list quest-party"></div>
         <button type="button" class="pause-primary" data-action="close">離開公會</button>
-        <p class="pause-note">一次只能接一個任務。完成得到報酬；失敗或放棄要賠償報酬的一半（金幣不夠就記成欠款）。</p>
+        <p class="pause-note">一次只能接一個任務。完成得到報酬；失敗或放棄要賠償報酬的一半（金幣不夠就記成欠款）。<br>同伴會自動跟著你戰鬥，攻擊力隨你的斬擊傷害成長；解散不退費，再雇用要從 Lv1 開始。</p>
       </div>
     `;
     document.body.appendChild(this.overlay);
@@ -35,6 +43,12 @@ export class QuestMenu {
     this.goldEl = this.overlay.querySelector('.shop-gold b');
     this.activeEl = this.overlay.querySelector('.quest-active');
     this.list = this.overlay.querySelector('.quest-list');
+    this.party = new PartyRoster(this.overlay.querySelector('.quest-party'), {
+      onBuy: onBuyCompanion,
+      onRelease,
+      describe,
+      isOpen: () => this.isOpen,
+    });
     this.overlay.querySelector('[data-action="close"]').addEventListener('click', () => this.handlers.onClose());
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.handlers.onClose();
@@ -49,6 +63,7 @@ export class QuestMenu {
     this._state = state;
     this.villageEl.textContent = state.village;
     this.goldEl.textContent = String(state.gold);
+    this.party.render({ gold: state.gold, items: state.party });
     if (state.active) {
       this.activeEl.innerHTML = `
         <h3 class="shop-section">進行中</h3>
@@ -121,6 +136,7 @@ export class QuestMenu {
     this.isOpen = false;
     this._confirm = false;
     clearTimeout(this._timer);
+    this.party.reset();
     this.overlay.classList.remove('open');
   }
 }

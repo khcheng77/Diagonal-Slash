@@ -21,7 +21,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
  * - 神官：留在玩家身邊，持續回血並定時大量治療
  * - 勇者：強力近戰；在場時玩家斬擊傷害提高
  *
- * 同伴有血量：怪物、箭、Boss 重踏都打得到；血量歸零就倒下（等級保留），回商店付費復活。
+ * 同伴有血量：怪物、箭、Boss 重踏都打得到；血量歸零就倒下（等級保留），回冒險者公會付費復活。
  * 造成的擊殺透過 combat.damageMonster 處理（一樣會一刀兩段，經驗與金幣歸玩家）。
  */
 export class CompanionSystem {
@@ -111,7 +111,7 @@ export class CompanionSystem {
     return [...this.members.values()].filter((m) => m.downed).map((m) => m.kind);
   }
 
-  /** 在商店復活：回滿血，出現在玩家身邊 */
+  /** 在冒險者公會復活：回滿血，出現在玩家身邊 */
   revive(kind) {
     const m = this.members.get(kind);
     if (!m?.downed) return false;
@@ -136,7 +136,7 @@ export class CompanionSystem {
     }
   }
 
-  /** 解散（在商店）：離開隊伍，等級不保留；之後要重新雇用（從 Lv1 開始） */
+  /** 解散（在冒險者公會）：離開隊伍，等級不保留；之後要重新雇用（從 Lv1 開始） */
   release(kind) {
     const m = this.members.get(kind);
     if (!m) return false;
@@ -239,7 +239,7 @@ export class CompanionSystem {
     const p = this.player.position;
     for (const m of this.members.values()) {
       if (m.downed) {
-        // 倒下：躺一陣子後從場景移除（等級保留，回商店復活）
+        // 倒下：躺一陣子後從場景移除（等級保留，回冒險者公會復活）
         m.downTimer += dt;
         if (m.downTimer > c.downedLingerTime && m.object.parent) this.scene.remove(m.object);
         continue;

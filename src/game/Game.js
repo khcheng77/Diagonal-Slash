@@ -173,7 +173,7 @@ export class Game {
       progression: this.progression,
       dust: this.dust,
       sfx: this.sfx,
-      onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回商店可以復活'], 'red'),
+      onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回冒險者公會可以復活'], 'red'),
       models: assets.characters ?? null,
     });
     this.companions.wallBlocks = (ax, az, bx, bz, who) => this.walls.blocks(ax, az, bx, bz, who);
@@ -227,6 +227,9 @@ export class Game {
       onAccept: (id) => this.acceptQuest(id),
       onAbandon: () => this.abandonQuest(),
       onClose: () => this.closeGuild(),
+      onBuyCompanion: (kind) => this.buyCompanion(kind),
+      onRelease: (kind) => this.releaseCompanion(kind),
+      describe: (kind, level) => this.describeCompanion(kind, level),
     });
     this.questTracker = new QuestTracker();
     this.respawnPoints = this._findRespawnPoints(); // 每個村莊一個醒來的地方
@@ -234,11 +237,8 @@ export class Game {
     /** @type {{phase: 'out'|'hold'|'in', t: number, hadBoss: boolean}|null} 倒下的演出 */
     this.death = null;
     this.shopMenu = new ShopMenu({
-      onBuy: (kind) => this.buyCompanion(kind),
       onClose: () => this.closeShop(),
-      describe: (kind, level) => this.describeCompanion(kind, level),
       onBuyFood: (id) => this.buyFood(id),
-      onRelease: (kind) => this.releaseCompanion(kind),
     });
 
     // 存檔與暫停
@@ -431,6 +431,7 @@ export class Game {
       gold: this.economy.gold,
       active: s ? { title: s.title, line: s.line, penalty: this.quests.active.penalty } : null,
       offers: this.quests.offersAt(village),
+      party: this._partyItems(),
     };
   }
 
@@ -460,14 +461,18 @@ export class Game {
     return {
       gold: this.economy.gold,
       food: { food: this.food.food, max: this.food.max, partySize: alive + 1, drain: this.food.drainRate(alive) },
-      items: Object.keys(config.companions.types).map((kind) => ({
-        kind,
-        level: this.companions.levelOf(kind),
-        price: this.companions.priceOf(kind),
-        downed: this.companions.isDowned(kind),
-        revivePrice: this.companions.revivePriceOf(kind),
-      })),
     };
+  }
+
+  /** 公會選單的同伴清單 */
+  _partyItems() {
+    return Object.keys(config.companions.types).map((kind) => ({
+      kind,
+      level: this.companions.levelOf(kind),
+      price: this.companions.priceOf(kind),
+      downed: this.companions.isDowned(kind),
+      revivePrice: this.companions.revivePriceOf(kind),
+    }));
   }
 
   buyCompanion(kind) {
@@ -478,7 +483,7 @@ export class Game {
       this.companions.revive(kind);
       this.sfx.play('revive');
       this.saveNow();
-      this.shopMenu.render(this._shopState());
+      this.questMenu.render(this._questState());
       this.banner.show(`${name} 復活了！`);
       return;
     }
@@ -490,16 +495,16 @@ export class Game {
     const level = this.companions.hireOrUpgrade(kind);
     this.sfx.play('buy');
     this.saveNow();
-    this.shopMenu.render(this._shopState());
+    this.questMenu.render(this._questState());
     this.banner.show(level === 1 ? `${name} 加入隊伍！` : `${name} 升到 Lv ${level}`);
   }
 
-  /** 在商店解散同伴：離開隊伍（不退費），存檔 */
+  /** 在冒險者公會解散同伴：離開隊伍（不退費），存檔 */
   releaseCompanion(kind) {
     if (!this.companions.release(kind)) return;
     this.sfx.play('down');
     this.saveNow();
-    this.shopMenu.render(this._shopState());
+    this.questMenu.render(this._questState());
     this.banner.show(`${config.companions.types[kind].name} 離開了隊伍`, ['再雇用要從 Lv1 開始']);
   }
 
@@ -516,7 +521,7 @@ export class Game {
     this.shopMenu.render(this._shopState());
   }
 
-  /** 商店裡顯示的能力說明（某職業在某等級） */
+  /** 公會選單裡顯示的同伴能力說明（某職業在某等級） */
   describeCompanion(kind, level) {
     const c = config.companions;
     const def = c.types[kind];
