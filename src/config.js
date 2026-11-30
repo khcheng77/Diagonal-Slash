@@ -871,7 +871,7 @@ export const config = {
     // 冷卻隨等級縮短：max(cooldownMin, cooldown − cooldownPerLevel × (等級−1))；按住可以連發
     cooldown: 0.7, // 秒（等級 1）
     cooldownPerLevel: 0.04,
-    cooldownMin: 0.18,
+    cooldownMin: 0.32, // 最高等級時連發之間仍有一點停頓（Lv11 起到底）
     range: 32, // 瞄準範圍（公尺）
     arrows: 1, // 等級 1 一次連發幾支
     arrowsEveryLevels: 2, // 每幾級多連發一支
