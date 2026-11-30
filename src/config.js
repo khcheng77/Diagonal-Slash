@@ -892,9 +892,9 @@ export const config = {
   // 等級高了閃電會連鎖跳到附近的敵人
   magic: {
     // 冷卻隨等級縮短（同弓箭）；按住可以連發
-    cooldown: 0.5,
+    cooldown: 0.42,
     cooldownPerLevel: 0.03,
-    cooldownMin: 0.15,
+    cooldownMin: 0.12,
     damage: 1.4, // 等級 1
     damagePerLevel: 1.0,
     speed: 20,
