@@ -115,6 +115,8 @@ export const villageTemplates = {
   brickHouse: () => house({ w: 4, l: 6, stories: 1, ground: 'UnevenBrick', chimney: true }),
   // 商店小屋（不可破壞）：石造一樓、煙囪
   shop: () => house({ w: 4, l: 4, stories: 1, ground: 'UnevenBrick', chimney: true }),
+  // 冒險者公會（不可破壞，每個村莊一間）：全石造的兩層大廳 6×8（村裡唯一這個尺寸的兩層建築）
+  guild: () => house({ w: 6, l: 8, stories: 2, ground: 'UnevenBrick', upper: 'UnevenBrick', chimney: true }),
   tower: () => tower({ stories: 3 }),
   // 教堂（不可破壞）：石造正殿 4×6，後面接兩層鐘樓；區域座標 x ∈ [-2, 2]、z ∈ [-7.2, 3]，門朝 +z
   chapel: () => [

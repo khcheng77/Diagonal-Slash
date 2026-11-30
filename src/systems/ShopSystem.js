@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
+import { addLandmarkSign } from './LandmarkSigns.js';
 
 const _door = new THREE.Vector3();
 
 /**
  * 商店小屋：
- * - 屋頂上方旋轉的金幣標記（不受霧影響，遠遠就看得到）
+ * - 屋頂上方旋轉的金幣標記（不受霧影響，遠遠就看得到）＋門口上方的招牌（LandmarkSigns）
  * - 門口觸發區：玩家走進去就開商店；必須先離開觸發區才會再觸發
  * - 提供「最近商店的方向與距離」給指引箭頭
  * 小屋本體由建築系統產生（標記為不可破壞）。
@@ -22,6 +23,7 @@ export class ShopSystem {
       // 小屋正面朝建築區域的 +z；觸發點在門前
       const door = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot)).multiplyScalar(s.doorOffset).add(new THREE.Vector3(loc.x, 0, loc.z));
       door.y = heightAt(door.x, door.z);
+      addLandmarkSign(scene, 'shop', loc);
       return { id: i, x: loc.x, z: loc.z, door };
     });
 

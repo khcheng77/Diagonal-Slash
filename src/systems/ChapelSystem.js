@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
+import { addLandmarkSign } from './LandmarkSigns.js';
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -15,7 +16,7 @@ const LOCAL_CENTER_Z = -2.1;
  * 教堂：建築本身由建築系統產生（不可破壞），這裡負責
  * - 回血：玩家與同伴站在教堂周邊（中心 healRadius 內）每秒回血；怪物照樣可以攻擊
  * - 地面上的回血範圍光圈（全部教堂共用一個 InstancedMesh），玩家在範圍內時變亮
- * - 屋頂上方旋轉的十字（共用一個 InstancedMesh，不受霧影響，遠遠看得到）
+ * - 屋頂上方旋轉的十字（共用一個 InstancedMesh，不受霧影響，遠遠看得到）＋門口上方的招牌（LandmarkSigns）
  * - 最近的教堂（給指引箭頭與小地圖）
  */
 export class ChapelSystem {
@@ -26,6 +27,7 @@ export class ChapelSystem {
       // 區域座標 (0, LOCAL_CENTER_Z) 依建築旋轉換到世界座標（與 makeRotationY 一致）
       const x = loc.x + Math.sin(rot) * LOCAL_CENTER_Z;
       const z = loc.z + Math.cos(rot) * LOCAL_CENTER_Z;
+      addLandmarkSign(scene, 'chapel', loc);
       return { id: i, x, z, village: loc.village ?? null, y: heightAt(x, z) };
     });
     this.playerInside = null; // 玩家所在的教堂範圍（或 null）

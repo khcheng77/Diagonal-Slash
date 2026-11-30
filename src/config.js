@@ -8,8 +8,11 @@ const VALE = { x: -210, z: -230 }; // 河谷村中心
 const SHOP_LOCATIONS = [
   { x: 14, z: -32, rot: 0 }, // 晨風村北側
   { x: PINE.x + 8, z: PINE.z + 17, rot: 0 }, // 松林村南側（讓出南門的通道）
-  { x: VALE.x - 6, z: VALE.z - 17, rot: 0 }, // 河谷村北側
+  { x: VALE.x - 8, z: VALE.z + 20, rot: 0 }, // 河谷村南側（門前與南方視線不被房子擋住）
 ];
+
+/** 冒險者公會（每個村莊一間，不可破壞；樣板 villageTemplates.guild，6×8 兩層，門朝 +z） */
+const guildAt = (x, z, rot = 0) => ({ type: 'guild', x, z, rot, guild: true, indestructible: true });
 
 /** 把相對於村莊中心的配置換成世界座標：[種類, x, z, 旋轉] */
 const around = (cx, cz, list) => list.map(([type, x, z, rot]) => ({ type, x: cx + x, z: cz + z, rot }));
@@ -26,7 +29,7 @@ const VILLAGES = [
     areaBoss: { type: 'skullWarlord', x: -58, z: 26 }, // 村西南的巢穴（避開四個城門與道路）
     layout: [
         { type: 'cottage', x: -8, z: -15, rot: 0 },
-        { type: 'longhouse', x: 7, z: -18, rot: 0, guild: true, indestructible: true }, // 冒險者公會（不可破壞）
+        guildAt(7, -18), // 冒險者公會（不可破壞）
         { type: 'tower', x: -1, z: -29, rot: 0 },
         { type: 'shed', x: -14, z: -26, rot: 90 },
         { type: 'cottage', x: 15, z: -6, rot: 90 },
@@ -54,7 +57,8 @@ const VILLAGES = [
       ['longhouse', 8, 9, 90],
       ['tower', -14, -16, 0],
       ['shed', 14, -18, 0],
-    ]),
+    ]).concat(guildAt(PINE.x + 20, PINE.z + 9)), // 冒險者公會：村東側
+
   },
   {
     name: '河谷村',
@@ -69,21 +73,23 @@ const VILLAGES = [
       ['smallCottage', -2, 8, 0],
       ['brickHouse', -16, 10, 90],
       ['shed', 9, 12, 90],
-    ]),
+    ]).concat(guildAt(VALE.x - 20, VALE.z - 9)), // 冒險者公會：村西側
+
   },
 ];
 
 // 教堂（不可破壞，周邊會持續回血）：每個村莊一間，野外另外四間。
 // 村莊裡的位置與野外的四個位置由固定種子隨機挑選（避開村莊、巢穴、商店、河流、道路、橋與山脊，彼此至少 260 公尺，
 // 而且附近地形接近平地），挑好後寫在這裡，地圖每次都一樣。
-// rot：門的方向（0 = 朝南 +z，90 = 朝東，180 = 朝北，270 = 朝西）
+// rot：門的方向（0 = 朝南 +z，90 = 朝東，180 = 朝北，270 = 朝西）。地標建築（教堂、商店、冒險者公會）一律朝南（rot 0），
+// 鏡頭在南方，門口的招牌才不會被建築本身擋住
 const CHAPEL_LOCATIONS = [
-  { x: -14, z: 5, rot: 270, village: '晨風村' },
+  { x: -10, z: 3, rot: 0, village: '晨風村' },
   { x: PINE.x - 19, z: PINE.z + 13, rot: 0, village: '松林村' },
-  { x: VALE.x + 20, z: VALE.z + 7, rot: 180, village: '河谷村' },
+  { x: VALE.x + 19, z: VALE.z + 12, rot: 0, village: '河谷村' },
   { x: 186, z: 432, rot: 0 },
-  { x: 483, z: 269, rot: 270 },
-  { x: -414, z: 31, rot: 90 },
+  { x: 483, z: 269, rot: 0 },
+  { x: -414, z: 31, rot: 0 },
   { x: 408, z: -455, rot: 0 },
 ];
 
@@ -548,6 +554,23 @@ export const config = {
   },
 
   // 玩家倒下：畫面漸暗 → 在起始村莊的冒險者公會門口醒來 → 畫面漸亮
+  // 地標建築（冒險者公會、商店、教堂）的統一識別：每種一個顏色，所有村莊都一樣
+  // - 門口上方的招牌（Sprite，不受霧影響）：同樣的形狀與字型，只換顏色與圖示
+  // - 屋頂上方旋轉的標記：公會＝交叉雙劍（銀）、商店＝金幣（金）、教堂＝十字（白金）
+  landmarks: {
+    sign: { width: 3.2, height: 0.8, height3d: 3.35 }, // 招牌大小（公尺）與離地高度（一樓門上方）
+    guild: { text: '⚔ 冒險者公會', bg: 'rgba(58, 30, 14, 0.9)', border: '#d9b25f', fg: '#f4dc9c', signOffset: 4.4 }, // 6×8，正面在 +4
+    shop: { text: '◉ 商店', bg: 'rgba(20, 58, 30, 0.9)', border: '#ffd34d', fg: '#fff1b8', signOffset: 2.4 }, // 4×4，正面在 +2
+    chapel: { text: '✚ 教堂', bg: 'rgba(235, 238, 245, 0.92)', border: '#c9a24a', fg: '#3a4a7a', signOffset: 3.4 }, // 正殿正面在 +3
+  },
+
+  guild: {
+    markerHeight: 10, // 屋頂上方交叉雙劍的高度
+    markerSize: 1.4,
+    markerColor: '#dfe6f2',
+    hiltColor: '#c9a24a', // 劍柄、護手
+  },
+
   respawn: {
     fadeOut: 1.8, // 秒
     hold: 0.9, // 全黑停留
@@ -555,8 +578,6 @@ export const config = {
     doorOffset: 4.6, // 公會正面（+z）前方多遠醒來（從建築中心算）
     safeTime: 5, // 醒來後幾秒內不生成新怪物
     fadeColor: '#000000',
-    signHeight: 3.35, // 公會招牌高度（門上方）
-    signOffset: 4.4, // 招牌在建築中心前方多遠（公會是 6×8 的長屋，正面在 +4）
     // 在離倒下位置最近的村莊醒來：有冒險者公會的村莊在公會門口，其他村莊在村中心附近找一塊空地
     searchStep: 3, // 找空地時每圈半徑增加多少（公尺）
     searchAngles: 16, // 每圈試幾個方向

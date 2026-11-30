@@ -647,7 +647,7 @@ body {
 .party {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));
-  top: calc(max(8px, env(safe-area-inset-top)) + 114px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 150px); /* 指引箭頭（三行）下方 */
   display: flex;
   flex-direction: column;
   gap: 4px;

@@ -707,7 +707,7 @@ export class Game {
   }
 
   /**
-   * 每個村莊的醒來地點：有冒險者公會的村莊在公會門口；
+   * 每個村莊的醒來地點：有冒險者公會的村莊（目前全部都有）在公會門口；
    * 其他村莊從村中心往外一圈一圈找空地（不在房子上、在牆內、離商店門口夠遠）
    */
   _findRespawnPoints() {
@@ -718,9 +718,8 @@ export class Game {
       Math.hypot(x - v.x, z - v.z) < maxR &&
       doors.every((d) => Math.hypot(x - d.x, z - d.z) > config.shop.triggerRadius + r.shopClearance);
     return config.villageModels.villages.map((v) => {
-      if (v.name === this.guild.villageName) {
-        return { village: v.name, x: this.guild.respawn.x, z: this.guild.respawn.z, facing: this.guild.facing, place: '冒險者公會' };
-      }
+      const guild = this.guild.byVillage.get(v.name);
+      if (guild) return { village: v.name, x: guild.respawn.x, z: guild.respawn.z, facing: guild.facing, place: '冒險者公會' };
       const maxR = v.radius - r.clearance;
       for (let rad = 0; rad < maxR; rad += r.searchStep) {
         const n = rad === 0 ? 1 : r.searchAngles;
@@ -830,6 +829,7 @@ export class Game {
     this.vfx.update(frameDt);
     this.shops.render(frameDt);
     this.chapels.render(frameDt);
+    this.guild.render(frameDt);
     this.waterways.update(frameDt);
     this.walls.update(frameDt, [this.player, ...this.companions.alive]); // 開關城門
     this._focus.copy(this.player.object.position);
