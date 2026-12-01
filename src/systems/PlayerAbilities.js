@@ -19,7 +19,8 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /**
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
- * - 魔法：點畫面上的怪物劈出閃電（magicStats）；點地面從天降下光箭（LightRain，lightRainStats），兩者冷卻分開
+ * - 魔法：點畫面上的怪物劈出閃電（magicStats）
+ * - 光箭：點畫面（地面或怪物），天上降下一陣光箭落在那裡（LightRain，lightRainStats）
  * - 弓箭：點畫面就連發 bowStats().arrows 支（依序射出），連發結束後冷卻；點到的怪物先射，牠倒了射附近的敵人；點地面就往那個方向射
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
  *   畫面上的每個敵人受到 power × refDistance ÷ max(距離, minDistance) 的傷害
@@ -35,10 +36,10 @@ export class PlayerAbilities {
     this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
     this.attackBlocked = () => false;
-    this.mode = config.weapons.default; // 'slash' | 'magic' | 'bow'
+    this.mode = config.weapons.default; // 'slash' | 'magic' | 'light' | 'bow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
-    this.rainCooldown = 0; // 光箭的冷卻（與閃電分開）
+    this.rainCooldown = 0; // 光箭的冷卻
     this.rage = 0;
     this.rain = new LightRain({
       monsters: () => this.spawner.monsters,
@@ -217,18 +218,17 @@ export class PlayerAbilities {
   handleTaps(taps) {
     for (const tap of taps) {
       if (this.mode === 'magic') {
-        // 點在怪物身上：閃電；點地面：光箭從天而降（冷卻分開）
+        if (this.magicCooldown > 0) return;
+        const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
+        if (m) this.castMagic(m);
+      } else if (this.mode === 'light') {
+        // 光箭：點在怪物身上就落在牠周圍，否則落在點到的地面
+        if (this.rainCooldown > 0) return;
         const m = this._monsterAt(tap.x, tap.y);
-        if (m) {
-          if (this.magicCooldown <= 0) this.castMagic(m);
-        } else if (this.rainCooldown <= 0) {
-          const point = this._groundPoint(tap.x, tap.y);
-          if (point) this.castLightRain(point);
-        }
-        continue;
-      }
-      if (this.bowCooldown > 0) return;
-      if (this.mode === 'bow') {
+        const point = m ? m.position.clone() : this._groundPoint(tap.x, tap.y);
+        if (point) this.castLightRain(point);
+      } else if (this.mode === 'bow') {
+        if (this.bowCooldown > 0) return;
         const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
         this.fireBow(m ? { monster: m } : { point: this._groundPoint(tap.x, tap.y) });
       }

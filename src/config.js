@@ -855,13 +855,14 @@ export const config = {
     reachRingOpacity: 0.35,
   },
 
-  // 攻擊方式：斬擊、魔法、弓箭三選一（右下角的選擇按鈕，桌機 1／2／3 鍵切換），一次只用一種
+  // 攻擊方式：斬擊、魔法（閃電）、光箭、弓箭四選一（右下角的選擇按鈕，桌機 1／2／3／4 鍵切換），一次只用一種
   weapons: {
     default: 'slash',
     list: [
       { id: 'slash', name: '斬擊', icon: '⚔️', key: 'Digit1' },
       { id: 'magic', name: '魔法', icon: '✨', key: 'Digit2' },
-      { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit3' },
+      { id: 'light', name: '光箭', icon: '🌟', key: 'Digit3' },
+      { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit4' },
     ],
   },
 
@@ -905,7 +906,7 @@ export const config = {
     tapMaxTime: 0.3, // 而且不超過這麼多秒（否則算拖曳／斬擊）
     tapPadding: 28, // 點擊判定：怪物投影框往外擴多少 CSS px
     groundIterations: 4, // 點地面：用地形高度重新求交的次數（光箭落點、弓箭方向）
-    tapAssist: 180, // 弓箭：沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（魔法沒點中怪物＝光箭落在地面）
+    tapAssist: 180, // 魔法、弓箭：沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（手機只有右半螢幕能點）
     color: '#3f8dff', // 閃電外層光暈（電光藍）
     coreColor: '#e6f4ff', // 閃電核心
     size: 0.32,
@@ -914,8 +915,8 @@ export const config = {
     chainRange: 7, // 連鎖跳到這麼近的敵人（公尺）
     chainFalloff: 0.7, // 每跳一次傷害乘上這個比例
     trauma: 0.18, // 畫面震動
-    // 光箭（魔法模式下點地面）：天上降下一陣光箭落在點的位置周圍，每支落地時對附近的敵人造成範圍傷害
-    // 點在怪物身上（投影框外擴 tapPadding 內）仍然是閃電；兩者冷卻分開
+    // 光箭（獨立的攻擊方式 'light'）：點畫面，天上降下一陣光箭落在點的位置周圍（點在怪物身上就落在牠周圍），
+    // 每支落地時對附近的敵人造成範圍傷害；傷害以魔法傷害為基準
     lightRain: {
       cooldown: 1.8, // 秒（等級 1）
       cooldownPerLevel: 0.05,

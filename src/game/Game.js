@@ -541,7 +541,7 @@ export class Game {
 
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
-      // 攻擊方式（1／2／3）與爆氣快捷鍵
+      // 攻擊方式（1／2／3／4）與爆氣快捷鍵
       if (!e.repeat && !this.paused && !this.death) {
         const weapon = config.weapons.list.find((w) => w.key === e.code);
         if (weapon) this.setWeapon(weapon.id);
@@ -937,6 +937,7 @@ export class Game {
       cooldowns: {
         bow: this.abilities.bowCooldown / bow.cooldown,
         magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
+        light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
       },
       arrows: bow.arrows,
       rage: this.abilities.rage,

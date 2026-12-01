@@ -2,7 +2,7 @@ import { config } from '../config.js';
 
 /**
  * 右下角的操作按鈕。按鈕攔下自己的指標事件，不會被當成斬擊或搖桿。
- * - 攻擊方式選擇（斬擊／魔法／弓箭，一次只用一種）：目前的方式亮起；魔法、弓箭冷卻中顯示遮罩，弓箭角落顯示一次幾支
+ * - 攻擊方式選擇（斬擊／魔法／光箭／弓箭，一次只用一種）：目前的方式亮起；魔法、光箭、弓箭冷卻中顯示遮罩，弓箭角落顯示一次幾支
  * - 爆氣：怒氣以填滿的圓環顯示，滿了發光、可以按
  * 桌機另有快捷鍵（config.weapons.list[].key、config.rage.key）。
  */
@@ -51,14 +51,14 @@ export class ActionButtons {
   }
 
   /**
-   * @param {{mode:string, cooldowns:{magic:number, bow:number}, arrows:number, rage:number, rageRequired:number}} s
+   * @param {{mode:string, cooldowns:{magic:number, light:number, bow:number}, arrows:number, rage:number, rageRequired:number}} s
    * cooldowns 是剩餘比例（0..1）
    */
   update(s) {
     this._set('mode', s.mode, (v) => {
       for (const [id, btn] of this.modeBtns) btn.classList.toggle('active', id === v);
     });
-    for (const id of ['magic', 'bow']) {
+    for (const id of ['magic', 'light', 'bow']) {
       const pct = Math.round((s.cooldowns[id] ?? 0) * 100);
       this._set(`cool-${id}`, pct, (v) => (this.modeBtns.get(id).querySelector('.action-cool').style.height = `${v}%`));
     }
