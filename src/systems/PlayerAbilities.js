@@ -19,7 +19,9 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /**
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
- * - 魔法：點畫面上的怪物劈出閃電（magicStats）
+ * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（magicStats）
+ * - 火（'fire'）：往點的方向噴出火焰，射程內、扇形（fireStats().arc）裡的敵人都受傷；越遠越晚燒到
+ * - 水（'water'）：按住畫面時身邊有水球繞圈；附近有敵人就一顆顆自動追蹤射出（waterStats）
  * - 光箭：點畫面（地面或怪物），天上降下一陣光箭落在那裡（LightRain，lightRainStats）
  * - 弓箭：點畫面就連發 bowStats().arrows 支（依序射出），連發結束後冷卻；點到的怪物先射，牠倒了射附近的敵人；點地面就往那個方向射
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
@@ -36,10 +38,17 @@ export class PlayerAbilities {
     this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
     this.attackBlocked = () => false;
-    this.mode = config.weapons.default; // 'slash' | 'magic' | 'light' | 'bow'
+    this.mode = config.weapons.default; // 'slash' | 'magic' | 'fire' | 'water' | 'light' | 'bow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
     this.rainCooldown = 0; // 光箭的冷卻
+    this.fireCooldown = 0;
+    this._fireHits = []; // 火焰推進中、還沒燒到的敵人 { m, t, damage, from }
+    this.orbs = []; // 水球（繞圈中） { slot, born }
+    this._orbAngle = 0;
+    this._orbTimer = 0;
+    this._waterFireTimer = 0;
+    this._waterHeld = false; // 這一幀有沒有按住畫面（水魔法）
     this.rage = 0;
     this.rain = new LightRain({
       monsters: () => this.spawner.monsters,
@@ -209,7 +218,8 @@ export class PlayerAbilities {
    * held 是按住中的位置（冷卻一好就再射一次＝連發）
    */
   handlePointer(presses, held) {
-    if (this.mode === 'slash') return;
+    this._waterHeld = this.mode === 'water' && (presses.length > 0 || held.length > 0);
+    if (this.mode === 'slash' || this.mode === 'water') return;
     this.handleTaps(presses);
     if (presses.length === 0) this.handleTaps(held);
   }
@@ -221,6 +231,9 @@ export class PlayerAbilities {
         if (this.magicCooldown > 0) return;
         const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
         if (m) this.castMagic(m);
+      } else if (this.mode === 'fire') {
+        if (this.fireCooldown > 0) return;
+        this.castFire(this._groundPoint(tap.x, tap.y));
       } else if (this.mode === 'light') {
         // 光箭：點在怪物身上就落在牠周圍，否則落在點到的地面
         if (this.rainCooldown > 0) return;
@@ -441,6 +454,117 @@ export class PlayerAbilities {
     return true;
   }
 
+  // ---------- 火 ----------
+
+  /**
+   * 火魔法：往 point 的方向噴出火焰（射程 fireStats().range、扇形 arc），範圍內的敵人依距離陸續受傷。
+   * 被村莊的牆擋住的敵人不受傷。
+   * @param {THREE.Vector3|null} point 點到的地面（沒有就往面向的方向）
+   */
+  castFire(point) {
+    if (this.fireCooldown > 0 || this.player.dead) return false;
+    const f = config.fire;
+    const stats = this.progression.fireStats();
+    const p = this.player.position;
+    if (point && Math.hypot(point.x - p.x, point.z - p.z) > 0.3) this.player.yaw = Math.atan2(point.x - p.x, point.z - p.z);
+    const yaw = this.player.yaw;
+    const half = stats.arc / 2;
+    _from.set(p.x, p.y + 1.1, p.z);
+    for (const m of this.spawner.monsters) {
+      if (!m.alive || m.rising) continue;
+      const dx = m.position.x - p.x;
+      const dz = m.position.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > stats.range + config.monster.radius * m.size) continue;
+      const diff = Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw));
+      // 貼身的敵人角度很敏感：1 公尺內只要在前方半圓就算
+      if (Math.abs(diff) > (d < 1 ? Math.PI / 2 : half)) continue;
+      if (this.attackBlocked(p.x, p.z, m.position.x, m.position.z)) continue;
+      this._fireHits.push({ m, t: d / f.flameSpeed, damage: stats.damage, from: _from.clone() });
+    }
+    this.vfx?.fan(p.x, p.z, yaw, half, stats.range);
+    this.vfx?.jet(_from, yaw, half * 0.9, f.jets, stats.range, f.jetLife, f.jetSize, f.jetColor);
+    this.vfx?.burst('fireCast', _from.clone().add(_v.set(Math.sin(yaw) * 0.6, 0, Math.cos(yaw) * 0.6)));
+    this.fireCooldown = stats.cooldown;
+    this.cameraFollow.addTrauma(f.trauma);
+    this.sfx.play('fire');
+    this.player.playAttack();
+    return true;
+  }
+
+  /** 火焰推進：時間到就燒到那隻敵人（固定步長） */
+  _updateFire(dt) {
+    for (const h of this._fireHits) {
+      h.t -= dt;
+      if (h.t > 0 || !h.m.alive) continue;
+      const m = h.m;
+      this.addRage(Math.min(h.damage, Math.max(m.hp, 0)));
+      _n.set(m.position.x - h.from.x, 0, m.position.z - h.from.z);
+      if (_n.lengthSq() < 1e-4) _n.set(0, 0, 1);
+      _n.normalize().cross(UP).normalize();
+      this.combat.damageMonster(m, h.damage, h.from, _n.clone());
+      this.vfx?.burst('explosion', this._bodyCenter(m), 0.35);
+    }
+    this._fireHits = this._fireHits.filter((h) => h.t > 0 && h.m.alive);
+  }
+
+  // ---------- 水 ----------
+
+  /** 水球繞圈的位置（世界座標）；center 是玩家位置（render 時用插值後的位置） */
+  _orbPos(orb, center, out) {
+    const w = config.water;
+    const max = this.progression.waterStats().orbs;
+    const a = this._orbAngle + (orb.slot / max) * Math.PI * 2;
+    return out.set(center.x + Math.sin(a) * w.orbitRadius, center.y + w.orbitHeight + Math.sin(a * 2 + orb.slot) * 0.12, center.z + Math.cos(a) * w.orbitRadius);
+  }
+
+  /**
+   * 水魔法（固定步長）：按住畫面時補水球、繞圈；附近有敵人就一顆顆追蹤射出；放開畫面水球就散掉
+   */
+  _updateWater(dt) {
+    const w = config.water;
+    const stats = this.progression.waterStats();
+    this._orbAngle += w.orbitSpeed * dt;
+    this._waterFireTimer = Math.max(0, this._waterFireTimer - dt);
+    const holding = this.mode === 'water' && this._waterHeld && !this.player.dead;
+    if (!holding) {
+      // 放開：水球化成水花散掉
+      for (const orb of this.orbs) this.vfx?.burst('waterHit', this._orbPos(orb, this.player.position, _v), 0.5);
+      this.orbs.length = 0;
+      this._orbTimer = 0;
+      return;
+    }
+    this._orbTimer -= dt;
+    if (this.orbs.length < stats.orbs && this._orbTimer <= 0) {
+      const used = new Set(this.orbs.map((o) => o.slot));
+      let slot = 0;
+      while (used.has(slot)) slot++;
+      this.orbs.push({ slot });
+      this._orbTimer = w.orbInterval;
+    }
+    if (!this.orbs.length || this._waterFireTimer > 0) return;
+    // 最近的敵人（射程內、沒被牆擋住）
+    const p = this.player.position;
+    let target = null;
+    let best = w.seekRange;
+    for (const m of this.spawner.monsters) {
+      if (!m.alive || m.rising) continue;
+      const d = Math.hypot(m.position.x - p.x, m.position.z - p.z);
+      if (d < best && !this.attackBlocked(p.x, p.z, m.position.x, m.position.z)) {
+        best = d;
+        target = m;
+      }
+    }
+    if (!target) return;
+    const orb = this.orbs.shift();
+    const from = this._orbPos(orb, p, new THREE.Vector3());
+    const to = this._bodyCenter(target);
+    this.shots.fire('water', from, to.sub(from), target, stats.damage);
+    this._waterFireTimer = w.fireInterval;
+    this._face(target);
+    this.sfx.play('splash');
+  }
+
   /** 怪物身體中心（世界座標） */
   _bodyCenter(m) {
     m.mesh.updateMatrixWorld(true);
@@ -459,9 +583,13 @@ export class PlayerAbilities {
     if (!this._burst) this.bowCooldown = Math.max(0, this.bowCooldown - dt); // 連發中不倒數
     this.magicCooldown = Math.max(0, this.magicCooldown - dt);
     this.rainCooldown = Math.max(0, this.rainCooldown - dt);
+    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    this._updateFire(dt);
+    this._updateWater(dt);
     this.rain.fixedUpdate(dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
       if (shot.kind === 'arrow') this.vfx?.burst('arrowHit', shot.pos); // 命中火花
+      if (shot.kind === 'water') this.vfx?.burst('waterHit', shot.pos); // 命中水花
       // 命中：傷害、切片、經驗金幣都走 combat.damageMonster；箭與魔彈都會累積怒氣
       this.addRage(Math.min(shot.damage, Math.max(m.hp, 0)));
       _n.copy(shot.vel).setY(0);
@@ -478,6 +606,15 @@ export class PlayerAbilities {
     if (this.vfx) {
       for (const s of this.shots.items) {
         if (s.alive && s.kind === 'arrow') this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'arrowTrail');
+        if (s.alive && s.kind === 'water') this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'waterTrail');
+      }
+      // 繞圈中的水球：水藍色拖尾＋光暈（外層藍、中心亮）
+      const w = config.water;
+      for (const orb of this.orbs) {
+        const pos = this._orbPos(orb, this.player.object.position, _v);
+        this.vfx.trail(orb, pos, 'waterTrail');
+        this.vfx.glow(pos, w.glowSize, w.glowColor, 0.9);
+        this.vfx.glow(pos, w.size * 1.1, '#e8fbff', 0.8);
       }
     }
     this.lightning.update(frameDt);
@@ -516,5 +653,7 @@ export class PlayerAbilities {
     this.shots.items.forEach((it) => (it.alive = false));
     this._burst = null;
     this.rain.reset();
+    this._fireHits.length = 0;
+    this.orbs.length = 0;
   }
 }

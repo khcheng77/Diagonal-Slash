@@ -855,14 +855,16 @@ export const config = {
     reachRingOpacity: 0.35,
   },
 
-  // 攻擊方式：斬擊、魔法（閃電）、光箭、弓箭四選一（右下角的選擇按鈕，桌機 1／2／3／4 鍵切換），一次只用一種
+  // 攻擊方式：斬擊、雷電、火、水、光箭、弓箭六選一（右下角的選擇按鈕，桌機 1～6 鍵切換），一次只用一種
   weapons: {
     default: 'slash',
     list: [
       { id: 'slash', name: '斬擊', icon: '⚔️', key: 'Digit1' },
-      { id: 'magic', name: '魔法', icon: '✨', key: 'Digit2' },
-      { id: 'light', name: '光箭', icon: '🌟', key: 'Digit3' },
-      { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit4' },
+      { id: 'magic', name: '雷電', icon: '⚡', key: 'Digit2' }, // id 沿用 'magic'（數值在 config.magic）
+      { id: 'fire', name: '火', icon: '🔥', key: 'Digit3' },
+      { id: 'water', name: '水', icon: '💧', key: 'Digit4' },
+      { id: 'light', name: '光箭', icon: '🌟', key: 'Digit5' },
+      { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit6' },
     ],
   },
 
@@ -1025,6 +1027,22 @@ export const config = {
       emberSize: 0.09,
       emberColor: '#ffe9a0',
     },
+    // 水魔法：繞圈與射出時的水藍色拖尾、命中水花
+    waterTrail: { life: 0.22, width: 0.26, color: '#a8ecff', endColor: '#1a7ad0', intensity: 1.0 },
+    waterHit: {
+      life: 0.35,
+      flashSize: 0.8,
+      flashColor: '#7fdcff',
+      ringSize: 0.8,
+      ringColor: '#30b8ff',
+      intensity: 1.0,
+      embers: 10,
+      emberSpeed: 3,
+      emberLife: 0.45,
+      emberSize: 0.08,
+      emberColor: '#bdf0ff',
+    },
+    fireCast: { life: 0.25, flashSize: 1.1, flashColor: '#ff9a30', intensity: 0.9 },
     lightMark: { life: 0.9, ringSize: 1, ringColor: '#ffe27a' }, // 大小乘落點散佈半徑
     explosion: {
       life: 0.6,
@@ -1042,6 +1060,52 @@ export const config = {
       emberSize: 0.14,
       emberColor: '#ff7a1a',
     },
+  },
+
+  // 火魔法：往點的方向噴出火焰，打中射程內、扇形（1/3 個圓）範圍裡的所有敵人
+  fire: {
+    rangeFactor: 1.5, // 射程 = 斬擊範圍 × 這個比例
+    arc: 120, // 扇形角度（度）：1/3 個圓
+    damage: 2.2, // 等級 1
+    damagePerLevel: 1.1,
+    cooldown: 0.9, // 秒（等級 1）
+    cooldownPerLevel: 0.025,
+    cooldownMin: 0.45,
+    flameSpeed: 22, // 火焰往外推進的速度（公尺／秒）：越遠的敵人越晚被燒到
+    trauma: 0.12,
+    // 特效：地上往外擴張的扇形火光＋往外噴的火星
+    fanLife: 0.45,
+    fanColor: '#e0400a',
+    fanCoreColor: '#ff9a30',
+    fanIntensity: 0.6,
+    jets: 80, // 噴出的火焰粒子數
+    jetSize: 0.34,
+    jetLife: 0.55,
+    jetColor: '#ff7418',
+  },
+
+  // 水魔法：按住畫面時身邊有水球繞圈（沒有敵人時一直繞）；附近有敵人就一顆顆自動追蹤射出
+  water: {
+    orbs: 3, // 等級 1 最多幾顆
+    orbsEveryLevels: 3, // 每幾級多一顆
+    orbsMax: 8,
+    orbInterval: 0.4, // 按住時每隔幾秒補一顆
+    fireInterval: 0.18, // 連續射出的間隔
+    seekRange: 14, // 這個距離內有敵人就射出（公尺）
+    damage: 1.1, // 等級 1，每顆
+    damagePerLevel: 0.75,
+    orbitRadius: 1.3, // 繞圈半徑（公尺）
+    orbitHeight: 1.1,
+    orbitSpeed: 3.2, // 每秒繞幾弧度
+    // 射出的水球（PlayerShots 'water'）
+    speed: 18,
+    homing: 10,
+    lifetime: 2.2,
+    hitRadius: 0.8,
+    size: 0.22,
+    color: '#38c8ff',
+    glowColor: '#1aa8ff',
+    glowSize: 0.45,
   },
 
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）

@@ -1054,6 +1054,13 @@ body {
 }
 
 @media (max-width: 640px) {
+  /* 六種攻擊方式：手機排成兩排、每排三個 */
+  .weapon-row {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+  }
+
   .weapon-btn {
     width: 48px;
     height: 48px;
@@ -1280,14 +1287,20 @@ body {
     font-size: 21px;
   }
 
+  .weapon-row {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+  }
+
   .weapon-btn {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
   }
 
   .weapon-icon {
-    font-size: 18px;
-    line-height: 28px;
+    font-size: 17px;
+    line-height: 27px;
   }
 
   .weapon-name {

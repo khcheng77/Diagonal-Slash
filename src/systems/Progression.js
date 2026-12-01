@@ -91,6 +91,28 @@ export class Progression {
     };
   }
 
+  /** 火魔法：射程（斬擊範圍 × rangeFactor）、扇形角度、傷害、冷卻 */
+  fireStats(level = this.level) {
+    const f = config.fire;
+    const n = level - 1;
+    return {
+      range: this.slashStats(level).reach * f.rangeFactor,
+      arc: (f.arc * Math.PI) / 180,
+      damage: f.damage + f.damagePerLevel * n,
+      cooldown: Math.max(f.cooldownMin, f.cooldown - f.cooldownPerLevel * n),
+    };
+  }
+
+  /** 水魔法：最多幾顆水球、每顆傷害 */
+  waterStats(level = this.level) {
+    const w = config.water;
+    const n = level - 1;
+    return {
+      orbs: Math.min(w.orbs + Math.floor(n / w.orbsEveryLevels), w.orbsMax),
+      damage: w.damage + w.damagePerLevel * n,
+    };
+  }
+
   /** 爆氣：需要累積多少傷害、威力 */
   rageStats(level = this.level) {
     const r = config.rage;

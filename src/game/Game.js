@@ -541,7 +541,7 @@ export class Game {
 
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
-      // 攻擊方式（1／2／3／4）與爆氣快捷鍵
+      // 攻擊方式（1～6）與爆氣快捷鍵
       if (!e.repeat && !this.paused && !this.death) {
         const weapon = config.weapons.list.find((w) => w.key === e.code);
         if (weapon) this.setWeapon(weapon.id);
@@ -915,6 +915,7 @@ export class Game {
       this.slashInput.consumeSegments();
       this.slashInput.consumeTaps();
       this.slashInput.consumePresses();
+      this.abilities.handlePointer([], []); // 倒下中：放開水魔法
     } else {
       this.combat.update();
       this.slashInput.consumeTaps();
@@ -938,8 +939,9 @@ export class Game {
         bow: this.abilities.bowCooldown / bow.cooldown,
         magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
         light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
+        fire: this.abilities.fireCooldown / this.progression.fireStats().cooldown,
       },
-      arrows: bow.arrows,
+      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
     });

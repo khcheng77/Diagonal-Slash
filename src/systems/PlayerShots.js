@@ -17,7 +17,7 @@ const POOL = 48;
  * - 有目標時往目標的身體中心追蹤（homing），目標死掉就直線飛
  * - 碰到任何活著的怪物就命中（onHit 由呼叫端處理傷害與切片）
  * - 撞地、超過壽命、或被村莊的牆擋住（blocked 由 Game 注入）就消失
- * 箭、魔彈各一個 InstancedMesh（共 2 個 draw call）。
+ * 箭、魔彈、水球各一個 InstancedMesh（共 3 個 draw call）。
  */
 export class PlayerShots {
   constructor(scene) {
@@ -58,10 +58,21 @@ export class PlayerShots {
     }
     this.arrows.name = 'player-arrows';
     this.bolts.name = 'player-bolts';
+    // 水球（水魔法）：水藍色的發光小球（加法混色）
+    const w = config.water;
+    this.waterOrbs = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(w.size, 1),
+      new THREE.MeshBasicMaterial({ color: w.color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+      POOL,
+    );
+    this.waterOrbs.frustumCulled = false;
+    for (let i = 0; i < POOL; i++) this.waterOrbs.setMatrixAt(i, ZERO);
+    this.waterOrbs.name = 'player-water';
+    scene.add(this.waterOrbs);
   }
 
   /**
-   * @param {'arrow'|'magic'} kind
+   * @param {'arrow'|'magic'|'water'} kind
    * @param {THREE.Vector3} from
    * @param {THREE.Vector3} dir 初始方向（不必是單位向量）
    * @param {object|null} target 追蹤的怪物
@@ -70,7 +81,7 @@ export class PlayerShots {
   fire(kind, from, dir, target, damage) {
     const it = this.items.find((x) => !x.alive);
     if (!it) return null;
-    const c = kind === 'arrow' ? config.bow : config.magic;
+    const c = { arrow: config.bow, magic: config.magic, water: config.water }[kind];
     it.alive = true;
     it.kind = kind;
     it.pos.copy(from);
@@ -130,16 +141,22 @@ export class PlayerShots {
   render(alpha) {
     let a = 0;
     let b = 0;
+    let w = 0;
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i];
       this.arrows.setMatrixAt(i, ZERO);
       this.bolts.setMatrixAt(i, ZERO);
+      this.waterOrbs.setMatrixAt(i, ZERO);
       if (!it.alive) continue;
       _p.lerpVectors(it.prev, it.pos, alpha);
       if (it.kind === 'arrow') {
         _q.setFromUnitVectors(FORWARD, _dir.copy(it.vel).normalize());
         this.arrows.setMatrixAt(i, _m.compose(_p, _q, _s.set(1, 1, 1)));
         a++;
+      } else if (it.kind === 'water') {
+        const wob = 1 + Math.sin(it.age * 24) * 0.12;
+        this.waterOrbs.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(wob)));
+        w++;
       } else {
         const pulse = 1 + Math.sin(it.age * 30) * 0.15;
         this.bolts.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(pulse)));
@@ -150,6 +167,8 @@ export class PlayerShots {
     this.bolts.instanceMatrix.needsUpdate = true;
     this.arrows.visible = a > 0;
     this.bolts.visible = b > 0;
+    this.waterOrbs.instanceMatrix.needsUpdate = true;
+    this.waterOrbs.visible = w > 0;
   }
 }
 

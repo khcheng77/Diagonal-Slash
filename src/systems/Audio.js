@@ -230,6 +230,11 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
     s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
   },
+  // 水球射出：「啵」的水聲（往上滑的正弦＋帶通的水花聲）
+  splash: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 420, f1: 1100, dur: 0.12, gain: 0.12 });
+    s.hiss(t + 0.02, { type: 'bandpass', f0: 1200, f1: 600, q: 3, dur: 0.16, gain: 0.12 });
+  },
   // 光箭：施放時往上的明亮鈴聲
   lightCast: (s, t) => {
     [1047, 1319, 1568, 2093].forEach((f, i) => s.tone(t + i * 0.035, { type: 'triangle', f0: f, dur: 0.35, gain: 0.07 }));
