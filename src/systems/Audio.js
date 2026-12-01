@@ -230,6 +230,17 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
     s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
   },
+  // 光箭：施放時往上的明亮鈴聲
+  lightCast: (s, t) => {
+    [1047, 1319, 1568, 2093].forEach((f, i) => s.tone(t + i * 0.035, { type: 'triangle', f0: f, dur: 0.35, gain: 0.07 }));
+    s.hiss(t, { type: 'highpass', f0: 5000, dur: 0.3, gain: 0.08 });
+  },
+  // 光箭落地：清脆的「叮」＋短促的衝擊
+  lightHit: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 2400, f1: 1800, dur: 0.12, gain: 0.06 });
+    s.hiss(t, { type: 'bandpass', f0: 2600, q: 2, dur: 0.06, gain: 0.1 });
+    s.tone(t, { f0: 160, f1: 70, dur: 0.1, gain: 0.12 });
+  },
   // 村民修好建築／牆：木槌敲三下
   repair: (s, t) => {
     [0, 0.16, 0.32].forEach((d, i) => {

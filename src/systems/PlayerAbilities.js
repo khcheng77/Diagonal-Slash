@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { projectBoxToScreen } from '../utils/screenMath.js';
+import { heightAt } from '../game/terrain.js';
 import { PlayerShots } from './PlayerShots.js';
 import { LightningEffects } from './LightningEffects.js';
+import { LightRain } from './LightRain.js';
 
 const _corner = new THREE.Vector3();
 const _from = new THREE.Vector3();
@@ -17,7 +19,7 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /**
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
- * - 魔法：點畫面上的怪物，射出追蹤魔彈，傷害 magicStats().damage
+ * - 魔法：點畫面上的怪物劈出閃電（magicStats）；點地面從天降下光箭（LightRain，lightRainStats），兩者冷卻分開
  * - 弓箭：點畫面就連發 bowStats().arrows 支（依序射出），連發結束後冷卻；點到的怪物先射，牠倒了射附近的敵人；點地面就往那個方向射
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
  *   畫面上的每個敵人受到 power × refDistance ÷ max(距離, minDistance) 的傷害
@@ -36,7 +38,18 @@ export class PlayerAbilities {
     this.mode = config.weapons.default; // 'slash' | 'magic' | 'bow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
+    this.rainCooldown = 0; // 光箭的冷卻（與閃電分開）
     this.rage = 0;
+    this.rain = new LightRain({
+      monsters: () => this.spawner.monsters,
+      hit: (m, damage, from, normal) => {
+        this.addRage(Math.min(damage, Math.max(m.hp, 0)));
+        this.combat.damageMonster(m, damage, from, normal);
+      },
+      sfx,
+      dust,
+      cameraFollow,
+    });
     this._rageAnnounced = false;
     /** 傷害（斬擊、弓箭、魔法）造成時呼叫，用來累積怒氣 */
     this.onDamage = (amount) => this.addRage(amount);
@@ -203,11 +216,19 @@ export class PlayerAbilities {
   /** 在某些螢幕位置施放魔法或射箭（冷卻中就跳過） */
   handleTaps(taps) {
     for (const tap of taps) {
-      if (this.mode === 'magic' ? this.magicCooldown > 0 : this.bowCooldown > 0) return;
       if (this.mode === 'magic') {
-        const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
-        if (m) this.castMagic(m);
-      } else if (this.mode === 'bow') {
+        // 點在怪物身上：閃電；點地面：光箭從天而降（冷卻分開）
+        const m = this._monsterAt(tap.x, tap.y);
+        if (m) {
+          if (this.magicCooldown <= 0) this.castMagic(m);
+        } else if (this.rainCooldown <= 0) {
+          const point = this._groundPoint(tap.x, tap.y);
+          if (point) this.castLightRain(point);
+        }
+        continue;
+      }
+      if (this.bowCooldown > 0) return;
+      if (this.mode === 'bow') {
         const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
         this.fireBow(m ? { monster: m } : { point: this._groundPoint(tap.x, tap.y) });
       }
@@ -325,12 +346,22 @@ export class PlayerAbilities {
     return best;
   }
 
-  /** 螢幕座標 → 玩家腳下高度的水平面上的點 */
+  /**
+   * 螢幕座標 → 地面上的點：先和玩家腳下高度的水平面求交，再用交點的地形高度重新求交幾次
+   * （不對地形網格做射線檢測；起伏不大的地形幾次就收斂）
+   */
   _groundPoint(x, y) {
     _ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
     _ray.setFromCamera(_ndc, this.camera);
     _plane.constant = -this.player.position.y;
-    return _ray.ray.intersectPlane(_plane, new THREE.Vector3());
+    const out = new THREE.Vector3();
+    if (!_ray.ray.intersectPlane(_plane, out)) return null;
+    for (let i = 0; i < config.magic.groundIterations; i++) {
+      _plane.constant = -heightAt(out.x, out.z);
+      if (!_ray.ray.intersectPlane(_plane, out)) return null;
+    }
+    out.y = heightAt(out.x, out.z);
+    return out;
   }
 
   /**
@@ -386,6 +417,30 @@ export class PlayerAbilities {
     return true;
   }
 
+  /**
+   * 光箭：從天上降下一陣光箭到地面上的點（太遠就拉回 range 內）；被村莊的牆擋住就施放失敗
+   * @param {THREE.Vector3} point
+   */
+  castLightRain(point) {
+    if (this.rainCooldown > 0 || this.player.dead) return false;
+    const r = config.magic.lightRain;
+    const p = this.player.position;
+    const dx = point.x - p.x;
+    const dz = point.z - p.z;
+    const d = Math.hypot(dx, dz);
+    const target = d > r.range ? new THREE.Vector3(p.x + (dx / d) * r.range, 0, p.z + (dz / d) * r.range) : point.clone();
+    if (this.attackBlocked(p.x, p.z, target.x, target.z)) {
+      this.sfx.play('denied');
+      return false;
+    }
+    if (d > 0.5) this.player.yaw = Math.atan2(dx, dz);
+    const stats = this.progression.lightRainStats();
+    this.rain.cast(target, stats, this.player.yaw);
+    this.rainCooldown = stats.cooldown;
+    this.player.playAttack();
+    return true;
+  }
+
   /** 怪物身體中心（世界座標） */
   _bodyCenter(m) {
     m.mesh.updateMatrixWorld(true);
@@ -403,6 +458,8 @@ export class PlayerAbilities {
     this._updateBurst(dt);
     if (!this._burst) this.bowCooldown = Math.max(0, this.bowCooldown - dt); // 連發中不倒數
     this.magicCooldown = Math.max(0, this.magicCooldown - dt);
+    this.rainCooldown = Math.max(0, this.rainCooldown - dt);
+    this.rain.fixedUpdate(dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
       if (shot.kind === 'arrow') this.vfx?.burst('arrowHit', shot.pos); // 命中火花
       // 命中：傷害、切片、經驗金幣都走 combat.damageMonster；箭與魔彈都會累積怒氣
@@ -424,6 +481,8 @@ export class PlayerAbilities {
       }
     }
     this.lightning.update(frameDt);
+    this.rain.vfx = this.vfx;
+    this.rain.render(alpha);
     // 斬擊範圍光圈：選斬擊、有手指／滑鼠在斬擊時淡入
     const want = this.mode === 'slash' && this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
     this._ringAlpha += (want - this._ringAlpha) * Math.min(1, frameDt * 10);
@@ -456,5 +515,6 @@ export class PlayerAbilities {
   reset() {
     this.shots.items.forEach((it) => (it.alive = false));
     this._burst = null;
+    this.rain.reset();
   }
 }

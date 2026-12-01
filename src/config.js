@@ -904,7 +904,8 @@ export const config = {
     tapMaxMove: 14, // 輕點：按下到放開移動不超過這麼多 CSS px
     tapMaxTime: 0.3, // 而且不超過這麼多秒（否則算拖曳／斬擊）
     tapPadding: 28, // 點擊判定：怪物投影框往外擴多少 CSS px
-    tapAssist: 180, // 沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（手機只有右半螢幕能點）
+    groundIterations: 4, // 點地面：用地形高度重新求交的次數（光箭落點、弓箭方向）
+    tapAssist: 180, // 弓箭：沒點中時，改選離點擊位置這麼多 CSS px 內最近的怪物（魔法沒點中怪物＝光箭落在地面）
     color: '#3f8dff', // 閃電外層光暈（電光藍）
     coreColor: '#e6f4ff', // 閃電核心
     size: 0.32,
@@ -913,6 +914,28 @@ export const config = {
     chainRange: 7, // 連鎖跳到這麼近的敵人（公尺）
     chainFalloff: 0.7, // 每跳一次傷害乘上這個比例
     trauma: 0.18, // 畫面震動
+    // 光箭（魔法模式下點地面）：天上降下一陣光箭落在點的位置周圍，每支落地時對附近的敵人造成範圍傷害
+    // 點在怪物身上（投影框外擴 tapPadding 內）仍然是閃電；兩者冷卻分開
+    lightRain: {
+      cooldown: 1.8, // 秒（等級 1）
+      cooldownPerLevel: 0.05,
+      cooldownMin: 0.9,
+      arrows: 5, // 等級 1 一次落下幾支
+      arrowsEveryLevels: 2, // 每幾級多一支
+      arrowsMax: 14,
+      radius: 2.6, // 落點散佈半徑（公尺）
+      radiusPerLevel: 0.06,
+      radiusMax: 4,
+      damageFactor: 0.5, // 每支的傷害 = 魔法傷害 × 這個比例
+      impactRadius: 1.3, // 每支落地時的傷害半徑（再加上怪物體型）
+      range: 24, // 離玩家最遠能點多遠（更遠就拉回這個距離）
+      height: 9, // 從多高落下（鏡頭低、往下看，太高會在畫面外）
+      fallSpeed: 30, // 公尺／秒
+      slant: 0.3, // 斜著落下（水平位移 ÷ 高度）
+      spreadTime: 0.55, // 所有光箭在這段時間內陸續落下
+      markLife: 0.9, // 地上的落點光圈顯示多久
+      trauma: 0.08, // 每支落地的畫面震動
+    },
     lightning: {
       life: 0.32, // 每道閃電顯示多久（秒）
       flickerInterval: 0.05, // 每隔幾秒重新產生鋸齒形狀（閃爍）
@@ -982,6 +1005,26 @@ export const config = {
     },
     healMote: { spread: 0.7, speed: 0.6, life: 1.0, size: 0.08, color: '#8cff9e', gravity: -0.6, perSecond: 2.5 },
     // 火球爆炸：大閃光、地上擴散的衝擊環、往外飛的火星（大小乘上爆炸半徑）
+    // 光箭：落下的白金色光帶、頭部光暈、落地的閃光＋衝擊環＋光點；施放時地上的落點光圈
+    lightArrowTrail: { life: 0.16, width: 0.32, color: '#ffffff', endColor: '#ffc840', intensity: 1.5 },
+    lightArrowGlow: { size: 0.38, color: '#ffd870', intensity: 0.75 },
+    lightImpact: {
+      life: 0.4,
+      flashSize: 1.1,
+      flashColor: '#fff4c8',
+      ringSize: 1.1,
+      ringColor: '#ffd860',
+      sparks: 10,
+      sparkSize: 1.1,
+      sparkColor: '#fff0a0',
+      intensity: 1.2,
+      embers: 8,
+      emberSpeed: 3,
+      emberLife: 0.45,
+      emberSize: 0.09,
+      emberColor: '#ffe9a0',
+    },
+    lightMark: { life: 0.9, ringSize: 1, ringColor: '#ffe27a' }, // 大小乘落點散佈半徑
     explosion: {
       life: 0.6,
       flashSize: 1.0,

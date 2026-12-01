@@ -79,6 +79,18 @@ export class Progression {
     };
   }
 
+  /** 光箭（魔法模式點地面）：一次落下幾支、散佈半徑、每支傷害、冷卻 */
+  lightRainStats(level = this.level) {
+    const r = config.magic.lightRain;
+    const n = level - 1;
+    return {
+      arrows: Math.min(r.arrows + Math.floor(n / r.arrowsEveryLevels), r.arrowsMax),
+      radius: Math.min(r.radius + r.radiusPerLevel * n, r.radiusMax),
+      damage: this.magicStats(level).damage * r.damageFactor,
+      cooldown: Math.max(r.cooldownMin, r.cooldown - r.cooldownPerLevel * n),
+    };
+  }
+
   /** 爆氣：需要累積多少傷害、威力 */
   rageStats(level = this.level) {
     const r = config.rage;
