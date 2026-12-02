@@ -610,11 +610,13 @@ export class PlayerAbilities {
       }
       // 繞圈中的水球：水藍色拖尾＋光暈（外層藍、中心亮）
       const w = config.water;
+      // 水球多的時候光暈會疊在一起變白：依數量調暗每一顆
+      const dim = Math.min(1, Math.sqrt(w.glowDimCount / Math.max(1, this.orbs.length)));
       for (const orb of this.orbs) {
         const pos = this._orbPos(orb, this.player.object.position, _v);
-        this.vfx.trail(orb, pos, 'waterTrail');
-        this.vfx.glow(pos, w.glowSize, w.glowColor, 0.9);
-        this.vfx.glow(pos, w.size * 1.1, '#e8fbff', 0.8);
+        this.vfx.trail(orb, pos, 'waterOrbTrail');
+        this.vfx.glow(pos, w.glowSize, w.glowColor, 0.9 * dim);
+        this.vfx.glow(pos, w.size * 1.1, '#e8fbff', 0.8 * dim);
       }
     }
     this.lightning.update(frameDt);

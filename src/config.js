@@ -1029,6 +1029,7 @@ export const config = {
     },
     // 水魔法：繞圈與射出時的水藍色拖尾、命中水花
     waterTrail: { life: 0.22, width: 0.26, color: '#a8ecff', endColor: '#1a7ad0', intensity: 1.0 },
+    waterOrbTrail: { life: 0.12, width: 0.2, color: '#8fe4ff', endColor: '#1a6ac0', intensity: 0.6 }, // 繞圈中的水球（數量多，拖尾短一點）
     waterHit: {
       life: 0.35,
       flashSize: 0.8,
@@ -1087,14 +1088,14 @@ export const config = {
   // 水魔法：按住畫面時身邊有水球繞圈（沒有敵人時一直繞）；附近有敵人就一顆顆自動追蹤射出
   water: {
     orbs: 3, // 等級 1 最多幾顆
-    orbsEveryLevels: 3, // 每幾級多一顆
-    orbsMax: 8,
+    orbsEveryLevels: 2, // 每幾級多一顆（Lv27 到 16 顆）
+    orbsMax: 16,
     orbInterval: 0.4, // 按住時每隔幾秒補一顆
     fireInterval: 0.18, // 連續射出的間隔
     seekRange: 14, // 這個距離內有敵人就射出（公尺）
-    damage: 1.1, // 等級 1，每顆
-    damagePerLevel: 0.75,
-    orbitRadius: 1.3, // 繞圈半徑（公尺）
+    damage: 1.65, // 等級 1，每顆
+    damagePerLevel: 1.125,
+    orbitRadius: 1.5, // 繞圈半徑（公尺；最多 16 顆，圈大一點才不會擠成一團）
     orbitHeight: 1.1,
     orbitSpeed: 3.2, // 每秒繞幾弧度
     // 射出的水球（PlayerShots 'water'）
@@ -1106,6 +1107,7 @@ export const config = {
     color: '#38c8ff',
     glowColor: '#1aa8ff',
     glowSize: 0.45,
+    glowDimCount: 5, // 超過這麼多顆時每顆的光暈依 √(glowDimCount ÷ 顆數) 調暗
   },
 
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
