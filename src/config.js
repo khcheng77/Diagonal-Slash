@@ -515,7 +515,7 @@ export const config = {
     regenPerSecond: 0.15, // 脫戰時每秒回復最大血量的比例
     activateDistance: 60, // 玩家離巢穴多近才生成（遠方不更新、不繪製）
     deactivateDistance: 80, // 沒開戰時，玩家離開多遠就收起來
-    respawnTime: 600, // 被擊敗後幾秒（遊戲時間）重新出現；不存檔，重新載入就會回來（要在這段時間內打倒三隻才會引出中央大魔王）
+    respawnTime: 300, // 被擊敗後幾秒（遊戲時間）重新出現；不存檔，重新載入就會回來（要在這段時間內打倒三隻才會引出中央大魔王）
     types: {
       skullWarlord: { name: '骷髏督軍' },
       frostDemon: { name: '霜角魔' },
@@ -543,8 +543,8 @@ export const config = {
     deactivateDistance: 160,
     // 護衛大軍：總共 total 隻，場上最多同時 maxActive 隻（被打倒就從後方補上，直到補完）——手機效能考量
     horde: {
-      total: 120,
-      maxActive: 45,
+      total: 240,
+      maxActive: 60,
       spawnPerStep: 2, // 每個邏輯步最多補幾隻（避免一次生成太多卡頓）
       ringMin: 7, // 圍在大魔王周圍的距離（公尺）
       ringMax: 24,
