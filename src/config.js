@@ -855,7 +855,7 @@ export const config = {
     reachRingOpacity: 0.35,
   },
 
-  // 攻擊方式：斬擊、雷電、火、水、光箭、弓箭、水弓（水＋弓箭同時）七選一（右下角的選擇按鈕，桌機 1～7 鍵切換），一次只用一種
+  // 攻擊方式：斬擊、雷電、火、水、光箭、弓箭、自動七選一（右下角的選擇按鈕，桌機 1～7 鍵切換），一次只用一種
   weapons: {
     default: 'slash',
     list: [
@@ -865,7 +865,7 @@ export const config = {
       { id: 'water', name: '水', icon: '💧', key: 'Digit4' },
       { id: 'light', name: '光箭', icon: '🌟', key: 'Digit5' },
       { id: 'bow', name: '弓箭', icon: '🏹', key: 'Digit6' },
-      { id: 'waterbow', name: '水弓', icon: '💧🏹', key: 'Digit7' }, // 按住畫面：水球繞圈自動追蹤＋弓箭連發，同時進行
+      { id: 'auto', name: '自動', icon: '🔄', key: 'Digit7' }, // 全自動：不用碰螢幕，水、弓箭、雷電、火、光箭自動往前進方向攻擊（config.autoFire）
     ],
   },
 
@@ -1062,6 +1062,18 @@ export const config = {
       emberSize: 0.14,
       emberColor: '#ff7a1a',
     },
+  },
+
+  // 全自動（攻擊方式 'auto'）：選了之後不用碰螢幕，只要移動。
+  // 水球一直繞圈、遇敵自動追蹤射出；弓箭、雷電、火、光箭冷卻一好就往面向（前進）的方向自動施放。
+  // 附近 engageRange 內沒有敵人時不施放（不會一直在空地上放特效）；雷電、火、光箭還要前方有敵人才放
+  autoFire: {
+    engageRange: 18, // 玩家周圍這個距離內有敵人才自動攻擊（公尺）
+    coneDeg: 120, // 「前方」的範圍：面向左右各 60°
+    lightningRange: 16, // 雷電：前方這個距離內最近的敵人
+    bowAimDistance: 10, // 弓箭：往前方這麼遠的點射（附近有敵人就自動追蹤牠）
+    lightDistance: 7, // 光箭：落在前方這麼遠的地方
+    lightEnemyMargin: 2.5, // 光箭：落點散佈半徑再加這麼多的範圍內有敵人才放
   },
 
   // 火魔法：往點的方向噴出火焰，打中射程內、扇形（1/3 個圓）範圍裡的所有敵人

@@ -940,9 +940,8 @@ export class Game {
         magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
         light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
         fire: this.abilities.fireCooldown / this.progression.fireStats().cooldown,
-        waterbow: this.abilities.bowCooldown / bow.cooldown,
       },
-      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}`, waterbow: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
+      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}`, auto: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
     });

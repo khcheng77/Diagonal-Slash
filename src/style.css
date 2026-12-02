@@ -1376,11 +1376,3 @@ body {
     font-size: 12px;
   }
 }
-
-/* 水弓：兩個圖示並排，縮小一點才放得下 */
-.weapon-btn[data-mode='waterbow'] .weapon-icon {
-  display: block;
-  font-size: 13px;
-  letter-spacing: -2px;
-  white-space: nowrap;
-}
