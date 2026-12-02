@@ -96,6 +96,9 @@ const CHAPEL_LOCATIONS = [
 // 區域魔王的巢穴：每個村莊外圍一個
 const LAIRS = VILLAGES.map((v) => ({ ...v.areaBoss, village: v.name }));
 
+// 中央大魔王的戰場：三個村莊之間（離河、道路、橋、山脊、村莊與巢穴都夠遠，附近接近平地；固定位置，地形自動整平）
+const KING_SITE = { x: -87, z: -180 };
+
 export const config = {
   render: {
     maxPixelRatio: 2, // 手機效能：devicePixelRatio 上限
@@ -144,6 +147,7 @@ export const config = {
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
       ...CHAPEL_LOCATIONS.filter((c) => !c.village).map((c) => ({ x: c.x, z: c.z, radius: 12, falloff: 16 })), // 野外教堂
       ...LAIRS.map((l) => ({ x: l.x, z: l.z, radius: 11, falloff: 16 })), // 區域魔王的戰場
+      { ...KING_SITE, radius: 18, falloff: 22 }, // 中央大魔王的戰場
     ],
     colors: {
       grassLow: '#5f8a42',
@@ -511,7 +515,7 @@ export const config = {
     regenPerSecond: 0.15, // 脫戰時每秒回復最大血量的比例
     activateDistance: 60, // 玩家離巢穴多近才生成（遠方不更新、不繪製）
     deactivateDistance: 80, // 沒開戰時，玩家離開多遠就收起來
-    respawnTime: 300, // 被擊敗後幾秒（遊戲時間）重新出現；不存檔，重新載入就會回來
+    respawnTime: 600, // 被擊敗後幾秒（遊戲時間）重新出現；不存檔，重新載入就會回來（要在這段時間內打倒三隻才會引出中央大魔王）
     types: {
       skullWarlord: { name: '骷髏督軍' },
       frostDemon: { name: '霜角魔' },
@@ -519,8 +523,39 @@ export const config = {
     },
   },
 
+  // 中央大魔王：三個區域魔王「同時」處於被擊敗狀態（都還在重生倒數中）的瞬間，出現在地圖中央（KING_SITE），
+  // 周圍有上百隻怪物的大軍。數值以區域魔王為基準（區域魔王本身是 Boss 的 2 倍）。被擊敗後要再次同時打倒三個區域魔王才會再出現。
+  demonKing: {
+    ...KING_SITE,
+    name: '中央大魔王',
+    hpFactor: 10, // 血量 = 區域魔王 × 10
+    damageFactor: 5, // 重踏傷害 = 區域魔王 × 5
+    xpFactor: 10, // 經驗、金幣 = 區域魔王 × 10
+    goldFactor: 10,
+    scale: 4.2,
+    tint: '#ff6a6a', // 模型色調（偏紅）
+    slamRange: 9, // 玩家在此距離內就會蓄力重踏（體型大，範圍也大）
+    slamRadius: 6.5,
+    aggroRadius: 30, // 玩家離戰場中心多近就開戰（大軍也一起動）
+    leashRadius: 80, // 開戰後玩家離戰場超過此距離就脫戰（回去回血，大軍回到崗位）
+    regenPerSecond: 0.05,
+    activateDistance: 130, // 玩家離戰場多近才生成大魔王與大軍（遠方不更新、不繪製）
+    deactivateDistance: 160,
+    // 護衛大軍：總共 total 隻，場上最多同時 maxActive 隻（被打倒就從後方補上，直到補完）——手機效能考量
+    horde: {
+      total: 120,
+      maxActive: 45,
+      spawnPerStep: 2, // 每個邏輯步最多補幾隻（避免一次生成太多卡頓）
+      ringMin: 7, // 圍在大魔王周圍的距離（公尺）
+      ringMax: 24,
+      types: ['goblin', 'goblin', 'goblin', 'runner', 'archer', 'archer', 'brute'],
+      eliteChance: 0.15,
+    },
+  },
+
   // 小地圖：標出所有村莊與玩家位置。範圍自動涵蓋所有村莊（外加 margin），玩家走出範圍時貼在邊緣
   minimap: {
+    kingColor: '#c040ff', // 中央大魔王（大的紫色菱形；開戰中閃爍）
     questColor: '#ffd34d', // 任務：商隊（方塊）與目的地（圓圈）
     questEnemyColor: '#ff4a3a', // 任務：怪物大軍（紅點）
     size: 168, // 桌機邊長（CSS px）
@@ -1230,6 +1265,7 @@ export const config = {
       skullWarlord: { file: 'Orc_Skull', height: 2.1 },
       frostDemon: { file: 'BlueDemon', height: 2.1 },
       mushroomKing: { file: 'MushroomKing', height: 2.1 },
+      demonKing: { file: 'Demon', height: 2.1 }, // 中央大魔王：惡魔模型（放大、偏紅）
     },
     // 動作：clip 名稱與「正常速度」對應的移動速度（公尺／秒），用來調整播放速度讓腳步不打滑
     clips: {

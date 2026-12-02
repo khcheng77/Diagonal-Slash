@@ -10,7 +10,7 @@ const _scl = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 
 /** 假影子容量：一般怪上限 + Boss、區域魔王與召喚的小兵 */
-const BLOB_EXTRA = 20;
+const BLOB_EXTRA = 20 + config.demonKing.horde.maxActive + 2; // 圓形陰影的容量：Boss 召喚、大魔王與護衛另外多留
 /** 同時顯示的重踏警示圈數量（Boss＋區域魔王） */
 const TELEGRAPHS = 3;
 
@@ -37,6 +37,23 @@ export class MonsterSpawner {
     this.boss = null;
     /** 區域魔王的巢穴狀態 */
     this.lairs = config.areaBoss.lairs.map((l) => ({ ...l, monster: null, respawnTimer: 0 }));
+    // 中央大魔王的戰場（也是一種巢穴：Monster.lair 指向它）。unlocked：三個區域魔王同時被擊敗後出現，被打倒後關閉
+    const k = config.demonKing;
+    this.king = {
+      x: k.x,
+      z: k.z,
+      type: 'demonKing',
+      isKing: true,
+      unlocked: false,
+      monster: null,
+      reserve: 0, // 還沒上場的護衛
+      respawnTimer: 0,
+      aggroRadius: k.aggroRadius,
+      leashRadius: k.leashRadius,
+      regenPerSecond: k.regenPerSecond,
+    };
+    /** @type {(() => void) | null} 中央大魔王解封時（Game 注入：橫幅、音效） */
+    this.onKingUnlocked = null;
     /** @type {(x:number, z:number, cx?:number, cz?:number) => boolean} 生成點是否被擋住（建築、樹、石頭、河），或與參考點 (cx, cz) 隔著河 */
     this.isBlocked = () => false;
 
@@ -220,11 +237,81 @@ export class MonsterSpawner {
     }
   }
 
-  /** 開戰中、離玩家最近的區域魔王（血條與音樂用） */
+  /** 生成中央大魔王（數值以區域魔王為基準） */
+  _spawnKing() {
+    const a = config.areaBoss;
+    const b = config.boss;
+    const k = config.demonKing;
+    const king = this.king;
+    const level = this.progression.level;
+    const def = {
+      ...b,
+      name: k.name,
+      scale: k.scale,
+      tint: k.tint,
+      slamRange: k.slamRange,
+      slamRadius: k.slamRadius,
+      slamDamage: b.slamDamage * a.damageFactor * k.damageFactor,
+    };
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
+    monster.spawn(king.x, king.z, {
+      type: 'demonKing',
+      material: this.material,
+      hp: (b.hpBase + b.hpPerLevel * level) * a.hpFactor * k.hpFactor,
+      def,
+      lair: king,
+    });
+    monster.xp = (b.xpBase + b.xpPerLevel * level) * a.xpFactor * k.xpFactor;
+    this.monsters.push(monster);
+    this.scene.add(monster.mesh);
+    king.monster = monster;
+    king.reserve = k.horde.total;
+    return monster;
+  }
+
+  /** 中央大魔王：解封後玩家走近才生成（滿血、護衛補滿），走遠就收起來；護衛從後方陸續補上 */
+  _updateKing(player) {
+    const k = config.demonKing;
+    const king = this.king;
+    if (!king.unlocked) return;
+    const d = Math.hypot(player.position.x - king.x, player.position.z - king.z);
+    if (!king.monster) {
+      if (d < k.activateDistance) this._spawnKing();
+      return;
+    }
+    if (!king.monster.engaged && d > k.deactivateDistance) {
+      this.remove(king.monster);
+      return;
+    }
+    // 補護衛：場上不到 maxActive 隻就從後方補上
+    const h = k.horde;
+    let active = 0;
+    for (const m of this.monsters) if (m.horde === king) active++;
+    const diff = this.progression.difficulty();
+    for (let i = 0; i < h.spawnPerStep && active < h.maxActive && king.reserve > 0; i++) {
+      const spot = this._findSpot(king.x, king.z, h.ringMin, h.ringMax);
+      if (!spot) break;
+      const type = h.types[Math.floor(Math.random() * h.types.length)];
+      const m = this._spawn(type, spot[0], spot[1], { elite: Math.random() < h.eliteChance, hp: diff.monsterHp * config.enemies[type].hpMultiplier });
+      m.horde = king;
+      m.guardSpot = new THREE.Vector3(spot[0], 0, spot[1]);
+      king.reserve--;
+      active++;
+    }
+  }
+
+  /** 護衛還剩幾隻（場上＋後備；Boss 血條用） */
+  hordeRemaining() {
+    const king = this.king;
+    if (!king.monster) return 0;
+    return king.reserve + this.monsters.reduce((n, m) => n + (m.horde === king ? 1 : 0), 0);
+  }
+
+  /** 開戰中、離玩家最近的區域魔王或中央大魔王（血條與音樂用） */
   engagedAreaBoss(player) {
     let best = null;
     let bestD = Infinity;
-    for (const lair of this.lairs) {
+    for (const lair of [...this.lairs, this.king]) {
       const m = lair.monster;
       if (!m?.engaged) continue;
       const d = m.position.distanceTo(player.position);
@@ -252,10 +339,27 @@ export class MonsterSpawner {
     const i = this.monsters.indexOf(monster);
     if (i >= 0) this.monsters.splice(i, 1);
     if (monster === this.boss) this.boss = null;
-    if (monster.lair) {
+    if (monster.lair?.isKing) {
+      const king = monster.lair;
+      king.monster = null;
+      // 被擊敗：關閉戰場，護衛變回一般怪物（會因為太遠被回收）；只是走遠收起來的話，護衛也一起收起來
+      if (monster.hp <= 0) king.unlocked = false;
+      for (const m of [...this.monsters]) {
+        if (m.horde !== king) continue;
+        if (monster.hp <= 0) m.horde = null;
+        else this.remove(m);
+      }
+    } else if (monster.lair) {
       monster.lair.monster = null;
       // 被擊敗才倒數重生；只是走遠收起來的話，下次走近立刻出現（滿血）
-      if (monster.hp <= 0) monster.lair.respawnTimer = config.areaBoss.respawnTime;
+      if (monster.hp <= 0) {
+        monster.lair.respawnTimer = config.areaBoss.respawnTime;
+        // 三個區域魔王同時都在倒數中（都被打倒了）→ 中央大魔王出現
+        if (!this.king.unlocked && this.lairs.every((l) => l.respawnTimer > 0)) {
+          this.king.unlocked = true;
+          this.onKingUnlocked?.();
+        }
+      }
     }
     monster.alive = false;
     this.scene.remove(monster.mesh);
@@ -279,31 +383,35 @@ export class MonsterSpawner {
   fixedUpdate(dt, player, allies = []) {
     const m = config.monster;
     const diff = this.progression.difficulty();
-    const engaged = this.boss || this.lairs.some((l) => l.monster?.engaged);
+    const engaged = this.boss || this.lairs.some((l) => l.monster?.engaged) || this.king.monster?.engaged;
     const cap = engaged ? Math.floor(diff.maxAlive * config.boss.spawnCapFactor) : diff.maxAlive;
     this._updateLairs(dt, player);
+    this._updateKing(player);
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       this.spawnTimer = diff.spawnInterval;
-      const regular = this.monsters.reduce((n, m) => n + (m.lair || m.squad || m.quest ? 0 : 1), 0); // 巢穴魔王、弓箭手部隊、任務怪物不佔名額
+      const regular = this.monsters.reduce((n, m) => n + (m.lair || m.squad || m.quest || m.horde ? 0 : 1), 0); // 巢穴魔王、弓箭手部隊、任務怪物、大魔王的護衛不佔名額
       if (regular < cap) this._spawnNear(player);
     }
 
     const events = [];
     for (const monster of [...this.monsters]) {
       const target = this._chooseTarget(monster, player, allies);
+      // 大魔王的護衛：大魔王還沒開戰時守在自己的崗位（有 waypoint 時只走過去、不攻擊）
+      const guarding = monster.horde && !monster.horde.monster?.engaged;
       // 目標在村莊牆的另一側：繞去缺口，沒有缺口就在牆外等（route 由 Game 注入）
       monster.routeTimer = (monster.routeTimer ?? 0) - dt;
       if (monster.routeTimer <= 0) {
         monster.routeTimer = config.walls.waypointInterval;
         monster.waypoint = this.route?.(monster, target) ?? null;
       }
+      if (guarding) monster.waypoint = monster.guardSpot;
       const event = monster.fixedUpdate(dt, target, this.monsters);
       if (event) events.push({ monster, event, target });
       // 太遠就回收；弓箭手部隊用自己的（較遠的）距離
       const limit = monster.squad ? config.archerSquad.despawnDistance : m.despawnDistance;
       const far = monster.position.distanceTo(player.position) > limit;
-      if (far && !monster.isBoss && !monster.quest) this.remove(monster);
+      if (far && !monster.isBoss && !monster.quest && !monster.horde) this.remove(monster);
     }
     return events;
   }

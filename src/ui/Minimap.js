@@ -187,6 +187,26 @@ export class Minimap {
     });
   }
 
+  /** 中央大魔王：大的紫色菱形＋外框；開戰中閃爍放大 */
+  _drawKing(king, state) {
+    const m = config.minimap;
+    const ctx = this.ctx;
+    const base = Math.max(7, m.lairSize * 1.6 * (this.css / m.size));
+    const r = state === 'E' ? base * 1.35 : base;
+    const [x, y] = this._toMap(king.x, king.z, 6);
+    ctx.fillStyle = m.kingColor;
+    ctx.strokeStyle = 'rgba(255, 240, 255, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
   /** 任務標記：目的地＝金色圓圈、商隊＝金色方塊、大軍＝紅點 */
   _drawQuest(quest) {
     const m = config.minimap;
@@ -226,7 +246,7 @@ export class Minimap {
    * @param {{x:number, z:number, monster: object|null, respawnTimer: number}[]} lairs 區域魔王巢穴狀態
    * @param {{x:number, z:number, kind:'caravan'|'goal'|'enemy'}[]} quest 進行中任務的標記（商隊、目的地、大軍）
    */
-  update(dt, pos, yaw, currentVillage, lairs = [], quest = []) {
+  update(dt, pos, yaw, currentVillage, lairs = [], quest = [], king = null) {
     if (currentVillage !== this._current) {
       this._current = currentVillage;
       this._drawBase(currentVillage);
@@ -239,7 +259,8 @@ export class Minimap {
     const [x, y] = this._toMap(pos.x, pos.z, 5);
     const lairState = lairs.map((l) => (l.respawnTimer > 0 ? 'd' : l.monster?.engaged ? (this._blink ? 'E' : 'e') : 'a')).join('');
     const questKey = quest.map((q) => this._toMap(q.x, q.z, 3).map(Math.round).join(':')).join(';');
-    const key = `${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(yaw * 8)},${lairState},${questKey}`;
+    const kingState = !king?.unlocked ? '' : king.monster?.engaged ? (this._blink ? 'E' : 'e') : 'a';
+    const key = `${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(yaw * 8)},${lairState},${questKey},${kingState}`;
     if (key === this._px) return;
     this._px = key;
 
@@ -251,6 +272,7 @@ export class Minimap {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this._drawLairs(lairs, lairState);
     this._drawQuest(quest);
+    if (kingState) this._drawKing(king, kingState);
     // 玩家：朝向箭頭（世界方向 (sin yaw, cos yaw) → 地圖 (x 右, z 下)）
     const size = Math.max(7, s / 14);
     ctx.translate(x, y);

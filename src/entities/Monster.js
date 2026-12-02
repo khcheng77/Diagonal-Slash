@@ -8,6 +8,7 @@ import { AnimatedModel } from './AnimatedModel.js';
 const WHITE = new THREE.Color(1, 1, 1);
 const BLACK = new THREE.Color(0, 0, 0);
 const _tint = new THREE.Color();
+const _defTint = new THREE.Color();
 const _emissive = new THREE.Color();
 
 export { getMonsterGeometry };
@@ -95,6 +96,8 @@ export class Monster {
     this.squad = null; // 弓箭手部隊（ArcherSquads 設定）
     this.quest = null; // 公會任務的怪物（QuestSystem 設定：不佔名額、不會被回收）
     this.questTarget = null; // 一定要打的目標（護送任務的伏兵 → 商隊）
+    this.horde = null; // 中央大魔王的護衛（指向大魔王的戰場）
+    this.guardSpot = null; // 護衛的崗位
     this.waypoint = null;
     this.routeTimer = 0;
     this.engaged = !lair;
@@ -386,20 +389,23 @@ export class Monster {
    */
   _lairBehavior(dt, target) {
     const a = config.areaBoss;
-    const fromLair = Math.hypot(target.position.x - this.lair.x, target.position.z - this.lair.z);
+    const lair = this.lair;
+    const aggro = lair.aggroRadius ?? a.aggroRadius; // 中央大魔王的戰場有自己的範圍
+    const leash = lair.leashRadius ?? a.leashRadius;
+    const fromLair = Math.hypot(target.position.x - lair.x, target.position.z - lair.z);
     if (this.engaged) {
-      if (fromLair <= a.leashRadius) return null;
+      if (fromLair <= leash) return null;
       this.engaged = false;
       return { wantX: 0, wantZ: 0, event: { type: 'disengage' } };
     }
-    if (fromLair < a.aggroRadius || this.provoked) {
+    if (fromLair < aggro || this.provoked) {
       this.engaged = true;
       this.provoked = false;
       this.attackTimer = Math.max(this.attackTimer, this.def.slamCooldown * 0.3);
       this.summonTimer = this.def.summonInterval * 0.5;
       return { wantX: 0, wantZ: 0, event: { type: 'engage' } };
     }
-    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * a.regenPerSecond * dt);
+    this.hp = Math.min(this.maxHp, this.hp + this.maxHp * (lair.regenPerSecond ?? a.regenPerSecond) * dt);
     const hx = this.lair.x - this.position.x;
     const hz = this.lair.z - this.position.z;
     const home = Math.hypot(hx, hz);
@@ -420,6 +426,9 @@ export class Monster {
   hit(damage, fromX, fromZ) {
     this.hp -= damage;
     if (this.lair && !this.engaged) this.provoked = true;
+    // 打到大魔王的護衛：大魔王（與整支大軍）開戰
+    const king = this.horde?.monster;
+    if (king && !king.engaged) king.provoked = true;
     if (this.hp > 0) {
       const m = config.monster;
       this.flashTimer = m.hitFlashTime;
@@ -440,7 +449,7 @@ export class Monster {
     const windupGlow = this.windupTimer > 0 && Math.sin(this.age * 30) > -0.3;
     if (this.anim) {
       const mm = config.monsterModels;
-      _tint.copy(this.elite ? this.material.color : WHITE);
+      _tint.copy(this.elite ? this.material.color : this.def.tint ? _defTint.set(this.def.tint) : WHITE);
       if (this.flashTimer > 0) this.anim.setLook(_tint, WHITE, mm.flashIntensity);
       else if (windupGlow) this.anim.setLook(_tint, _emissive.set(m.windupColor), mm.windupIntensity);
       else this.anim.setLook(_tint, BLACK, 0);

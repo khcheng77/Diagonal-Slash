@@ -111,6 +111,9 @@ export class Game {
     this.sfx = new Sfx();
     this.director = new EncounterDirector(this);
     this.squads = new ArcherSquads(this); // 北邊山路的弓箭手部隊
+    // 三個區域魔王同時被打倒：中央大魔王出現在地圖中央
+    // （下一個邏輯步才宣布，讓「擊敗區域魔王」的橫幅先播）
+    this.spawner.onKingUnlocked = () => (this._kingAnnounce = true);
     this.buildings.onImpact = () => this.sfx.play('impact');
     // 建築被村民修好：玩家在附近才播放音效
     this.buildings.onRepair = (pos) => {
@@ -618,6 +621,12 @@ export class Game {
     );
     this.director.fixedUpdate(dt);
     this.squads.fixedUpdate(dt);
+    if (this._kingAnnounce) {
+      this._kingAnnounce = false;
+      this.sfx.play('roar');
+      this.cameraFollow.addTrauma(0.6);
+      this.banner.show(`${config.demonKing.name}降臨！`, ['三個區域魔王都倒下了', '地圖中央出現了大魔王與上百隻怪物（小地圖紫色標記）'], 'red');
+    }
     this.quests.fixedUpdate(dt);
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
@@ -883,7 +892,9 @@ export class Game {
 
   /** 每幀渲染（含插值）。 */
   render(alpha, frameDt) {
-    const boss = this.spawner.boss ?? this.spawner.engagedAreaBoss(this.player);
+    // Boss 血條與音樂：開戰中的中央大魔王最優先
+    const king = this.spawner.king.monster?.engaged ? this.spawner.king.monster : null;
+    const boss = king ?? this.spawner.boss ?? this.spawner.engagedAreaBoss(this.player);
     this.sfx.setMusic(boss ? 'boss' : 'main');
     this.player.render(alpha);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
@@ -947,7 +958,7 @@ export class Game {
     });
     const quest = this.quests.status();
     this.questTracker.update(quest);
-    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs, quest?.markers ?? []);
+    this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs, quest?.markers ?? [], this.spawner.king);
     this.fps.tick(frameDt, this.renderer);
     const prog = this.progression;
     this.hud.update({
@@ -967,7 +978,8 @@ export class Game {
       starving: this.food.starving,
       hurt: this.player.flashTimer > 0,
     });
-    this.bossBar.update(boss ? { name: boss.def.name, hp: boss.hp, maxHp: boss.maxHp } : null);
+    const bossName = boss?.lair?.isKing ? `${boss.def.name}（護衛 ${this.spawner.hordeRemaining()}）` : boss?.def.name;
+    this.bossBar.update(boss ? { name: bossName, hp: boss.hp, maxHp: boss.maxHp } : null);
   }
 
   onResize() {

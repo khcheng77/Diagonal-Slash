@@ -77,7 +77,8 @@ export class EncounterDirector {
         case 'engage':
           g.sfx.play('roar');
           g.cameraFollow.addTrauma(0.35);
-          g.banner.show(`區域魔王：${monster.def.name}`, ['小心地面的紅色警示圈！', '離開巢穴太遠牠會回去休息'], 'red');
+          if (monster.lair?.isKing) g.banner.show(`${monster.def.name} 開戰！`, ['重踏一擊致命：看到紅色警示圈就快逃！', `護衛大軍還有 ${g.spawner.hordeRemaining()} 隻`], 'red');
+          else g.banner.show(`區域魔王：${monster.def.name}`, ['小心地面的紅色警示圈！', '離開巢穴太遠牠會回去休息'], 'red');
           break;
         case 'disengage':
           g.banner.show(`${monster.def.name} 回到巢穴了`);
@@ -133,7 +134,7 @@ export class EncounterDirector {
     g.cameraFollow.addTrauma(0.8);
     g.dust.burst(boss.position.x, boss.position.y + 0.5, boss.position.z, 2.5, 60, 1.6);
     g.sfx.play('victory');
-    const title = boss.lair ? `擊敗區域魔王「${boss.def.name}」！` : '擊敗 BOSS！';
+    const title = boss.lair?.isKing ? `擊敗${boss.def.name}！` : boss.lair ? `擊敗區域魔王「${boss.def.name}」！` : '擊敗 BOSS！';
     g.banner.show(title, [`獲得 ${Math.round(boss.xp)} XP`]);
   }
 }
