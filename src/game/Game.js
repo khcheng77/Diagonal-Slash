@@ -541,7 +541,7 @@ export class Game {
 
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
-      // 攻擊方式（1～6）與爆氣快捷鍵
+      // 攻擊方式（1～7）與爆氣快捷鍵
       if (!e.repeat && !this.paused && !this.death) {
         const weapon = config.weapons.list.find((w) => w.key === e.code);
         if (weapon) this.setWeapon(weapon.id);
@@ -940,8 +940,9 @@ export class Game {
         magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
         light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
         fire: this.abilities.fireCooldown / this.progression.fireStats().cooldown,
+        waterbow: this.abilities.bowCooldown / bow.cooldown,
       },
-      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
+      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}`, waterbow: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
     });

@@ -22,6 +22,7 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
  * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（magicStats）
  * - 火（'fire'）：往點的方向噴出火焰，射程內、扇形（fireStats().arc）裡的敵人都受傷；越遠越晚燒到
  * - 水（'water'）：按住畫面時身邊有水球繞圈；附近有敵人就一顆顆自動追蹤射出（waterStats）
+ * - 水弓（'waterbow'）：水＋弓箭同時：按住畫面時水球照樣繞圈射出，弓箭也往按住的位置連發
  * - 光箭：點畫面（地面或怪物），天上降下一陣光箭落在那裡（LightRain，lightRainStats）
  * - 弓箭：點畫面就連發 bowStats().arrows 支（依序射出），連發結束後冷卻；點到的怪物先射，牠倒了射附近的敵人；點地面就往那個方向射
  * - 爆氣（按鈕／R 鍵）：玩家造成的傷害累積成怒氣，滿了才能用；
@@ -38,7 +39,7 @@ export class PlayerAbilities {
     this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
     this.attackBlocked = () => false;
-    this.mode = config.weapons.default; // 'slash' | 'magic' | 'fire' | 'water' | 'light' | 'bow'
+    this.mode = config.weapons.default; // 'slash' | 'magic' | 'fire' | 'water' | 'light' | 'bow' | 'waterbow'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
     this.rainCooldown = 0; // 光箭的冷卻
@@ -218,7 +219,8 @@ export class PlayerAbilities {
    * held 是按住中的位置（冷卻一好就再射一次＝連發）
    */
   handlePointer(presses, held) {
-    this._waterHeld = this.mode === 'water' && (presses.length > 0 || held.length > 0);
+    // 水、水弓：按住畫面時水球繞圈、遇敵自動射出（水弓同時用下面的弓箭邏輯連發）
+    this._waterHeld = (this.mode === 'water' || this.mode === 'waterbow') && (presses.length > 0 || held.length > 0);
     if (this.mode === 'slash' || this.mode === 'water') return;
     this.handleTaps(presses);
     if (presses.length === 0) this.handleTaps(held);
@@ -240,7 +242,7 @@ export class PlayerAbilities {
         const m = this._monsterAt(tap.x, tap.y);
         const point = m ? m.position.clone() : this._groundPoint(tap.x, tap.y);
         if (point) this.castLightRain(point);
-      } else if (this.mode === 'bow') {
+      } else if (this.mode === 'bow' || this.mode === 'waterbow') {
         if (this.bowCooldown > 0) return;
         const m = this._monsterAt(tap.x, tap.y) ?? this._nearestOnScreen(tap.x, tap.y, config.magic.tapAssist);
         this.fireBow(m ? { monster: m } : { point: this._groundPoint(tap.x, tap.y) });
@@ -526,7 +528,7 @@ export class PlayerAbilities {
     const stats = this.progression.waterStats();
     this._orbAngle += w.orbitSpeed * dt;
     this._waterFireTimer = Math.max(0, this._waterFireTimer - dt);
-    const holding = this.mode === 'water' && this._waterHeld && !this.player.dead;
+    const holding = (this.mode === 'water' || this.mode === 'waterbow') && this._waterHeld && !this.player.dead;
     if (!holding) {
       // 放開：水球化成水花散掉
       for (const orb of this.orbs) this.vfx?.burst('waterHit', this._orbPos(orb, this.player.position, _v), 0.5);

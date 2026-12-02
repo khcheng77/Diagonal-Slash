@@ -1054,10 +1054,10 @@ body {
 }
 
 @media (max-width: 640px) {
-  /* 六種攻擊方式：手機排成兩排、每排三個 */
+  /* 七種攻擊方式：手機排成兩排（4＋3）*/
   .weapon-row {
     display: grid;
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(4, auto);
     gap: 6px;
   }
 
@@ -1226,6 +1226,35 @@ body {
   }
 }
 
+/* ---------- 矮的直向手機（例如 iPhone SE）：攻擊按鈕放到右下角，同伴血條改到左邊搖桿上方，
+   不然按鈕會壓到右側的小地圖 ---------- */
+/* 很窄的手機（寬度 ≤ 360px）：攻擊按鈕每排三個，才不會伸到左下的搖桿 */
+@media (max-width: 360px) {
+  .weapon-row {
+    grid-template-columns: repeat(3, auto);
+  }
+}
+
+@media (max-width: 640px) and (max-height: 700px) {
+  .action-buttons {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .weapon-row {
+    gap: 5px;
+  }
+
+  .party {
+    top: auto;
+    right: auto;
+    left: max(8px, env(safe-area-inset-left));
+    /* 搖桿左下角距 36 + 直徑 112 + 間距 */
+    bottom: calc(max(0px, env(safe-area-inset-bottom)) + 160px);
+    align-items: flex-start;
+  }
+}
+
 /* ---------- 手機橫向（矮螢幕）：左邊任務欄＋同伴、左下搖桿、搖桿右邊小地圖；右邊指引箭頭＋攻擊按鈕 ----------
    放在最後，覆蓋桌機與直向手機（max-width: 640px）的設定 */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1250,12 +1279,30 @@ body {
     font-size: 12px;
   }
 
+  /* 同伴血條：兩欄、精簡（最多五位也不會碰到左下的搖桿） */
   .party {
-    top: calc(max(6px, env(safe-area-inset-top)) + 112px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 108px);
     bottom: auto;
     left: max(8px, env(safe-area-inset-left));
     right: auto;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 3px;
+    align-items: start;
+  }
+
+  .party-member {
+    padding: 2px 5px;
+    font-size: 10px;
+    gap: 4px;
+  }
+
+  .party-name {
+    min-width: 3.4em;
+  }
+
+  .party-bar {
+    width: 36px;
   }
 
   .compass {
@@ -1289,7 +1336,7 @@ body {
 
   .weapon-row {
     display: grid;
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(4, auto);
     gap: 6px;
   }
 
@@ -1328,4 +1375,12 @@ body {
   .banner-line {
     font-size: 12px;
   }
+}
+
+/* 水弓：兩個圖示並排，縮小一點才放得下 */
+.weapon-btn[data-mode='waterbow'] .weapon-icon {
+  display: block;
+  font-size: 13px;
+  letter-spacing: -2px;
+  white-space: nowrap;
 }

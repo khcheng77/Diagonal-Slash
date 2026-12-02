@@ -7,8 +7,8 @@ import { config } from '../config.js';
  * - 爆氣：怒氣以填滿的圓環顯示，滿了發光、可以按
  * 桌機另有快捷鍵（config.weapons.list[].key、config.rage.key）。
  */
-/** 按鈕角落有小字的攻擊方式（弓箭：一次幾支；水：水球數） */
-const COUNT_IDS = ['bow', 'water'];
+/** 按鈕角落有小字的攻擊方式（弓箭：一次幾支；水、水弓：水球數） */
+const COUNT_IDS = ['bow', 'water', 'waterbow'];
 
 export class ActionButtons {
   /** @param {{onMode: (id: string) => void, onRage: () => void}} handlers */
