@@ -88,7 +88,7 @@ export class Monster {
    * @param {object} [opts.def] 數值定義（區域魔王用；預設依種類取 config）
    * @param {object} [opts.lair] 區域魔王的巢穴
    */
-  spawn(x, z, { type, material, hp, elite = false, def = null, lair = null }) {
+  spawn(x, z, { type, material, hp, elite = false, def = null, lair = null, boss = false }) {
     const m = config.monster;
     const e = config.elite;
     this.type = type;
@@ -97,12 +97,13 @@ export class Monster {
     this.quest = null; // 公會任務的怪物（QuestSystem 設定：不佔名額、不會被回收）
     this.questTarget = null; // 一定要打的目標（護送任務的伏兵 → 商隊）
     this.horde = null; // 中央大魔王的護衛（指向大魔王的戰場）
+    this.isLeader = false; // 任務的大軍統領（MonsterSpawner.spawnLeader 設定；物件池重用時要清掉）
     this.guardSpot = null; // 護衛的崗位
     this.waypoint = null;
     this.routeTimer = 0;
     this.engaged = !lair;
     this.provoked = false;
-    this.isBoss = type === 'boss' || !!lair;
+    this.isBoss = type === 'boss' || !!lair || boss; // boss：任務的大軍統領（Boss 行為，但不是排程 Boss）
     this.def = def ?? (type === 'boss' ? config.boss : config.enemies[type]);
     this.elite = elite && !this.isBoss;
     const entry = this.models?.get(type);
@@ -116,7 +117,7 @@ export class Monster {
     } else {
       this.anim = null;
       this.mesh = this.blockMesh;
-      this.mesh.geometry = getMonsterGeometry(lair ? 'boss' : type); // 方塊版區域魔王沿用 Boss 外型
+      this.mesh.geometry = getMonsterGeometry(lair || boss ? 'boss' : type); // 方塊版區域魔王、大軍統領沿用 Boss 外型
       this.localBox = this.mesh.geometry.boundingBox;
     }
     this.attackAnim = 0;

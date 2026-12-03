@@ -51,7 +51,7 @@ export function loadProgress() {
     quest: d.quest && typeof d.quest === 'object' && isNum(d.quest.penalty) && d.quest.penalty > 0 ? { title: String(d.quest.title ?? '任務'), penalty: Math.floor(d.quest.penalty) } : null,
     defenseWins: isNum(d.defenseWins) ? Math.max(0, Math.floor(d.defenseWins)) : 0, // 選填：擊退大軍的累積次數
     // 選填：進行中的大軍報復（村莊名稱、已擊倒數）
-    revenge: d.revenge && typeof d.revenge === 'object' && typeof d.revenge.village === 'string' && isNum(d.revenge.killed) ? { village: d.revenge.village, killed: Math.max(0, Math.floor(d.revenge.killed)) } : null,
+    revenge: d.revenge && typeof d.revenge === 'object' && typeof d.revenge.village === 'string' && isNum(d.revenge.killed) ? { village: d.revenge.village, killed: Math.max(0, Math.floor(d.revenge.killed)), leaderKilled: d.revenge.leaderKilled === true } : null,
     food: isNum(d.food) ? Math.min(Math.max(d.food, 0), config.food.max) : config.food.start, // 選填：糧食
     companions,
     downed,

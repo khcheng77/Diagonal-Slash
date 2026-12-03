@@ -237,6 +237,25 @@ export class MonsterSpawner {
     }
   }
 
+  /**
+   * 任務的大軍統領：Boss 行為（重踏＋召喚），數值以區域魔王為基準（config.quests.leader），一生成就開戰
+   * @returns {import('../entities/Monster.js').Monster}
+   */
+  spawnLeader(x, z) {
+    const a = config.areaBoss;
+    const b = config.boss;
+    const L = config.quests.leader;
+    const level = this.progression.level;
+    const def = { ...b, name: L.name, scale: L.scale, tint: L.tint, slamDamage: b.slamDamage * a.damageFactor * L.damageFactor };
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
+    monster.spawn(x, z, { type: 'hordeLeader', material: this.material, hp: (b.hpBase + b.hpPerLevel * level) * a.hpFactor * L.hpFactor, def, boss: true });
+    monster.xp = (b.xpBase + b.xpPerLevel * level) * a.xpFactor * L.xpFactor;
+    monster.isLeader = true;
+    this.monsters.push(monster);
+    this.scene.add(monster.mesh);
+    return monster;
+  }
+
   /** 生成中央大魔王（數值以區域魔王為基準） */
   _spawnKing() {
     const a = config.areaBoss;

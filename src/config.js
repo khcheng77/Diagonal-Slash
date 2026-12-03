@@ -483,6 +483,17 @@ export const config = {
       reward: 180,
       rewardPerLevel: 26,
     },
+    // 大軍統領：「擊退怪物大軍」的最後一波、「大軍的報復」一開始，各有一隻領隊的怪物（Boss 行為：重踏＋召喚）。
+    // 數值以區域魔王為基準；要打倒牠（和其他怪物）才算完成
+    leader: {
+      name: '大軍統領',
+      hpFactor: 1.5, // 血量 = 區域魔王 × 1.5
+      damageFactor: 1.5, // 重踏傷害 = 區域魔王 × 1.5
+      xpFactor: 1.5, // 經驗 = 區域魔王 × 1.5（金幣與 Boss 相同）
+      scale: 2.9,
+      tint: '#ffb070', // 偏橘的色調（和區域魔王骷髏督軍區分）
+      barRange: 45, // 離玩家這麼近時顯示 Boss 血條、切換 Boss 音樂
+    },
     // 怪物大軍的報復：「擊退怪物大軍」累積完成 triggerWins 次，就在離玩家最近的村莊觸發
     // 總共 total 隻從村外四面八方殺過來，場上最多同時 maxActive 隻（被打倒就補上，直到補完）
     revenge: {
@@ -1281,6 +1292,7 @@ export const config = {
       frostDemon: { file: 'BlueDemon', height: 2.1 },
       mushroomKing: { file: 'MushroomKing', height: 2.1 },
       demonKing: { file: 'Demon', height: 2.1 }, // 中央大魔王：惡魔模型（放大、偏紅）
+      hordeLeader: { file: 'Orc_Skull', height: 2.1 }, // 任務的大軍統領（偏橘）
     },
     // 動作：clip 名稱與「正常速度」對應的移動速度（公尺／秒），用來調整播放速度讓腳步不打滑
     clips: {

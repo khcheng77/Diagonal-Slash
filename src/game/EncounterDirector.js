@@ -134,7 +134,7 @@ export class EncounterDirector {
     g.cameraFollow.addTrauma(0.8);
     g.dust.burst(boss.position.x, boss.position.y + 0.5, boss.position.z, 2.5, 60, 1.6);
     g.sfx.play('victory');
-    const title = boss.lair?.isKing ? `擊敗${boss.def.name}！` : boss.lair ? `擊敗區域魔王「${boss.def.name}」！` : '擊敗 BOSS！';
+    const title = boss.lair?.isKing || boss.isLeader ? `擊敗${boss.def.name}！` : boss.lair ? `擊敗區域魔王「${boss.def.name}」！` : '擊敗 BOSS！';
     g.banner.show(title, [`獲得 ${Math.round(boss.xp)} XP`]);
   }
 }

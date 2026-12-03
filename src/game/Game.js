@@ -897,7 +897,9 @@ export class Game {
   render(alpha, frameDt) {
     // Boss 血條與音樂：開戰中的中央大魔王最優先
     const king = this.spawner.king.monster?.engaged ? this.spawner.king.monster : null;
-    const boss = king ?? this.spawner.boss ?? this.spawner.engagedAreaBoss(this.player);
+    // 任務的大軍統領（離玩家 barRange 內才顯示血條、切換 Boss 音樂）
+    const leader = this.spawner.monsters.find((m) => m.isLeader && m.alive && m.position.distanceTo(this.player.position) < config.quests.leader.barRange) ?? null;
+    const boss = king ?? this.spawner.boss ?? leader ?? this.spawner.engagedAreaBoss(this.player);
     this.sfx.setMusic(boss ? 'boss' : 'main');
     this.player.render(alpha);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);

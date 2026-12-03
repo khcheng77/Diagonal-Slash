@@ -55,7 +55,7 @@ export class QuestSystem {
         kind: 'defense',
         title: d.title,
         desc: `怪物大軍正從山路往${village}殺過來，分 ${q.defense.waves.length} 波進攻。在 ${Math.round(q.defense.timeLimit / 60)} 分鐘內全部打倒；離開村莊太遠也算失敗。`,
-        detail: `大軍約 ${total} 隻（最後一波有精英食人魔）・已擊退 ${this.defenseWins}/${q.revenge.triggerWins} 次（第 ${q.revenge.triggerWins} 次會引來大軍報復）`,
+        detail: `大軍約 ${total} 隻（最後一波有${config.quests.leader.name}與精英食人魔）・已擊退 ${this.defenseWins}/${q.revenge.triggerWins} 次（第 ${q.revenge.triggerWins} 次會引來大軍報復）`,
         reward,
         penalty: Math.round(reward * q.failPenalty),
       });
@@ -82,7 +82,7 @@ export class QuestSystem {
     } else {
       const def = config.quests.defense.list.find((d) => d.id === id);
       const v = config.villageModels.villages.find((x) => x.name === def.village);
-      Object.assign(q, { def, village: v, wave: 0, waveTimer: config.quests.defense.firstDelay, members: [], total: this._armySize(g.progression.questStats().armyScale) });
+      Object.assign(q, { def, village: v, wave: 0, waveTimer: config.quests.defense.firstDelay, members: [], total: this._armySize(g.progression.questStats().armyScale) + 1 }); // ＋1：最後一波的大軍統領
       this.active = q;
       g.banner.show(`接下任務：${offer.title}`, [`${config.quests.defense.firstDelay} 秒後大軍從山路殺到`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
     }
@@ -119,7 +119,10 @@ export class QuestSystem {
   onKill(monster) {
     const q = this.active;
     if (q && monster.quest === q) q.killed++;
-    if (this.revenge && monster.quest === this.revenge) this.revenge.killed++;
+    if (this.revenge && monster.quest === this.revenge) {
+      if (monster.isLeader) this.revenge.leaderKilled = true; // 統領另外記，不算在 240 隻裡
+      else this.revenge.killed++;
+    }
   }
 
   /** 玩家倒下（Game.onPlayerDeath） */
@@ -284,9 +287,30 @@ export class QuestSystem {
       }
     }
     q.wave++;
+    // 最後一波：大軍統領領軍
+    if (q.wave === d.waves.length) {
+      const leader = this._spawnLeaderNear(fx, fz, d.spread, ref);
+      if (leader) {
+        leader.quest = q;
+        q.members.push(leader);
+      }
+    }
     g.sfx.play('roar');
     g.cameraFollow.addTrauma(0.25);
-    g.banner.show(`第 ${q.wave} 波大軍來襲！`, [q.wave === d.waves.length ? '最後一波：精英食人魔領軍' : '從山路殺過來了'], 'red');
+    g.banner.show(`第 ${q.wave} 波大軍來襲！`, [q.wave === d.waves.length ? `最後一波：${config.quests.leader.name}與精英食人魔領軍` : '從山路殺過來了'], 'red');
+  }
+
+  /** 在 (cx, cz) 附近生成大軍統領（找不到位置就回傳 null） */
+  _spawnLeaderNear(cx, cz, spread, ref) {
+    const s = this.game.spawner;
+    for (let k = 0; k < 16; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * spread;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      if (!s.isBlocked(x, z, ref.x, ref.z)) return s.spawnLeader(x, z);
+    }
+    return null;
   }
 
   /** 在 (cx, cz) 附近找一個可以生成的位置（不在牆內、不隔著河），找不到就算了 */
@@ -329,7 +353,7 @@ export class QuestSystem {
   // ---------- 怪物大軍的報復 ----------
 
   /** 在離玩家最近的村莊觸發報復（villageName 指定時用那個村莊：讀檔恢復用） */
-  startRevenge(villageName = null, killed = 0) {
+  startRevenge(villageName = null, killed = 0, leaderKilled = false) {
     const r = config.quests.revenge;
     const g = this.game;
     const villages = config.villageModels.villages;
@@ -338,7 +362,7 @@ export class QuestSystem {
       ? villages.find((v) => v.name === villageName)
       : villages.reduce((best, v) => (Math.hypot(v.x - p.x, v.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z) ? v : best));
     if (!village) return;
-    this.revenge = { village, killed, warn: villageName ? 0 : r.warnTime, started: !!villageName };
+    this.revenge = { village, killed, leaderKilled, warn: villageName ? 0 : r.warnTime, started: !!villageName };
     if (!villageName) {
       g.sfx.play('roar');
       g.cameraFollow.addTrauma(0.5);
@@ -375,9 +399,17 @@ export class QuestSystem {
       for (const m of [...g.spawner.monsters]) if (m.quest === rv) g.spawner.remove(m);
       return;
     }
-    let active = this._revengeActive();
+    // 大軍統領：還沒被打倒、也不在場上（剛開始，或離開後收起來了）就從牆外出現
+    const leaderOnField = g.spawner.monsters.some((m) => m.quest === rv && m.isLeader);
+    if (!rv.leaderKilled && !leaderOnField) {
+      const wallR = v.radius + config.walls.offset + r.ringMin;
+      const a = Math.random() * Math.PI * 2;
+      const leader = this._spawnLeaderNear(v.x + Math.cos(a) * (wallR + 6), v.z + Math.sin(a) * (wallR + 6), 6, { x: v.x + Math.cos(a) * (wallR + 6), z: v.z + Math.sin(a) * (wallR + 6) });
+      if (leader) leader.quest = rv;
+    }
+    let active = this._revengeActive() - (rv.leaderKilled ? 0 : 1); // 統領不佔 60 隻的名額
     const left = r.total - rv.killed;
-    if (left <= 0 && active === 0) {
+    if (left <= 0 && active <= 0 && rv.leaderKilled) {
       this._finishRevenge();
       return;
     }
@@ -412,13 +444,13 @@ export class QuestSystem {
 
   /** 存檔用：進行中的報復（村莊名稱與已擊倒數） */
   get revengeSave() {
-    return this.revenge ? { village: this.revenge.village.name, killed: this.revenge.killed } : null;
+    return this.revenge ? { village: this.revenge.village.name, killed: this.revenge.killed, leaderKilled: this.revenge.leaderKilled } : null;
   }
 
   /** 讀檔：恢復擊退次數與進行中的報復 */
   restore(defenseWins, revenge) {
     this.defenseWins = defenseWins ?? 0;
-    if (revenge) this.startRevenge(revenge.village, revenge.killed);
+    if (revenge) this.startRevenge(revenge.village, revenge.killed, revenge.leaderKilled);
   }
 
   fail(reason) {
@@ -516,7 +548,7 @@ export class QuestSystem {
     const far = Math.hypot(p.x - v.x, p.z - v.z) >= r.activeDistance;
     return {
       title: `怪物大軍的報復（${v.name}）`,
-      line: rv.warn > 0 ? `大軍即將殺到・${Math.ceil(rv.warn)} 秒` : far ? `回到${v.name}迎戰（已擊倒 ${rv.killed}/${r.total}）` : `已擊倒 ${rv.killed}/${r.total}・場上 ${members.length} 隻`,
+      line: rv.warn > 0 ? `大軍即將殺到・${Math.ceil(rv.warn)} 秒` : far ? `回到${v.name}迎戰（已擊倒 ${rv.killed}/${r.total}）` : `已擊倒 ${rv.killed}/${r.total}・場上 ${members.length} 隻${rv.leaderKilled ? '' : `・${config.quests.leader.name}在場`}`,
       bar: 1 - rv.killed / r.total,
       barLabel: '大軍',
       urgent: true,
