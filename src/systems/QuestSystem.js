@@ -449,7 +449,8 @@ export class QuestSystem {
 
   /** 讀檔：恢復擊退次數與進行中的報復 */
   restore(defenseWins, revenge) {
-    this.defenseWins = defenseWins ?? 0;
+    // 門檻改小時（舊存檔可能超過）：最多留到差一次就觸發
+    this.defenseWins = Math.min(defenseWins ?? 0, config.quests.revenge.triggerWins - 1);
     if (revenge) this.startRevenge(revenge.village, revenge.killed, revenge.leaderKilled);
   }
 

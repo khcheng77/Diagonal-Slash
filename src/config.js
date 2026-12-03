@@ -497,7 +497,7 @@ export const config = {
     // 怪物大軍的報復：「擊退怪物大軍」累積完成 triggerWins 次，就在離玩家最近的村莊觸發
     // 總共 total 隻從村外四面八方殺過來，場上最多同時 maxActive 隻（被打倒就補上，直到補完）
     revenge: {
-      triggerWins: 10,
+      triggerWins: 3,
       total: 240,
       maxActive: 60,
       spawnPerStep: 2, // 每個邏輯步最多補幾隻（避免一次生成太多卡頓）
