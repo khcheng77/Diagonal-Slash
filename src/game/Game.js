@@ -320,6 +320,7 @@ export class Game {
     this.food.food = p.food ?? config.food.start;
     this.companions.restore(p.companions, p.downed);
     this.quests.settleInterrupted(p.quest); // 上次進行中的任務在重新載入時中斷＝失敗
+    this.quests.restore(p.defenseWins, p.revenge); // 擊退大軍的累積次數、進行中的大軍報復
     return true;
   }
 
@@ -340,6 +341,8 @@ export class Game {
       companions: this.companions.levels,
       downed: this.companions.downedKinds,
       quest: this.quests.pendingPenalty,
+      defenseWins: this.quests.defenseWins,
+      revenge: this.quests.revengeSave,
       x: pos.x,
       z: pos.z,
     });

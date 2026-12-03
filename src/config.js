@@ -483,6 +483,21 @@ export const config = {
       reward: 180,
       rewardPerLevel: 26,
     },
+    // 怪物大軍的報復：「擊退怪物大軍」累積完成 triggerWins 次，就在離玩家最近的村莊觸發
+    // 總共 total 隻從村外四面八方殺過來，場上最多同時 maxActive 隻（被打倒就補上，直到補完）
+    revenge: {
+      triggerWins: 10,
+      total: 240,
+      maxActive: 60,
+      spawnPerStep: 2, // 每個邏輯步最多補幾隻（避免一次生成太多卡頓）
+      warnTime: 12, // 觸發後幾秒才開始進攻（先跳警告）
+      ringMin: 8, // 從村莊的牆外多遠出現（公尺）
+      ringMax: 30,
+      activeDistance: 170, // 玩家離村莊這麼遠以內才進攻；離開就暫停（場上的怪物收起來，回來再繼續）
+      types: ['goblin', 'goblin', 'goblin', 'runner', 'runner', 'archer', 'archer', 'brute'],
+      eliteChance: 0.2,
+      rewardFactor: 5, // 全部擊退的報酬 = 擊退大軍任務的報酬 × 這個倍數
+    },
   },
 
   archerSquad: {
