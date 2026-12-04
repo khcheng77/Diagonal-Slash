@@ -267,7 +267,7 @@ export class MonsterSpawner {
     const P = config.quests.royal.pursuers;
     const level = this.progression.level;
     const type = P.types[Math.floor(Math.random() * P.types.length)];
-    const def = { ...b, name: a.types[type].name, scale: P.scale, speed: P.speed, summonInterval: 1e9, slamDamage: b.slamDamage * a.damageFactor };
+    const def = { ...b, name: a.types[type].name, scale: P.scale, speed: P.speed, summonInterval: 1e9, slamCooldown: P.slamCooldown, slamWindup: P.slamWindup, slamRadius: P.slamRadius, slamDamage: b.slamDamage * a.damageFactor };
     const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
     monster.spawn(x, z, { type, material: this.material, hp: (b.hpBase + b.hpPerLevel * level) * a.hpFactor, def, boss: true });
     monster.xp = (b.xpBase + b.xpPerLevel * level) * a.xpFactor * P.rewardFactor;
