@@ -60,7 +60,7 @@ export class QuestSystem {
       title: `👑 ${R.title}`,
       desc: locked
         ? `需要擊倒${config.demonKing.name} ${R.unlockKingKills} 次才能接（目前 ${Math.min(this.kingKills, R.unlockKingKills)}/${R.unlockKingKills}）。`
-        : `到${config.demonKing.name}的戰場救出被搶走的公主，帶她往南走到地圖的南方邊境（金色光柱）。路線由你決定，公主會跟著你走過的路——中途要過河，只能走橋。路上會有 ${R.pursuers.total} 隻區域魔王級的怪物猛烈追來，公主被打倒就失敗。`,
+        : `到${config.demonKing.name}的戰場救出被搶走的公主，帶她往南走到地圖的南方邊境（金色光柱）。路線由你決定，公主會跟著你走過的路——中途要過河，只能走橋。路上有 ${R.pursuers.total + R.pursuers.ambush.total} 隻區域魔王級的怪物——三分之一從後面追來、三分之二埋伏在河的南岸，公主被打倒就失敗。`,
       detail: `公主血量 ${Math.round(R.hp + R.hpPerLevel * (this.game.progression.level - 1))}・完成另得 ${R.rewardXp} XP`,
       reward: royalReward,
       penalty: Math.round(royalReward * q.failPenalty),
@@ -92,7 +92,7 @@ export class QuestSystem {
     const q = { ...offer, killed: 0, time: 0 };
     if (offer.kind === 'royal') {
       const R = config.quests.royal;
-      Object.assign(q, { def: { to: '南方邊境' }, goal: { x: R.goal[0], z: R.goal[1] }, crumbs: [], warnIndex: 0, met: false, waiting: false, spawned: 0, spawnTimer: R.pursuers.startDelay });
+      Object.assign(q, { def: { to: '南方邊境' }, goal: { x: R.goal[0], z: R.goal[1] }, crumbs: [], warnIndex: 0, met: false, waiting: false, spawned: 0, ambushSpawned: 0, ambushTriggered: false, spawnTimer: R.pursuers.startDelay });
       const [sx, sz] = R.start;
       this.princess.start(sx, sz, Math.atan2(R.goal[0] - sx, R.goal[1] - sz), R.hp + R.hpPerLevel * (g.progression.level - 1));
       this.beacon.position.set(R.goal[0], heightAt(R.goal[0], R.goal[1]), R.goal[1]);
@@ -324,38 +324,74 @@ export class QuestSystem {
     }
   }
 
-  /** 王國之心的追兵：從公主身後（遠離終點的那一側）陸續出現，一定先追公主；被河或牆甩在遠處的收回重來 */
+  /**
+   * 王國之心的追兵與埋伏（都一定先打公主）：
+   * - 追兵（1/3）：從公主身後（從終點看過去的那一側）陸續出現
+   * - 埋伏（2/3）：公主一過河（和出發點隔著河）就在她前方（往終點方向）冒出來，之後陸續補上
+   * 被河或牆甩在 recycleDistance 外的收回（沒被打倒，之後重來）
+   */
   _updatePursuers(q, dt) {
     const P = config.quests.royal.pursuers;
+    const A = P.ambush;
     const g = this.game;
     const pr = this.princess.position;
+    let chase = 0;
+    let ambush = 0;
     for (const m of [...g.spawner.monsters]) {
-      if (m.quest === q && Math.hypot(m.position.x - pr.x, m.position.z - pr.z) > P.recycleDistance) {
+      if (m.quest !== q) continue;
+      if (Math.hypot(m.position.x - pr.x, m.position.z - pr.z) > P.recycleDistance) {
         g.spawner.remove(m);
-        q.spawned--; // 沒被打倒：之後重新出現
+        if (m.royalRole === 'ambush') q.ambushSpawned--;
+        else q.spawned--;
+        continue;
+      }
+      if (m.royalRole === 'ambush') ambush++;
+      else chase++;
+    }
+    const toGoal = Math.atan2(q.goal.x - pr.x, q.goal.z - pr.z);
+    // 追兵：從身後
+    q.spawnTimer -= dt;
+    if (q.spawnTimer <= 0 && q.spawned < P.total && chase < P.maxActive) {
+      q.spawnTimer = P.interval;
+      if (this._spawnRoyal(q, toGoal + Math.PI, P.behind, P.spread, 'chase')) {
+        q.spawned++;
+        if (q.spawned === 1) g.banner.show('追兵來了！', [`區域魔王級的怪物從後方追來`, '河的對岸還埋伏著更多'], 'red');
+        if (q.spawned % 10 === 1) g.sfx.play('roar');
       }
     }
-    q.spawnTimer -= dt;
-    if (q.spawnTimer > 0 || q.spawned >= P.total) return;
-    let active = 0;
-    for (const m of g.spawner.monsters) if (m.quest === q) active++;
-    if (active >= P.maxActive) return;
-    q.spawnTimer = P.interval;
-    const back = Math.atan2(pr.x - q.goal.x, pr.z - q.goal.z); // 從終點看向公主的方向＝公主的身後
+    // 埋伏：公主過了河才出現
+    if (!q.ambushTriggered) {
+      const [sx, sz] = config.quests.royal.start;
+      if (!crossesWater(pr.x, pr.z, sx, sz)) return;
+      q.ambushTriggered = true;
+      g.sfx.play('roar');
+      g.cameraFollow.addTrauma(0.4);
+      g.banner.show('埋伏！', [`${A.total} 隻區域魔王級的怪物埋伏在河的南岸`, '殺出一條路，帶公主往南走！'], 'red');
+    }
+    for (let i = 0; i < A.spawnPerStep && q.ambushSpawned < A.total && ambush < A.maxActive; i++) {
+      if (!this._spawnRoyal(q, toGoal, A.ahead, A.spread, 'ambush')) break;
+      q.ambushSpawned++;
+      ambush++;
+    }
+  }
+
+  /** 在公主的某個方向 dist 公尺外（左右散開 spread）生成一隻區域魔王級的怪物；不能在河裡、牆內，也不隔著河 */
+  _spawnRoyal(q, dir, dist, spread, role) {
+    const g = this.game;
+    const pr = this.princess.position;
     for (let k = 0; k < 8; k++) {
-      const d = P.behind[0] + Math.random() * (P.behind[1] - P.behind[0]);
-      const side = (Math.random() * 2 - 1) * P.spread;
-      const x = pr.x + Math.sin(back) * d + Math.cos(back) * side;
-      const z = pr.z + Math.cos(back) * d - Math.sin(back) * side;
-      if (g.spawner.isBlocked(x, z, pr.x, pr.z)) continue; // 不在河裡、牆內，也不隔著河
+      const d = dist[0] + Math.random() * (dist[1] - dist[0]);
+      const side = (Math.random() * 2 - 1) * spread;
+      const x = pr.x + Math.sin(dir) * d + Math.cos(dir) * side;
+      const z = pr.z + Math.cos(dir) * d - Math.sin(dir) * side;
+      if (g.spawner.isBlocked(x, z, pr.x, pr.z)) continue;
       const m = g.spawner.spawnPursuer(x, z);
       m.quest = q;
       m.questTarget = this.princess;
-      q.spawned++;
-      if (q.spawned === 1) g.banner.show('追兵來了！', [`${P.total} 隻區域魔王級的怪物從後方追來`], 'red');
-      if (q.spawned % 12 === 1) g.sfx.play('roar');
-      return;
+      m.royalRole = role;
+      return m;
     }
+    return null;
   }
 
   /** 王國之心完成：追兵全部消失、滿天七彩煙火 */
@@ -753,7 +789,7 @@ export class QuestSystem {
         ? `前往${config.demonKing.name}的戰場救出公主`
         : q.waiting
           ? '公主在等你（回到她身邊）'
-          : `帶公主往南方邊境（金色光柱）・剩 ${Math.round(toGoal)}m・追兵 ${chasers.length} 隻（還有 ${R.pursuers.total - q.spawned} 隻）`,
+          : `帶公主往南方邊境（金色光柱）・剩 ${Math.round(toGoal)}m・場上 ${chasers.length} 隻（追兵還有 ${R.pursuers.total - q.spawned}、埋伏還有 ${R.pursuers.ambush.total - q.ambushSpawned}）`,
       bar: this.princess.hp / this.princess.maxHp,
       barLabel: '公主',
       target: { dx: t.x - p.x, dz: t.z - p.z, distance: Math.hypot(t.x - p.x, t.z - p.z) },

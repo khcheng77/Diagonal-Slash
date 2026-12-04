@@ -509,9 +509,11 @@ export const config = {
       warnFractions: [0.6, 0.3, 0.12],
       princess: { file: 'Cleric', height: 1.7, tint: '#ffc2e0', crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
       pursuers: {
-        total: 84, // 區域魔王級的追兵總數
-        maxActive: 16, // 場上最多同時幾隻（手機效能）
-        interval: 1.7, // 每隔幾秒補一隻
+        // 區域魔王級的怪物共 84 隻：1/3 從公主身後追來（chase），2/3 埋伏在河的南岸（ambush）：
+        // 公主一過橋（不管走哪座）就在她前方冒出來，之後陸續在往終點的路上補上
+        total: 28, // 追兵（從身後追來）總數
+        maxActive: 8, // 場上最多同時幾隻追兵（手機效能）
+        interval: 1.7, // 每隔幾秒補一隻追兵
         startDelay: 4, // 公主出發後幾秒開始追
         behind: [16, 26], // 從公主後方多遠出現（公尺）
         spread: 14, // 左右散開
@@ -520,6 +522,13 @@ export const config = {
         slamWindup: 0.4, // 蓄力時間短一點（區域魔王 0.9 秒），不然一直在走的公主都躲得掉
         slamRadius: 4.5,
         recycleDistance: 75, // 離公主這麼遠（例如被河或牆擋在另一邊）就收回，之後在公主附近重新出現
+        ambush: {
+          total: 56, // 埋伏總數
+          maxActive: 12, // 場上最多同時幾隻埋伏（和追兵合計最多 20 隻區域魔王級的怪物）
+          spawnPerStep: 2, // 每個邏輯步最多冒出幾隻
+          ahead: [26, 40], // 在公主前方（往終點方向）多遠冒出來
+          spread: 16, // 左右散開
+        },
         scale: 2.2,
         types: ['skullWarlord', 'frostDemon', 'mushroomKing'], // 用區域魔王的模型
         rewardFactor: 0.25, // 每隻的經驗與金幣 = 區域魔王 × 這個比例（數量多）
