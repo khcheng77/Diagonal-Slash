@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { addCameraFade } from '../utils/cameraFade.js';
+import { createFencePropGeometry, watercolorLambert } from '../game/propAssets.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -40,13 +41,15 @@ export class WallSystem {
       .filter((v) => v.walls)
       .map((v) => this._buildRing(v, v.walls, W[v.walls]));
 
-    this.geometries = { fence: createFenceGeometry(W.fence), stone: createStoneGeometry(W.stone) };
+    this.geometries = { fence: createFencePropGeometry(W.fence), stone: createStoneGeometry(W.stone) };
     this.materials = {};
     this.segmentMeshes = {};
     for (const kind of ['fence', 'stone']) {
       const segs = this.rings.filter((r) => r.kind === kind).flatMap((r) => r.segments.filter((s) => !s.gate));
       if (segs.length === 0) continue;
-      const mat = addCameraFade(new THREE.MeshLambertMaterial({ vertexColors: true }), `walls-${kind}`);
+      // 木圍欄：00GameDevs 的木柵欄（水彩材質）；城牆：方塊
+      const base = kind === 'fence' ? watercolorLambert() : new THREE.MeshLambertMaterial({ vertexColors: true });
+      const mat = addCameraFade(base, `walls-${kind}`);
       const mesh = new THREE.InstancedMesh(this.geometries[kind], mat, segs.length);
       segs.forEach((seg, i) => {
         seg.instance = i;
@@ -364,31 +367,6 @@ function paint(geo, color) {
 
 function nonIndexed(geo) {
   return geo.index ? geo.toNonIndexed() : geo;
-}
-
-/** 木圍欄一段：尖頭木樁＋兩條橫木 */
-function createFenceGeometry(cfg) {
-  const L = cfg.segmentLength;
-  const h = cfg.height;
-  const stake = new THREE.Color(cfg.stakeColor);
-  const rail = new THREE.Color(cfg.railColor);
-  const parts = [];
-  const n = Math.round(L / cfg.stakeSpacing);
-  for (let i = 0; i < n; i++) {
-    const x = -L / 2 + (i + 0.5) * (L / n);
-    const hh = h * (0.92 + ((i * 7) % 5) * 0.03); // 高低略有不同
-    const c = stake.clone().offsetHSL(0, 0, ((i * 5) % 3) * 0.025 - 0.025);
-    parts.push(paint(nonIndexed(new THREE.CylinderGeometry(0.15, 0.17, hh, 6).translate(x, hh / 2, 0)), c));
-    parts.push(paint(nonIndexed(new THREE.ConeGeometry(0.15, 0.4, 6).translate(x, hh + 0.2, 0)), c));
-  }
-  for (const y of [h * 0.3, h * 0.72]) {
-    parts.push(paint(nonIndexed(new THREE.BoxGeometry(L, 0.16, 0.12).translate(0, y, 0.2)), rail));
-  }
-  const geo = mergeGeometries(parts);
-  parts.forEach((g) => g.dispose());
-  geo.computeBoundingBox();
-  geo.computeBoundingSphere();
-  return geo;
 }
 
 /** 石城牆一段：牆身＋底部較暗的石基＋城垛 */

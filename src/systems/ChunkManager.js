@@ -5,6 +5,7 @@ import { terrainHeight, terrainNormalAt, normalAt, flatMask, forestAt } from '..
 import { riverAt, roadDistance, bridgeDeckAt } from '../game/waterways.js';
 import { hash2, mulberry32 } from '../utils/noise.js';
 import { addCameraFade } from '../utils/cameraFade.js';
+import { createPineAssets, createRockPropGeometry, watercolorLambert } from '../game/propAssets.js';
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -17,8 +18,11 @@ const _n = { x: 0, y: 1, z: 0 };
 /**
  * 大地圖的分塊載入：玩家周圍 (2R+1)² 個地形區塊，走遠就卸載。
  * - 每個區塊一個地形 mesh（頂點色：草地／泥土／岩石）
- * - 樹木與石頭：全地圖共用 3 個 InstancedMesh（松樹、闊葉樹、石頭），
+ * - 樹木與石頭：全地圖共用 InstancedMesh（松樹、闊葉樹、石頭），
  *   區塊載入／卸載時重新整理實例清單（只有「目前載入的」實例會被畫，不浪費頂點）
+ * - 松樹分兩級：玩家附近（config.props.pine.nearRadius 內、最多 maxNear 棵）用 00GameDevs 的筆刷松樹
+ *   （pinesNear，植被 shader），其他用低多邊形松樹；玩家每走 lodStep 公尺重新分配一次
+ * - 石頭是 00GameDevs 的稜角岩（水彩 Lambert）
  * - 每個區塊記錄樹幹與石頭的碰撞圓，玩家與怪物用 resolveCircle 推出
  * - 樹可以被砍倒：從清單與碰撞移除，並記住 id（區塊重新載入時不會再長出來；重新整理頁面才恢復）
  */
@@ -41,11 +45,19 @@ export class ChunkManager {
     const sc = config.scatter;
     this.pines = this._createInstanced(createPineGeometry(), maxLoaded * sc.pineAttempts, true, 'pines');
     this.oaks = this._createInstanced(createOakGeometry(), maxLoaded * sc.oakAttempts, true, 'oaks');
-    this.rocks = this._createInstanced(createRockGeometry(), maxLoaded * sc.rockAttempts, false, 'rocks');
+    this.rocks = this._createInstanced(createRockPropGeometry(), maxLoaded * sc.rockAttempts, false, 'rocks', addCameraFade(watercolorLambert(), 'rocks'));
+    // 附近的松樹：筆刷模型（砍樹的切片也用這個幾何體）
+    const pc = config.props.pine;
+    this.pineAssets = createPineAssets();
+    this.pinesNear = this._createInstanced(this.pineAssets.geometry, Math.max(pc.maxNear, pc.maxNearTouch), true, 'pinesNear', this.pineAssets.material);
+    this._touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    this._lodX = Infinity;
+    this._lodZ = Infinity;
+    this._pineSlicePool = [];
   }
 
-  _createInstanced(geometry, capacity, castShadow, name) {
-    const mat = addCameraFade(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'scatter');
+  _createInstanced(geometry, capacity, castShadow, name, material = null) {
+    const mat = material ?? addCameraFade(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'scatter');
     const mesh = new THREE.InstancedMesh(geometry, mat, capacity);
     mesh.count = 0;
     mesh.castShadow = castShadow;
@@ -84,7 +96,11 @@ export class ChunkManager {
     const budget = sync ? Infinity : t.maxBuildsPerFrame;
     for (let i = 0; i < this.queue.length && i < budget; i++) this._build(this.queue[i][0], this.queue[i][1]);
 
-    if (this._instancesDirty) this._rebuildInstances();
+    // 玩家走了 lodStep 公尺：重新分配哪些松樹用精細模型
+    const pc = config.props.pine;
+    if (Math.hypot(x - this._lodX, z - this._lodZ) > pc.lodStep) this._instancesDirty = true;
+    if (this._instancesDirty) this._rebuildInstances(x, z);
+    this.pineAssets.time.value = performance.now() / 1000; // 風與飄落的針葉（純外觀）
   }
 
   _build(cx, cz) {
@@ -197,7 +213,7 @@ export class ChunkManager {
   /** 某個植被實例的世界變換（樹的原點在樹根） */
   instanceMatrix(it, isRock, out = new THREE.Matrix4()) {
     if (isRock) {
-      _e.set(it.tilt * 0.6, it.rot, it.tilt * 0.4);
+      _e.set((it.tilt - 0.5) * 0.3, it.rot, (it.tilt - 0.5) * 0.2); // 原點在石頭底部：只微微傾斜
       _s.set(it.scale * 1.2, it.scale * (0.6 + it.tilt * 0.5), it.scale);
     } else {
       _e.set((it.tilt - 0.5) * 0.08, it.rot, 0);
@@ -208,9 +224,38 @@ export class ChunkManager {
     return out.compose(_p, _q, _s);
   }
 
-  /** 樹的共用幾何體（kind：'pines' | 'oaks'） */
+  /** 樹的共用幾何體（kind：'pines' | 'oaks'）；松樹用精細模型（砍得到的都在附近） */
   treeGeometry(kind) {
-    return this[kind].geometry;
+    return kind === 'pines' ? this.pineAssets.geometry : this[kind].geometry;
+  }
+
+  /**
+   * 砍樹切片的材質來源：松樹用植被 shader 的切片版（物件池），其他樹回傳 null（用 SliceEffects 的 Lambert）
+   * @returns {{acquire: (capColor: THREE.Color) => THREE.Material, release: (m: THREE.Material) => void}|null}
+   */
+  treeSliceMaterials(kind) {
+    if (kind !== 'pines') return null;
+    return (this._pineSliceSource ??= {
+      acquire: (capColor) => {
+        const mat = this._pineSlicePool.pop() ?? this.pineAssets.createSliceMaterial();
+        mat.opacity = 1;
+        mat.userData.capColor.copy(capColor);
+        mat.userData.release = this._pineSliceSource.release;
+        return mat;
+      },
+      release: (mat) => this._pineSlicePool.push(mat),
+    });
+  }
+
+  /** 啟動時預編譯松樹切片的 shader（第一次砍松樹不卡） */
+  createWarmupObjects() {
+    const mat = this.treeSliceMaterials('pines').acquire(new THREE.Color(config.trees.capColor));
+    const mesh = new THREE.Mesh(this.pineAssets.geometry, mat);
+    mesh.position.set(0, -50, 0);
+    mesh.frustumCulled = false;
+    mesh.userData.materials = []; // 材質放回物件池，不要被 Game 釋放
+    this._pineSliceSource.release(mat);
+    return [mesh];
   }
 
   /**
@@ -250,25 +295,47 @@ export class ChunkManager {
     const oi = chunk.obstacles.indexOf(item.obstacle);
     if (oi >= 0) chunk.obstacles.splice(oi, 1);
     this.cutTrees.add(item.id);
-    this._rebuildInstances(); // 立刻更新，避免同一幀同時看到原樹與切片
+    this._rebuildInstances(this._lodX, this._lodZ); // 立刻更新，避免同一幀同時看到原樹與切片
     return true;
   }
 
   /** 把所有已載入區塊的植被寫成連續的實例清單 */
-  _rebuildInstances() {
+  _rebuildInstances(x, z) {
     this._instancesDirty = false;
-    const write = (mesh, key, isRock) => {
+    const write = (mesh, key, isRock, skip = null) => {
       let n = 0;
       for (const chunk of this.chunks.values()) {
         for (const it of chunk[key]) {
           if (n >= mesh.instanceMatrix.count) break;
+          if (skip?.has(it)) continue;
           mesh.setMatrixAt(n++, this.instanceMatrix(it, isRock, _m));
         }
       }
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
     };
-    write(this.pines, 'pines', false);
+    // 附近的松樹（最近的 maxNear 棵）用精細模型
+    const pc = config.props.pine;
+    this._lodX = x;
+    this._lodZ = z;
+    const near = [];
+    const r2 = pc.nearRadius * pc.nearRadius;
+    for (const chunk of this.chunks.values()) {
+      for (const it of chunk.pines) {
+        const d2 = (it.x - x) ** 2 + (it.z - z) ** 2;
+        if (d2 < r2) near.push([d2, it]);
+      }
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    near.length = Math.min(near.length, this._touch ? pc.maxNearTouch : pc.maxNear, this.pinesNear.instanceMatrix.count);
+    const nearSet = new Set();
+    near.forEach(([, it], i) => {
+      nearSet.add(it);
+      this.pinesNear.setMatrixAt(i, this.instanceMatrix(it, false, _m));
+    });
+    this.pinesNear.count = near.length;
+    this.pinesNear.instanceMatrix.needsUpdate = true;
+    write(this.pines, 'pines', false, nearSet);
     write(this.oaks, 'oaks', false);
     write(this.rocks, 'rocks', true);
   }
@@ -340,6 +407,3 @@ function createOakGeometry() {
   return geo;
 }
 
-function createRockGeometry() {
-  return nonIndexed(colored(new THREE.IcosahedronGeometry(0.9, 0), config.scatter.colors.rock));
-}

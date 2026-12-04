@@ -157,9 +157,12 @@ export class SliceEffects {
    * @param {THREE.Plane} plane 切割平面
    * @param {THREE.Vector3} playerPos 玩家位置（決定倒下方向）
    * @param {(tip: THREE.Vector3) => void} onLand 倒地時呼叫
+   * @param {THREE.Color} [capColor] 切口顏色
+   * @param {{acquire: (cap: THREE.Color) => THREE.Material}|null} [materials] 自訂切片材質（松樹的植被 shader）；沒有就用 Lambert
    */
-  sliceTree(geometry, treeMatrix, plane, playerPos, onLand, capColor = this.woodColor) {
+  sliceTree(geometry, treeMatrix, plane, playerPos, onLand, capColor = this.woodColor, materials = null) {
     const white = new THREE.Color(1, 1, 1);
+    const acquire = () => (materials ? materials.acquire(capColor) : this._acquireMaterial(white, capColor));
     _base.setFromMatrixPosition(treeMatrix);
     const vertical = Math.abs(plane.normal.y) < config.trees.splitThreshold;
 
@@ -169,8 +172,7 @@ export class SliceEffects {
         if (sign < 0) p.negate();
         _away.set(p.normal.x, 0, p.normal.z).normalize();
         const axis = new THREE.Vector3().crossVectors(_up, _away).normalize();
-        const mat = this._acquireMaterial(white, capColor);
-        this._add(new TreePiece(geometry, treeMatrix, mat, p, { mode: 'hinge', pivot: _base.clone(), axis, onLand }));
+        this._add(new TreePiece(geometry, treeMatrix, acquire(), p, { mode: 'hinge', pivot: _base.clone(), axis, onLand }));
       }
       return;
     }
@@ -190,8 +192,8 @@ export class SliceEffects {
     _away.normalize();
     const axis = new THREE.Vector3().crossVectors(_up, _away).normalize();
 
-    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, capColor), stumpPlane, { mode: 'static' }));
-    this._add(new TreePiece(geometry, treeMatrix, this._acquireMaterial(white, capColor), topPlane, { mode: 'hinge', pivot, axis, onLand }));
+    this._add(new TreePiece(geometry, treeMatrix, acquire(), stumpPlane, { mode: 'static' }));
+    this._add(new TreePiece(geometry, treeMatrix, acquire(), topPlane, { mode: 'hinge', pivot, axis, onLand }));
   }
 
   fixedUpdate(dt) {
@@ -200,7 +202,8 @@ export class SliceEffects {
       piece.fixedUpdate(dt);
       if (piece.dead) {
         this.scene.remove(piece.object);
-        (piece.material.map ? this.texturedPool : this.materialPool).push(piece.material);
+        if (piece.material.userData.release) piece.material.userData.release(piece.material);
+        else (piece.material.map ? this.texturedPool : this.materialPool).push(piece.material);
         this.pieces.splice(i, 1);
       }
     }

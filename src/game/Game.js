@@ -590,7 +590,7 @@ export class Game {
       anim.root.position.set(0, -50, 0);
       warm.push(anim.root, this.slices.createAnimatedWarmup(anim));
     }
-    const buildingWarm = this.buildings.createWarmupObjects?.() ?? [];
+    const buildingWarm = [...(this.buildings.createWarmupObjects?.() ?? []), ...this.chunks.createWarmupObjects()];
     buildingWarm.forEach((o) => this.scene.add(o));
     const telegraph = this.spawner.telegraph;
     telegraph.visible = true;
@@ -685,10 +685,18 @@ export class Game {
     const t = config.trees;
     if (!this.chunks.removeTree(entry)) return;
     const geometry = this.chunks.treeGeometry(entry.kind);
-    this.slices.sliceTree(geometry, matrix, plane, this.player.position, (tip) => {
-      this.dust.burst(tip.x, tip.y + 0.2, tip.z, 1.2, t.landParticles, 0.9);
-      this.sfx.play('timber');
-    });
+    this.slices.sliceTree(
+      geometry,
+      matrix,
+      plane,
+      this.player.position,
+      (tip) => {
+        this.dust.burst(tip.x, tip.y + 0.2, tip.z, 1.2, t.landParticles, 0.9);
+        this.sfx.play('timber');
+      },
+      undefined,
+      this.chunks.treeSliceMaterials(entry.kind),
+    );
     const { x, y, z } = entry.item;
     this.dust.burst(x, y + 1, z, 0.4, t.chipParticles, 0.5);
     this.hitStop.trigger(t.hitStop);

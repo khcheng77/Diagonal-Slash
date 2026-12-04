@@ -261,13 +261,34 @@ export const config = {
     treeScale: [0.8, 1.5],
     rockScale: [0.5, 1.6],
     trunkRadius: 0.35, // 碰撞半徑（乘上縮放）
-    rockRadius: 0.75,
+    rockRadius: 0.6, // 稜角岩的半寬約 0.6 公尺（乘上縮放）
     colors: {
       trunk: '#5a3d26',
-      pine: '#2f5e34',
-      pineTop: '#3b7040',
+      pine: '#335f3f', // 遠方的低模松樹（顏色接近 props.pine 的精細松樹）
+      pineTop: '#3f7048',
       oak: '#4f8a38',
       rock: '#85837c',
+    },
+  },
+
+  // 00GameDevs 的程序化模型（MIT，src/vendor/；轉換在 game/propAssets.js）
+  props: {
+    watercolor: { wash: 0.65, paper: 0.5, pigment: 0.55 }, // 水彩 shader 的強度（圍欄、石頭）
+    pine: {
+      colors: { primary: '#3f7350', secondary: '#7a5a3e', accent: '#a9b25e' }, // 針葉、樹皮、新芽
+      scale: 1.17, // 放大到與遠方的低模松樹一樣高（約 4.4 公尺，再乘每棵的 treeScale）
+      nearRadius: 42, // 玩家這個距離內的松樹用精細模型（要大於 trees.cutRange）
+      maxNear: 34, // 最多幾棵用精細模型（每棵約 6000 個三角形，含陰影再算一次）
+      maxNearTouch: 20, // 觸控裝置（手機、平板）上限
+      lodStep: 3, // 玩家每走幾公尺重新分配一次
+    },
+    rock: {
+      colors: { primary: '#8a8f8c', secondary: '#a6a596', accent: '#7c8a7f' },
+      scale: 0.72, // 原模型約 1.75 公尺高
+    },
+    fence: {
+      colors: { primary: '#9b7651', secondary: '#7d5f42', accent: '#5f6a6a' }, // 木板、樁與橫木、金屬
+      depthScale: 1.6, // 厚度方向的縮放（長度與高度自動貼合 walls.fence.segmentLength／height）
     },
   },
 
@@ -738,7 +759,6 @@ export const config = {
       height: 2.3,
       thickness: 0.6, // 碰撞厚度
       gateWidth: 4.4,
-      stakeSpacing: 0.42,
       stakeColor: '#7a5634',
       railColor: '#5e4329',
       capColor: '#d9b47a', // 砍斷時切口顏色
