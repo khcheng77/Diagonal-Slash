@@ -54,6 +54,8 @@ export class MonsterSpawner {
     };
     /** @type {(() => void) | null} 中央大魔王解封時（Game 注入：橫幅、音效） */
     this.onKingUnlocked = null;
+    /** @type {((lair: object) => void) | null} 區域魔王被擊敗時（Game 注入：開傳送門） */
+    this.onLairDefeated = null;
     /** @type {(x:number, z:number, cx?:number, cz?:number) => boolean} 生成點是否被擋住（建築、樹、石頭、河），或與參考點 (cx, cz) 隔著河 */
     this.isBlocked = () => false;
 
@@ -378,6 +380,7 @@ export class MonsterSpawner {
           this.king.unlocked = true;
           this.onKingUnlocked?.();
         }
+        this.onLairDefeated?.(monster.lair); // 大魔王解封之後才呼叫：傳送門會通往大魔王的戰場
       }
     }
     monster.alive = false;

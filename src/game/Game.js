@@ -38,6 +38,7 @@ import { ShopSystem } from '../systems/ShopSystem.js';
 import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { QuestSystem } from '../systems/QuestSystem.js';
+import { PortalSystem } from '../systems/PortalSystem.js';
 import { QuestMenu } from '../ui/QuestMenu.js';
 import { QuestTracker } from '../ui/QuestTracker.js';
 import { ChapelSystem } from '../systems/ChapelSystem.js';
@@ -199,6 +200,10 @@ export class Game {
     this.abilities.shots.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack');
     // 箭與火球的特效（拖尾、光暈、火花、爆炸）
     this.vfx = new ShotEffects(this.scene, this.camera);
+    // 區域魔王被擊敗後的傳送門
+    this.portals = new PortalSystem(this);
+    this._portalQueue = []; // 下一個邏輯步才開（讓「擊敗區域魔王」的橫幅先播）
+    this.spawner.onLairDefeated = (lair) => this._portalQueue.push(lair);
     this.abilities.vfx = this.vfx;
     // 爆氣震倒建築：圍欄、城牆、房屋（照樣收修繕費）
     this.abilities.walls = this.walls;
@@ -631,6 +636,8 @@ export class Game {
       this.banner.show(`${config.demonKing.name}降臨！`, ['三個區域魔王都倒下了', '地圖中央出現了大魔王與上百隻怪物（小地圖紫色標記）'], 'red');
     }
     this.quests.fixedUpdate(dt);
+    while (this._portalQueue.length) this.portals.open(this._portalQueue.shift());
+    this.portals.fixedUpdate(dt, this.player);
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
@@ -912,6 +919,7 @@ export class Game {
     this.vfx.update(frameDt);
     this.shops.render(frameDt);
     this.quests.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
+    this.portals.render(frameDt);
     this.chapels.render(frameDt);
     this.guild.render(frameDt);
     this.waterways.update(frameDt);

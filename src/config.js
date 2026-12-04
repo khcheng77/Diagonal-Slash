@@ -549,6 +549,24 @@ export const config = {
     },
   },
 
+  // 傳送門：區域魔王被擊敗後，巢穴旁出現一個短暫的傳送門，通往還活著、最近的另一個區域魔王附近
+  // （其他兩個都倒了、中央大魔王已解封時通往大魔王的戰場）。走進去就傳送，用過或時間到就消失
+  portal: {
+    life: 45, // 秒
+    offset: 9, // 開在巢穴往村莊方向多遠（公尺）
+    triggerRadius: 1.4, // 走到門前多近就傳送
+    armTime: 1.2, // 出現後幾秒才能用（打完魔王時剛好站在那裡不會馬上被傳走）
+    arriveMargin: 10, // 落點在目的地開戰範圍外再多幾公尺
+    radius: 1.4, // 光環半徑
+    height: 1.7, // 光環中心離地高度
+    openTime: 0.6, // 張開的動畫時間
+    fadeTime: 4, // 最後幾秒縮小淡出
+    spinSpeed: 2.4, // 漩渦轉速（弧度／秒）
+    motesPerSecond: 14, // 光環冒出的光點
+    color: '#7a5cff',
+    coreColor: '#e6dcff',
+  },
+
   // 中央大魔王：三個區域魔王「同時」處於被擊敗狀態（都還在重生倒數中）的瞬間，出現在地圖中央（KING_SITE），
   // 周圍有上百隻怪物的大軍。數值以區域魔王為基準（區域魔王本身是 Boss 的 2 倍）。被擊敗後要再次同時打倒三個區域魔王才會再出現。
   demonKing: {
@@ -1106,6 +1124,25 @@ export const config = {
       emberColor: '#bdf0ff',
     },
     fireCast: { life: 0.25, flashSize: 1.1, flashColor: '#ff9a30', intensity: 0.9 },
+    // 傳送門：張開／傳送時的紫色閃光、光環冒出的光點
+    portalOpen: {
+      life: 0.6,
+      flashSize: 2.2,
+      flashColor: '#9a7cff',
+      ringSize: 2.2,
+      ringColor: '#7a5cff',
+      sparks: 12,
+      sparkSize: 2,
+      sparkColor: '#d8ccff',
+      intensity: 1.0,
+      embers: 18,
+      emberSpeed: 3,
+      emberLife: 0.7,
+      emberSize: 0.1,
+      emberColor: '#c8b8ff',
+      emberGravity: -0.6,
+    },
+    portalMote: { spread: 0.3, speed: 0.6, life: 0.9, size: 0.09, color: '#b9a4ff', gravity: -0.8 },
     lightMark: { life: 0.9, ringSize: 1, ringColor: '#ffe27a' }, // 大小乘落點散佈半徑
     explosion: {
       life: 0.6,

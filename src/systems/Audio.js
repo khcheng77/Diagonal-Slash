@@ -230,6 +230,12 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
     s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
   },
+  // 傳送：往上掃的嗡鳴＋閃爍的高音
+  portal: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 180, f1: 900, dur: 0.5, gain: 0.14 });
+    s.tone(t + 0.08, { type: 'triangle', f0: 1200, f1: 2400, dur: 0.35, gain: 0.05 });
+    s.hiss(t, { type: 'bandpass', f0: 800, f1: 3000, q: 2, dur: 0.45, gain: 0.08 });
+  },
   // 水球射出：「啵」的水聲（往上滑的正弦＋帶通的水花聲）
   splash: (s, t) => {
     s.tone(t, { type: 'sine', f0: 420, f1: 1100, dur: 0.12, gain: 0.12 });
