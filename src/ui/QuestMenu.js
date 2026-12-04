@@ -90,7 +90,7 @@ export class QuestMenu {
             const row = document.createElement('div');
             row.className = 'shop-item';
             row.innerHTML = `
-              <div class="shop-swatch quest-icon">${o.kind === 'escort' ? '🐎' : '⚔'}</div>
+              <div class="shop-swatch quest-icon">${o.kind === 'royal' ? '👑' : o.kind === 'escort' ? '🐎' : '⚔'}</div>
               <div class="shop-info">
                 <div class="shop-name">${o.title}</div>
                 <div class="shop-role">${o.desc}</div>
@@ -99,8 +99,9 @@ export class QuestMenu {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'shop-buy';
-            btn.innerHTML = state.active ? '已有<br>任務' : `接受<br><i class="coin"></i> ${o.reward}`;
-            btn.disabled = !!state.active;
+            btn.innerHTML = o.locked ? '未解鎖' : state.active ? '已有<br>任務' : `接受<br><i class="coin"></i> ${o.reward}`;
+            btn.disabled = !!state.active || !!o.locked;
+            if (o.locked) row.classList.add('locked');
             btn.addEventListener('click', () => this.handlers.onAccept(o.id));
             row.appendChild(btn);
             return row;

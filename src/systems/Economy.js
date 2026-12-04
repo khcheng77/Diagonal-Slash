@@ -14,7 +14,7 @@ export class Economy {
     const e = config.economy;
     if (monster.isBoss) {
       // 區域魔王加倍；中央大魔王再乘 demonKing.goldFactor
-      const factor = monster.lair ? config.areaBoss.goldFactor * (monster.lair.isKing ? config.demonKing.goldFactor : 1) : 1;
+      const factor = monster.goldFactor ?? (monster.lair ? config.areaBoss.goldFactor * (monster.lair.isKing ? config.demonKing.goldFactor : 1) : 1);
       return Math.round((e.bossGoldBase + e.bossGoldPerLevel * playerLevel) * factor);
     }
     const base = e.goldPerEnemy[monster.type] ?? 0;

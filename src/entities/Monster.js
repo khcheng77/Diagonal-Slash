@@ -98,6 +98,7 @@ export class Monster {
     this.questTarget = null; // 一定要打的目標（護送任務的伏兵 → 商隊）
     this.horde = null; // 中央大魔王的護衛（指向大魔王的戰場）
     this.isLeader = false; // 任務的大軍統領（MonsterSpawner.spawnLeader 設定；物件池重用時要清掉）
+    this.goldFactor = null; // 特別的金幣倍率（王國之心的追兵）
     this.guardSpot = null; // 護衛的崗位
     this.waypoint = null;
     this.routeTimer = 0;

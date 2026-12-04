@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 
-const MAX_VERTS = 16384;
+const MAX_VERTS = 32768; // 煙火時火花很多
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
@@ -104,11 +104,30 @@ export class ShotEffects {
    * 往某個方向（yaw ± half 的扇形內）噴出火星，飛到大約 range 遠；gravity < 0 會往上飄（火焰）
    */
   jet(pos, yaw, half, count, range, life, size, color) {
-    for (let i = 0; i < count && this.embers.length < 400; i++) {
+    for (let i = 0; i < count && this.embers.length < config.vfx.maxEmbers; i++) {
       const a = yaw + (Math.random() * 2 - 1) * half;
       const speed = (range / life) * (0.6 + Math.random() * 0.7);
       const vel = new THREE.Vector3(Math.sin(a) * speed, 0.4 + Math.random() * 1.2, Math.cos(a) * speed);
       this.embers.push({ pos: pos.clone(), vel, age: 0, life: life * (0.7 + Math.random() * 0.5), size: size * (0.7 + Math.random() * 0.6), color, gravity: -0.3 });
+    }
+  }
+
+  /**
+   * 煙火：一團往四面八方炸開的彩色火花（慢慢往下掉）＋中心閃光
+   * @param {THREE.Vector3} pos
+   * @param {string} color
+   */
+  firework(pos, color) {
+    const f = config.quests.royal.fireworks;
+    this.burst('fireworkFlash', pos);
+    for (let i = 0; i < f.sparks && this.embers.length < config.vfx.maxEmbers; i++) {
+      // 球面上平均分布的方向
+      const u = Math.random() * 2 - 1;
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.sqrt(1 - u * u);
+      const speed = f.speed * (0.75 + Math.random() * 0.35);
+      const vel = new THREE.Vector3(r * Math.cos(a) * speed, u * speed, r * Math.sin(a) * speed);
+      this.embers.push({ pos: pos.clone(), vel, age: 0, life: f.life * (0.7 + Math.random() * 0.5), size: f.size * (0.7 + Math.random() * 0.6), color, gravity: 0.6 });
     }
   }
 
@@ -120,7 +139,7 @@ export class ShotEffects {
   }
 
   _ember(pos, speed, life, size, color, burst = false, gravity = 1) {
-    if (this.embers.length > 400) return;
+    if (this.embers.length > config.vfx.maxEmbers) return;
     const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * (burst ? 0.9 : 0.4) + (burst ? 0.1 : 0.2), Math.random() - 0.5)
       .normalize()
       .multiplyScalar(speed * (0.4 + Math.random() * 0.8));

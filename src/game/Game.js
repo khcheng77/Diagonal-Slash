@@ -39,6 +39,7 @@ import { CompanionSystem } from '../systems/CompanionSystem.js';
 import { GuildSystem } from '../systems/GuildSystem.js';
 import { QuestSystem } from '../systems/QuestSystem.js';
 import { PortalSystem } from '../systems/PortalSystem.js';
+import { Fireworks } from '../systems/Fireworks.js';
 import { QuestMenu } from '../ui/QuestMenu.js';
 import { QuestTracker } from '../ui/QuestTracker.js';
 import { ChapelSystem } from '../systems/ChapelSystem.js';
@@ -230,7 +231,8 @@ export class Game {
     this.chapels = new ChapelSystem(this.scene); // 教堂周邊回血
     // 冒險者公會：倒下後在最近村莊的公會門口醒來；走到門口打開任務選單
     this.guild = new GuildSystem(this.scene, (guild) => this.openGuild(guild));
-    this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null);
+    this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null);
+    this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.questMenu = new QuestMenu({
       onAccept: (id) => this.acceptQuest(id),
       onAbandon: () => this.abandonQuest(),
@@ -326,6 +328,7 @@ export class Game {
     this.companions.restore(p.companions, p.downed);
     this.quests.settleInterrupted(p.quest); // 上次進行中的任務在重新載入時中斷＝失敗
     this.quests.restore(p.defenseWins, p.revenge); // 擊退大軍的累積次數、進行中的大軍報復
+    this.quests.kingKills = p.kingKills ?? 0; // 擊倒中央大魔王的次數（王國之心解鎖）
     return true;
   }
 
@@ -347,6 +350,7 @@ export class Game {
       downed: this.companions.downedKinds,
       quest: this.quests.pendingPenalty,
       defenseWins: this.quests.defenseWins,
+      kingKills: this.quests.kingKills,
       revenge: this.quests.revengeSave,
       x: pos.x,
       z: pos.z,
@@ -750,6 +754,7 @@ export class Game {
 
   onKill(monster) {
     if (monster.isBoss) this.director.onBossKilled(monster);
+    if (monster.lair?.isKing) this.quests.onKingDefeated(); // 擊倒中央大魔王的次數（王國之心解鎖）
     this.squads.onKill(monster);
     this.quests.onKill(monster);
     const gold = this.economy.goldFor(monster, this.progression.level);
@@ -920,6 +925,7 @@ export class Game {
     this.shops.render(frameDt);
     this.quests.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.portals.render(frameDt);
+    this.fireworks.render(frameDt);
     this.chapels.render(frameDt);
     this.guild.render(frameDt);
     this.waterways.update(frameDt);

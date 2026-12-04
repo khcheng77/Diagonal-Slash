@@ -483,6 +483,48 @@ export const config = {
       reward: 180,
       rewardPerLevel: 26,
     },
+    // 王國之心：擊倒中央大魔王累積 unlockKingKills 次後，每個冒險者公會都能接。
+    // 到中央大魔王的戰場救出公主，護送她一路往北走到地圖北邊的邊界點；
+    // 路上有 pursuers.total 隻區域魔王級的怪物從後方猛烈追來（場上最多 maxActive 隻）。到達後怪物全部消失、滿天七彩煙火
+    royal: {
+      title: '王國之心',
+      unlockKingKills: 3,
+      // 路線：中央大魔王的戰場 → 在河谷村那頭（山比較矮）翻過山脊 → 北邊的邊界點（避開河、村莊與巢穴）
+      route: [[-87, -180], [-140, -250], [-170, -330], [-150, -450], [-130, -565]],
+      speed: 2.4, // 公主的步行速度（公尺／秒）
+      followRange: 16, // 玩家在這個距離內公主才前進（被包圍也不會停下）
+      hp: 1500, // 公主血量（完全不保護的話，大約走到終點前會被追兵打倒）
+      hpPerLevel: 100,
+      reward: 3000,
+      rewardPerLevel: 200,
+      rewardXp: 2500, // 完成時額外的經驗
+      warnFractions: [0.6, 0.3, 0.12],
+      princess: { file: 'Cleric', height: 1.7, tint: '#ffc2e0', crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
+      pursuers: {
+        total: 84, // 區域魔王級的追兵總數
+        maxActive: 16, // 場上最多同時幾隻（手機效能）
+        interval: 1.7, // 每隔幾秒補一隻
+        startDelay: 4, // 公主出發後幾秒開始追
+        behind: [20, 32], // 從公主後方多遠出現（公尺）
+        spread: 14, // 左右散開
+        speed: 3.6, // 比公主快很多：猛烈地一路追上來
+        scale: 2.2,
+        types: ['skullWarlord', 'frostDemon', 'mushroomKing'], // 用區域魔王的模型
+        rewardFactor: 0.25, // 每隻的經驗與金幣 = 區域魔王 × 這個比例（數量多）
+      },
+      fireworks: {
+        duration: 10, // 秒
+        perSecond: 9, // 每秒幾發
+        colors: ['#ff3b3b', '#ff9a2e', '#ffe23b', '#4cff6a', '#3bd8ff', '#4b6bff', '#c45bff'],
+        sparks: 70, // 每發的火花數
+        speed: 9,
+        life: 1.5,
+        size: 0.24,
+        distance: [12, 32], // 在玩家前方多遠
+        width: 26, // 左右散開
+        height: [3, 10], // 離玩家多高（鏡頭往下看，太高會在畫面外）
+      },
+    },
     // 大軍統領：「擊退怪物大軍」的最後一波、「大軍的報復」一開始，各有一隻領隊的怪物（Boss 行為：重踏＋召喚）。
     // 數值以區域魔王為基準；要打倒牠（和其他怪物）才算完成
     leader: {
@@ -1035,6 +1077,8 @@ export const config = {
   // 飛行道具特效（systems/ShotEffects.js，加法混色）：玩家的箭、同伴巫師的火球
   vfx: {
     emberGravity: 3, // 火星往下掉的加速度
+    maxEmbers: 1100, // 同時最多幾顆火星（煙火時會用到很多）
+    fireworkFlash: { life: 0.35, flashSize: 2.6, flashColor: '#ffffff', intensity: 0.8 },
     // 箭的拖尾：一道淡金色的光
     arrowTrail: { life: 0.16, width: 0.16, color: '#fff1c2', endColor: '#ffb648', intensity: 1.1 },
     // 箭發射時的閃光、命中時的火花

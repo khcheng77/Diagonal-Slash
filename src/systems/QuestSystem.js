@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { roads } from '../game/waterways.js';
 import { heightAt } from '../game/terrain.js';
 import { Caravan } from '../entities/Caravan.js';
+import { Princess } from '../entities/Princess.js';
 
 const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 
@@ -17,11 +18,14 @@ const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }
  * 任務怪物 monster.quest 指向目前的任務：不佔一般怪物名額、不會因為離玩家太遠被回收。
  */
 export class QuestSystem {
-  constructor(game, merchantModel) {
+  constructor(game, merchantModel, princessModel = null) {
     this.game = game;
     /** @type {object|null} 進行中的任務 */
     this.active = null;
     this.caravan = new Caravan(game.scene, merchantModel);
+    this.princess = new Princess(game.scene, princessModel); // 王國之心任務護送的公主
+    this.royalRoute = this._polyline(config.quests.royal.route);
+    this.kingKills = 0; // 擊倒中央大魔王的累積次數（存檔；達到 royal.unlockKingKills 解鎖王國之心）
     this.routes = new Map(config.quests.escort.list.map((q) => [q.id, this._buildRoute(q)]));
     this.defenseWins = 0; // 「擊退怪物大軍」累積完成次數（存檔；每 revenge.triggerWins 次觸發一次報復，觸發後歸零重算）
     /** @type {{village: object, killed: number, warn: number, started: boolean}|null} 怪物大軍的報復（進行中） */
@@ -46,6 +50,22 @@ export class QuestSystem {
         penalty: Math.round(reward * q.failPenalty),
       });
     }
+    // 王國之心：每個公會都能接（擊倒中央大魔王累積夠次數才解鎖）
+    const R = q.royal;
+    const royalReward = Math.round(R.reward + R.rewardPerLevel * (this.game.progression.level - 1));
+    const locked = this.kingKills < R.unlockKingKills;
+    out.push({
+      id: 'royal',
+      kind: 'royal',
+      title: `👑 ${R.title}`,
+      desc: locked
+        ? `需要擊倒${config.demonKing.name} ${R.unlockKingKills} 次才能接（目前 ${Math.min(this.kingKills, R.unlockKingKills)}/${R.unlockKingKills}）。`
+        : `到${config.demonKing.name}的戰場救出被搶走的公主，護送她一路往北走到地圖的北方邊境。路上會有 ${R.pursuers.total} 隻區域魔王級的怪物猛烈追來，公主被打倒就失敗。`,
+      detail: `公主血量 ${Math.round(R.hp + R.hpPerLevel * (this.game.progression.level - 1))}・完成另得 ${R.rewardXp} XP`,
+      reward: royalReward,
+      penalty: Math.round(royalReward * q.failPenalty),
+      locked,
+    });
     for (const d of q.defense.list) {
       if (d.village !== village) continue;
       const reward = stats.defenseReward;
@@ -67,10 +87,19 @@ export class QuestSystem {
   accept(id, village) {
     if (this.active) return false;
     const offer = this.offersAt(village).find((o) => o.id === id);
-    if (!offer) return false;
+    if (!offer || offer.locked) return false;
     const g = this.game;
     const q = { ...offer, killed: 0, time: 0 };
-    if (offer.kind === 'escort') {
+    if (offer.kind === 'royal') {
+      const R = config.quests.royal;
+      const route = this.royalRoute;
+      Object.assign(q, { def: { to: '北方邊境' }, route, distance: 0, warnIndex: 0, met: false, spawned: 0, spawnTimer: R.pursuers.startDelay });
+      const p0 = route.pts[0];
+      const p1 = route.pts[1];
+      this.princess.start(p0.x, p0.y, Math.atan2(p1.x - p0.x, p1.y - p0.y), R.hp + R.hpPerLevel * (g.progression.level - 1));
+      this.active = q;
+      g.banner.show(`接下任務：${R.title}`, [`公主被關在${config.demonKing.name}的戰場（小地圖金色方塊）`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
+    } else if (offer.kind === 'escort') {
       const def = config.quests.escort.list.find((e) => e.id === id);
       const route = this.routes.get(id); // pts 是 Vector2（x, y = 世界 x, z）
       Object.assign(q, { def, route, distance: 0, ambushIndex: 0, warnIndex: 0, met: false, waitingNotice: 0 });
@@ -97,23 +126,42 @@ export class QuestSystem {
 
   /** 商隊（給怪物當目標用）；沒有護送任務時不在清單裡 */
   get targets() {
-    return this.active?.kind === 'escort' && this.caravan.alive ? [this.caravan] : [];
+    const e = this._escortee();
+    return e?.alive ? [e] : [];
   }
 
-  /** 怪物打中商隊（EncounterDirector.hurt） */
+  /** 護送中的對象：商隊或公主（沒有護送任務時是 null） */
+  _escortee(q = this.active) {
+    if (q?.kind === 'escort') return this.caravan;
+    if (q?.kind === 'royal') return this.princess;
+    return null;
+  }
+
+  /** 怪物打中商隊或公主（EncounterDirector.hurt） */
   hurtCaravan(damage) {
     const q = this.active;
-    if (!q || q.kind !== 'escort' || !this.caravan.alive) return false;
-    const c = this.caravan;
+    const c = this._escortee(q);
+    if (!c?.alive) return false;
+    const royal = q.kind === 'royal';
     c.hp = Math.max(0, c.hp - damage);
     c.flash();
-    const warn = config.quests.escort.warnFractions;
+    const warn = royal ? config.quests.royal.warnFractions : config.quests.escort.warnFractions;
+    const who = royal ? '公主' : '商隊';
     if (q.warnIndex < warn.length && c.hp / c.maxHp <= warn[q.warnIndex]) {
       q.warnIndex++;
-      this.game.banner.show('商隊遭到攻擊！', [`商隊血量剩 ${Math.round((c.hp / c.maxHp) * 100)}%`], 'red');
+      this.game.banner.show(`${who}遭到攻擊！`, [`${who}血量剩 ${Math.round((c.hp / c.maxHp) * 100)}%`], 'red');
     }
-    if (c.hp <= 0) this.fail('商隊被消滅了');
+    if (c.hp <= 0) this.fail(royal ? '公主被追兵抓走了' : '商隊被消滅了');
     return true;
+  }
+
+  /** 擊倒中央大魔王（Game.onKill）：累積到門檻就解鎖王國之心 */
+  onKingDefeated() {
+    const R = config.quests.royal;
+    this.kingKills++;
+    if (this.kingKills === R.unlockKingKills) {
+      this.game.banner.show(`${R.title}任務解鎖！`, [`公主被${config.demonKing.name}搶走了`, '到任何一間冒險者公會接任務'], 'gold');
+    }
   }
 
   onKill(monster) {
@@ -135,7 +183,7 @@ export class QuestSystem {
     const q = this.active;
     if (!q) return;
     q.time += dt;
-    if (q.kind === 'escort') this._updateEscort(q, dt);
+    if (q.kind === 'escort' || q.kind === 'royal') this._updateEscort(q, dt);
     else this._updateDefense(q, dt);
   }
 
@@ -176,19 +224,21 @@ export class QuestSystem {
   }
 
   _updateEscort(q, dt) {
-    const c = config.quests.escort;
+    const royal = q.kind === 'royal';
+    const c = royal ? { ...config.quests.escort, ...config.quests.royal } : config.quests.escort;
     const g = this.game;
-    const car = this.caravan;
+    const car = this._escortee(q);
     car.prevPosition.copy(car.position);
     car.prevYaw = car.yaw;
     const near = Math.hypot(g.player.position.x - car.position.x, g.player.position.z - car.position.z) < c.followRange;
     if (near && !q.met) {
       q.met = true;
-      g.banner.show('商隊出發了', [`目的地：${q.def.to}`, '跟緊商隊，保護它不被怪物打倒']);
+      if (royal) g.banner.show('救出公主了！', ['護送公主往北走到地圖的北方邊境', '追兵就要來了，快走！'], 'red');
+      else g.banner.show('商隊出發了', [`目的地：${q.def.to}`, '跟緊商隊，保護它不被怪物打倒']);
     }
-    // 怪物貼在馬車旁邊時停下來（被包圍就走不了，要玩家把怪物打跑）
+    // 怪物貼在馬車旁邊時停下來（被包圍就走不了，要玩家把怪物打跑）；公主被包圍也照樣往前走
     const reach = car.bodyRadius + c.blockedRange;
-    q.blocked = g.spawner.monsters.some((m) => m.alive && Math.hypot(m.position.x - car.position.x, m.position.z - car.position.z) < reach + config.monster.radius * m.size);
+    q.blocked = !royal && g.spawner.monsters.some((m) => m.alive && Math.hypot(m.position.x - car.position.x, m.position.z - car.position.z) < reach + config.monster.radius * m.size);
     car.moving = near && !q.blocked && q.distance < q.route.length;
     if (car.moving) q.distance = Math.min(q.route.length, q.distance + c.speed * dt);
     const at = this._pointAt(q.route, q.distance, {});
@@ -205,6 +255,11 @@ export class QuestSystem {
     pushOut(g.player.position, car.position, car.bodyRadius + config.village.collisionRadius);
     for (const m of g.spawner.monsters) pushOut(m.position, car.position, car.bodyRadius + config.monster.radius * m.size);
 
+    if (royal) {
+      if (q.met) this._updatePursuers(q, dt, at);
+      if (q.distance >= q.route.length) this._royalVictory();
+      return;
+    }
     // 伏兵
     const frac = q.distance / q.route.length;
     if (q.ambushIndex < c.ambushAt.length && frac >= c.ambushAt[q.ambushIndex]) {
@@ -212,6 +267,50 @@ export class QuestSystem {
       this._ambush(q, at);
     }
     if (q.distance >= q.route.length) this.succeed(`商隊平安抵達${q.def.to}`);
+  }
+
+  /** 王國之心的追兵：從公主後方陸續出現，一定先追公主 */
+  _updatePursuers(q, dt, at) {
+    const P = config.quests.royal.pursuers;
+    const g = this.game;
+    q.spawnTimer -= dt;
+    if (q.spawnTimer > 0 || q.spawned >= P.total) return;
+    let active = 0;
+    for (const m of g.spawner.monsters) if (m.quest === q) active++;
+    if (active >= P.maxActive) return;
+    q.spawnTimer = P.interval;
+    const back = at.yaw + Math.PI;
+    for (let k = 0; k < 8; k++) {
+      const d = P.behind[0] + Math.random() * (P.behind[1] - P.behind[0]);
+      const side = (Math.random() * 2 - 1) * P.spread;
+      const x = at.x + Math.sin(back) * d + Math.cos(back) * side;
+      const z = at.z + Math.cos(back) * d - Math.sin(back) * side;
+      if (g.spawner.isBlocked(x, z, x, z)) continue;
+      const m = g.spawner.spawnPursuer(x, z);
+      m.quest = q;
+      m.questTarget = this.princess;
+      q.spawned++;
+      if (q.spawned === 1) g.banner.show('追兵來了！', [`${P.total} 隻區域魔王級的怪物從後方追來`], 'red');
+      if (q.spawned % 12 === 1) g.sfx.play('roar');
+      return;
+    }
+  }
+
+  /** 王國之心完成：追兵全部消失、滿天七彩煙火 */
+  _royalVictory() {
+    const R = config.quests.royal;
+    const g = this.game;
+    const q = this.active;
+    for (const m of [...g.spawner.monsters]) {
+      if (m.quest !== q) continue;
+      g.vfx.burst('portalOpen', m.position.clone().setY(m.position.y + 1.5), 0.8);
+      g.spawner.remove(m);
+    }
+    g.fireworks.start();
+    const gained = g.progression.addXp(R.rewardXp);
+    if (gained > 0) g.onLevelUp(gained);
+    this.succeed(`公主平安抵達北方邊境，追兵全部消失了（另得 ${R.rewardXp} XP）`);
+    g.banner.show(`👑 ${R.title}`, ['王國得救了！'], 'gold');
   }
 
   _ambush(q, at) {
@@ -471,9 +570,10 @@ export class QuestSystem {
     this.active = null;
     for (const m of this.game.spawner.monsters) {
       if (m.quest === q) m.quest = null;
-      if (m.questTarget === this.caravan) m.questTarget = null;
+      if (m.questTarget === this.caravan || m.questTarget === this.princess) m.questTarget = null;
     }
     this.caravan.hide();
+    this.princess.hide();
   }
 
   /** 存檔：進行中的任務記成「待賠償」（重新載入＝任務中斷＝失敗） */
@@ -495,20 +595,36 @@ export class QuestSystem {
     if (!q) return this._revengeStatus();
     const g = this.game;
     const p = g.player.position;
-    if (q.kind === 'escort') {
-      const car = this.caravan;
+    if (q.kind === 'escort' || q.kind === 'royal') {
+      const royal = q.kind === 'royal';
+      const car = this._escortee(q);
       const left = Math.max(0, q.route.length - q.distance);
       const target = q.met ? (Math.hypot(car.position.x - p.x, car.position.z - p.z) > config.quests.escort.followRange ? car.position : null) : car.position;
       const end = q.route.pts[q.route.pts.length - 1];
+      const chasers = royal ? g.spawner.monsters.filter((m) => m.quest === q).length : 0;
+      const line = royal
+        ? !q.met
+          ? `前往${config.demonKing.name}的戰場救出公主`
+          : car.moving
+            ? `往北方邊境・剩 ${Math.round(left)}m・追兵 ${chasers} 隻（還有 ${config.quests.royal.pursuers.total - q.spawned} 隻）`
+            : '公主在等你（靠近她）'
+        : !q.met
+          ? `到${gateName(q.def.startGate)}與商隊會合`
+          : car.moving
+            ? `前往${q.def.to}・剩 ${Math.round(left)}m`
+            : q.blocked
+              ? '商隊被怪物包圍了！'
+              : '商隊在等你（靠近它）';
       return {
         title: q.title,
-        line: !q.met ? `到${gateName(q.def.startGate)}與商隊會合` : car.moving ? `前往${q.def.to}・剩 ${Math.round(left)}m` : q.blocked ? '商隊被怪物包圍了！' : '商隊在等你（靠近它）',
+        line,
         bar: car.hp / car.maxHp,
-        barLabel: '商隊',
+        barLabel: royal ? '公主' : '商隊',
         target: target ? { dx: target.x - p.x, dz: target.z - p.z, distance: Math.hypot(target.x - p.x, target.z - p.z) } : { dx: end.x - p.x, dz: end.y - p.z, distance: Math.hypot(end.x - p.x, end.y - p.z) },
         markers: [
           { x: car.position.x, z: car.position.z, kind: 'caravan' },
           { x: end.x, z: end.y, kind: 'goal' },
+          ...(royal ? g.spawner.monsters.filter((m) => m.quest === q).map((m) => ({ x: m.position.x, z: m.position.z, kind: 'enemy' })) : []),
         ],
       };
     }
@@ -560,6 +676,15 @@ export class QuestSystem {
 
   render(alpha, frameDt) {
     this.caravan.render(alpha, frameDt);
+    this.princess.render(alpha, frameDt);
+  }
+
+  /** [[x, z], …] → 折線（與商隊路線同格式：pts 是 Vector2、cum 是累積長度） */
+  _polyline(points) {
+    const pts = points.map(([x, z]) => new THREE.Vector2(x, z));
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    return { pts, cum, length: cum[cum.length - 1] };
   }
 }
 

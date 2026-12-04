@@ -1376,3 +1376,8 @@ body {
     font-size: 12px;
   }
 }
+
+/* 未解鎖的任務（王國之心） */
+.shop-item.locked {
+  opacity: 0.6;
+}

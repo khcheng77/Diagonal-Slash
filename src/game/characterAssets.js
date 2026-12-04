@@ -12,7 +12,7 @@ import { config } from '../config.js';
 export async function loadCharacterAssets() {
   const c = config.characterModels;
   const base = `${import.meta.env.BASE_URL}${c.path}`;
-  const files = new Set([c.player.file, ...Object.values(c.companions).map((x) => x.file), config.quests.escort.merchant.file]);
+  const files = new Set([c.player.file, ...Object.values(c.companions).map((x) => x.file), config.quests.escort.merchant.file, config.quests.royal.princess.file]);
   const loader = new GLTFLoader();
   const out = new Map();
 

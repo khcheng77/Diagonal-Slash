@@ -258,6 +258,25 @@ export class MonsterSpawner {
     return monster;
   }
 
+  /**
+   * 王國之心的追兵：區域魔王級（血量、重踏傷害與區域魔王相同），跑得比公主快、不召喚小兵
+   */
+  spawnPursuer(x, z) {
+    const a = config.areaBoss;
+    const b = config.boss;
+    const P = config.quests.royal.pursuers;
+    const level = this.progression.level;
+    const type = P.types[Math.floor(Math.random() * P.types.length)];
+    const def = { ...b, name: a.types[type].name, scale: P.scale, speed: P.speed, summonInterval: 1e9, slamDamage: b.slamDamage * a.damageFactor };
+    const monster = this.pool.pop() ?? new Monster(this.sharedMaterials, this.models);
+    monster.spawn(x, z, { type, material: this.material, hp: (b.hpBase + b.hpPerLevel * level) * a.hpFactor, def, boss: true });
+    monster.xp = (b.xpBase + b.xpPerLevel * level) * a.xpFactor * P.rewardFactor;
+    monster.goldFactor = a.goldFactor * P.rewardFactor;
+    this.monsters.push(monster);
+    this.scene.add(monster.mesh);
+    return monster;
+  }
+
   /** 生成中央大魔王（數值以區域魔王為基準） */
   _spawnKing() {
     const a = config.areaBoss;
@@ -358,7 +377,9 @@ export class MonsterSpawner {
   /** 移除（被殺死或太遠），放回物件池。 */
   remove(monster) {
     const i = this.monsters.indexOf(monster);
-    if (i >= 0) this.monsters.splice(i, 1);
+    // 已經移除過了（例如大魔王收起來時一起收掉的護衛又被刪一次）：不要再放回物件池，否則同一隻會被生成兩次
+    if (i < 0) return;
+    this.monsters.splice(i, 1);
     if (monster === this.boss) this.boss = null;
     if (monster.lair?.isKing) {
       const king = monster.lair;
