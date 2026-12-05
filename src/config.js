@@ -1333,7 +1333,22 @@ export const config = {
     },
   },
 
+  // 斬擊特效：00GameDevs 的「蒼刃迴斬」（src/vendor/azureSweep.js，MIT；systems/SlashSweepFx.js）
+  // 一筆有效斬擊揮出 launchPx 後，在玩家周圍掃出一圈刀光（只是外觀，傷害仍由螢幕空間判定）
+  slashFx: {
+    launchPx: 40, // 有效揮動多少 CSS px 後掃出（太短的筆劃在放開時掃出）
+    radiusFactor: 1, // 刀光半徑 = 斬擊範圍 reach × 此值
+    height: 1.0, // 刀光離地高度（公尺）
+    color: '#2878ff',
+    speed: 1, // 原模組的動畫速度（整段約 0.85 秒）
+    detail: 1,
+    lifetime: 1.2, // 保險：超過這麼久就收起來（秒）
+    maxActive: 3, // 同時存在的刀光數（物件池；用完就重播最舊的；每個 4 個 draw call）
+  },
+
   trail: {
+    guideOnly: true, // 2D 刀光改成細的導引線（主要的斬擊特效是 slashFx）；false = 原本的發光刀光
+    guideAlpha: 0.45,
     fadeTime: 0.3, // 刀光淡出時間（秒）
     coreWidth: 5, // CSS px
     glowWidth: 18,
