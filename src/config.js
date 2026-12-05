@@ -927,9 +927,7 @@ export const config = {
       },
     },
     fireball: {
-      color: '#ff8a2a',
-      size: 0.35,
-      maxActive: 12,
+      maxActive: 12, // 同時飛行的火球上限（外觀見 vfx.wizardFireball）
       lifetime: 2,
     },
   },
@@ -1138,19 +1136,9 @@ export const config = {
       emberSize: 0.08,
       emberColor: '#ffc860',
     },
-    // 火球：火焰拖尾（黃 → 紅）、一路噴火星、外圍的光暈
-    fireTrail: {
-      life: 0.45,
-      width: 0.9,
-      color: '#ffb040',
-      endColor: '#c01800',
-      intensity: 0.9,
-      embersPerSecond: 45,
-      emberSpeed: 1.5,
-      emberLife: 0.5,
-      emberSize: 0.12,
-      emberColor: '#ff8a20',
-    },
+    // 巫師火球外觀（00GameDevs Blazing Fireball）：poolSize 要比 fireball.maxActive 多（命中後的爆炸還會播約 1.7 秒）
+    wizardFireball: { poolSize: 16, size: 0.55, speed: 1, detail: 1, density: 0.5, color: '#ff823e' },
+    // 巫師火球外圍閃爍的光暈
     fireGlow: { size: 0.95, color: '#c2500f', flicker: 0.3 },
     // 神官：大量治療時從神官連到每個人的光束（被治療者腳下的法陣見 healSigil）；
     // 持續回血時身邊偶爾冒出的綠色光點

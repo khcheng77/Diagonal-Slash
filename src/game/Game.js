@@ -601,6 +601,7 @@ export class Game {
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
     this.healSigils.endWarmup();
+    this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {
       this.scene.remove(o);

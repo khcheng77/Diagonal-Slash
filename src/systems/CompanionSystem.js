@@ -5,11 +5,10 @@ import { crossesWater, inWater } from '../game/waterways.js';
 const NEVER = () => false;
 import { Companion } from '../entities/Companion.js';
 import { heightAt } from '../game/terrain.js';
+import { FireballFx } from './FireballFx.js';
 
 const _v = new THREE.Vector3();
 const _n = new THREE.Vector3();
-const _m = new THREE.Matrix4();
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 /**
  * 同伴系統：雇用／升級、AI（待命、索敵、攻擊）、巫師火球、神官治療、勇者光環。
@@ -397,12 +396,8 @@ export class CompanionSystem {
 
   _createFireballs() {
     const f = config.companions.fireball;
-    const geo = new THREE.IcosahedronGeometry(f.size, 1);
-    const mat = new THREE.MeshBasicMaterial({ color: f.color });
-    this.fireballs = new THREE.InstancedMesh(geo, mat, f.maxActive);
-    this.fireballs.frustumCulled = false;
-    for (let i = 0; i < f.maxActive; i++) this.fireballs.setMatrixAt(i, ZERO);
-    this.scene.add(this.fireballs);
+    // 外觀：00GameDevs 熾焰火球（物件池，飛行跟著 b.pos、命中時爆開）
+    this.fireFx = new FireballFx(this.scene);
     this.balls = Array.from({ length: f.maxActive }, () => ({
       alive: false,
       pos: new THREE.Vector3(),
@@ -410,6 +405,7 @@ export class CompanionSystem {
       vel: new THREE.Vector3(),
       age: 0,
       damage: 0,
+      fx: null,
     }));
   }
 
@@ -425,6 +421,7 @@ export class CompanionSystem {
     b.vel.copy(target).sub(b.pos).normalize().multiplyScalar(m.def.fireballSpeed);
     b.blastRadius = m.def.blastRadius;
     b.from = m.position.clone();
+    b.fx = this.fireFx.launch(b.pos, b.vel);
   }
 
   _updateFireballs(dt) {
@@ -449,6 +446,8 @@ export class CompanionSystem {
 
   _explode(b) {
     b.alive = false;
+    if (b.fx) this.fireFx.impact(b.fx, b.pos);
+    b.fx = null;
     this.dust.burst(b.pos.x, b.pos.y, b.pos.z, 0.6, 18, 1.4);
     this.vfx?.burst('explosion', b.pos, b.blastRadius); // 火球爆炸：閃光、衝擊環、火星
     this.sfx.play('blast');
@@ -507,17 +506,13 @@ export class CompanionSystem {
       m.animate(animDt);
     }
     const glow = config.vfx.fireGlow;
-    this.balls.forEach((b, i) => {
-      if (!b.alive) return this.fireballs.setMatrixAt(i, ZERO);
+    for (const b of this.balls) {
+      if (!b.alive) continue;
       _v.lerpVectors(b.prev, b.pos, alpha);
-      // 火球本體微微脈動、外圍光暈閃爍、身後拖著火焰
-      const pulse = 1 + Math.sin(b.age * 40 + i) * 0.12;
-      this.fireballs.setMatrixAt(i, _m.makeScale(pulse, pulse, pulse).setPosition(_v.x, _v.y, _v.z));
-      if (this.vfx) {
-        this.vfx.glow(_v, glow.size * (1 + (Math.random() - 0.5) * glow.flicker), glow.color);
-        this.vfx.trail(b, _v, 'fireTrail');
-      }
-    });
-    this.fireballs.instanceMatrix.needsUpdate = true;
+      // 火球本體與火尾是 FireballFx；外圍再加一圈閃爍光暈（代替原模組的全畫面光暈後處理）
+      if (b.fx) this.fireFx.follow(b.fx, _v);
+      if (this.vfx) this.vfx.glow(_v, glow.size * (1 + (Math.random() - 0.5) * glow.flicker), glow.color);
+    }
+    this.fireFx.update(animDt);
   }
 }
