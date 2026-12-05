@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { createGameObject as createPine } from '../vendor/pineTree.js';
 import { createGameObject as createFence, createWatercolorMaterial } from '../vendor/woodenFence.js';
 import { createGameObject as createRock } from '../vendor/angularRock.js';
+import { createGameObject as createRoof } from '../vendor/roofModule.js';
 
 /**
  * 00GameDevs 的程序化模型（MIT，src/vendor/）轉成遊戲用的資源：
@@ -75,6 +76,35 @@ export function createRockPropGeometry() {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
+}
+
+/**
+ * 公用建築（公會、商店、教堂正殿）的屋頂：00GameDevs Roof module（原點在底部中央、屋脊沿 z、
+ * 原尺寸 x ±1、高 0.86、z ±0.87）縮放成 w×l 公尺建築的屋頂，坡度對齊 MegaKit 的山牆 Roof_Front_Brick。
+ * 屋頂斜面：y = oy + sy·0.84·(1 − |x|/sx)；斜率 sy·0.84/sx = pitch，在牆線 x = w/2 高出牆頂 lift。
+ * 回傳建築區域座標（y = 0 是屋頂底＝最上層的牆頂）的幾何體（position／normal／color）。
+ */
+export function createRoofModuleGeometry(w, l) {
+  const c = config.villageModels.roofModule;
+  const geo = bake(createRoof({ ...c.colors }));
+  const sx = w / 2 + c.overhang;
+  const sy = (c.pitch * sx) / c.modelRise;
+  const sz = (l / 2 + c.overhangZ) / c.modelHalfLength;
+  const oy = c.lift - sy * c.modelRise * (1 - w / 2 / sx);
+  geo.scale(sx, sy, sz);
+  geo.translate(0, oy, 0);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+/** 屋頂模組的材質：水彩 Lambert（頂點色），與村莊零件一樣帶切口色與投影設定 */
+export function createRoofModuleMaterial() {
+  const mat = watercolorLambert();
+  mat.name = 'RoofModule';
+  mat.userData.capColor = new THREE.Color(config.villageModels.defaultCap);
+  mat.userData.castShadow = true;
+  return mat;
 }
 
 /**

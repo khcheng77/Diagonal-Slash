@@ -1455,6 +1455,16 @@ export const config = {
   // Quaternius Medieval Village MegaKit 模型建築（載入失敗時改用 village 的方塊建築）
   villageModels: {
     enabled: true,
+    // 公用建築（公會、商店、教堂正殿）的屋頂：00GameDevs Roof module（game/propAssets.js createRoofModuleGeometry）
+    roofModule: {
+      colors: { primary: '#b47d70', secondary: '#8f7764', accent: '#c49f83' }, // 瓦片、木架、點綴
+      pitch: 1.33, // 屋頂斜率（高 ÷ 水平），對齊 MegaKit 山牆 Roof_Front_Brick 的坡度
+      overhang: 0.7, // 屋簷超出側牆（公尺）
+      overhangZ: 0.8, // 超出山牆
+      lift: 0.1, // 在牆線上高出牆頂（蓋住山牆磚的厚度）
+      modelRise: 0.84, // 原模型：半跨 1 時屋脊高 0.84
+      modelHalfLength: 0.87, // 原模型 z 方向半長
+    },
     path: 'assets/village/',
     pieces: [
       'Wall_Plaster_Straight',

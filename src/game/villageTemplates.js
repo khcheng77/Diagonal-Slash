@@ -9,6 +9,7 @@ import { config } from '../config.js';
  * - 地板：2×2m
  * - 屋頂 Roof_RoundTiles_AxB：A 為 x 方向跨度、B 為 z 方向長度，屋脊沿 z；山牆 Roof_Front_BrickA 放在 z 兩端
  * 建築正面（門）朝 +z。
+ * 公用建築（商店、公會、教堂）的屋頂改用 00GameDevs 屋頂模組（roof: 'module'），山牆照用 MegaKit。
  */
 
 const HALF_PI = Math.PI / 2;
@@ -22,8 +23,9 @@ const HALF_PI = Math.PI / 2;
  * @param {'Plaster'|'UnevenBrick'} [o.ground] 一樓牆面材質
  * @param {'Plaster'|'UnevenBrick'} [o.upper] 二樓以上牆面材質
  * @param {boolean} [o.chimney]
+ * @param {'tiles'|'module'} [o.roof] 'module'＝00GameDevs 屋頂模組（公用建築；零件 RoofModule_WxL 由 ModelBuildingSystem 產生）
  */
-function house({ w, l, stories, ground = 'Plaster', upper = 'Plaster', chimney = false }) {
+function house({ w, l, stories, ground = 'Plaster', upper = 'Plaster', chimney = false, roof = 'tiles' }) {
   const g = config.villageModels.gridSize;
   const h = config.villageModels.storyHeight;
   const out = [];
@@ -73,7 +75,7 @@ function house({ w, l, stories, ground = 'Plaster', upper = 'Plaster', chimney =
   }
 
   const top = stories * h;
-  add(`Roof_RoundTiles_${w}x${l}`, 0, top, 0, 0);
+  add(roof === 'module' ? `RoofModule_${w}x${l}` : `Roof_RoundTiles_${w}x${l}`, 0, top, 0, 0);
   add(`Roof_Front_Brick${w}`, 0, top, l / 2, 0);
   add(`Roof_Front_Brick${w}`, 0, top, -l / 2, Math.PI);
   if (chimney) add('Prop_Chimney', w / 4, top + 0.6, -l / 4, 0);
@@ -114,13 +116,13 @@ export const villageTemplates = {
   // 石造平房
   brickHouse: () => house({ w: 4, l: 6, stories: 1, ground: 'UnevenBrick', chimney: true }),
   // 商店小屋（不可破壞）：石造一樓、煙囪
-  shop: () => house({ w: 4, l: 4, stories: 1, ground: 'UnevenBrick', chimney: true }),
+  shop: () => house({ w: 4, l: 4, stories: 1, ground: 'UnevenBrick', chimney: true, roof: 'module' }),
   // 冒險者公會（不可破壞，每個村莊一間）：全石造的兩層大廳 6×8（村裡唯一這個尺寸的兩層建築）
-  guild: () => house({ w: 6, l: 8, stories: 2, ground: 'UnevenBrick', upper: 'UnevenBrick', chimney: true }),
+  guild: () => house({ w: 6, l: 8, stories: 2, ground: 'UnevenBrick', upper: 'UnevenBrick', chimney: true, roof: 'module' }),
   tower: () => tower({ stories: 3 }),
   // 教堂（不可破壞）：石造正殿 4×6，後面接兩層鐘樓；區域座標 x ∈ [-2, 2]、z ∈ [-7.2, 3]，門朝 +z
   chapel: () => [
-    ...house({ w: 4, l: 6, stories: 1, ground: 'UnevenBrick' }),
+    ...house({ w: 4, l: 6, stories: 1, ground: 'UnevenBrick', roof: 'module' }),
     ...tower({ stories: 2 }).map((p) => ({ ...p, z: p.z - 5.2 })),
   ],
 };

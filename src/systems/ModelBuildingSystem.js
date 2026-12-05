@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { villageTemplates } from '../game/villageTemplates.js';
 import { mergeSimple } from '../game/villageAssets.js';
+import { createRoofModuleGeometry, createRoofModuleMaterial } from '../game/propAssets.js';
 import { addCameraFade } from '../utils/cameraFade.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
@@ -97,7 +98,7 @@ export class ModelBuildingSystem {
       const geosByMat = new Map();
       const colliders = [];
       for (const it of template()) {
-        const piece = this.assets.pieces.get(it.piece);
+        const piece = this.assets.pieces.get(it.piece) ?? this._generatedPiece(it.piece);
         if (!piece) throw new Error(`缺少建築零件：${it.piece}`);
         // 零件世界變換：建築位置 × 建築旋轉 × 零件位置 × 零件旋轉
         _m.makeRotationY(buildingRot)
@@ -146,6 +147,17 @@ export class ModelBuildingSystem {
       this.groups.push(group);
       place.cluster.groups.push(group);
     }
+  }
+
+  /** 程式產生的零件（不在 MegaKit 裡）：RoofModule_WxL＝00GameDevs 屋頂模組，產生一次後快取在 pieces */
+  _generatedPiece(name) {
+    const m = /^RoofModule_(\d+)x(\d+)$/.exec(name);
+    if (!m) return null;
+    this._roofMaterial ??= createRoofModuleMaterial();
+    const geometry = createRoofModuleGeometry(Number(m[1]), Number(m[2]));
+    const piece = { parts: [{ geometry, material: this._roofMaterial }], box: geometry.boundingBox.clone() };
+    this.assets.pieces.set(name, piece);
+    return piece;
   }
 
   /** 聚落裡完整的建築依材質合併成共用 mesh；有建築被切開時重建（不含該棟） */

@@ -101,6 +101,7 @@ npm run dev
 - 主角與同伴：[RPG Characters](https://quaternius.com/packs/rpgcharacters.html) by Quaternius（CC0）。主角＝Warrior、大劍戰士＝Warrior（鋼灰色、大劍）、盜賊＝Rogue、巫師＝Wizard、神官＝Cleric、勇者＝Monk（金色）。
 - 背景音樂：〈Steel Against the Sky〉、Boss 戰〈Crown of Broken Blades〉（使用者提供）。
 - 松樹、木圍欄、石頭：[00GameDevs](https://00gamedevs.com/zh-TW/) 的程序化模型（Pine tree、Wooden fence、Angular rock；MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/` 各檔案開頭；Three.js 為 MIT）。遊戲版加了精簡細節的選項。
+- 公會、商店、教堂的屋頂：[00GameDevs](https://00gamedevs.com/zh-TW/) 的程序化模型「Roof module」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/roofModule.js` 開頭）。
 - 巫師的熾焰火球：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Blazing Fireball」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/fireball.js` 開頭）。
 - 水魔法的水彈：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Flame Magic Bolt」改成水的顏色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/flameMagicBolt.js` 開頭）。
 - 光箭：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Plasma Dart」改成金色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/plasmaBolt.js` 開頭）。
