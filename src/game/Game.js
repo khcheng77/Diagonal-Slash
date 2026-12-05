@@ -25,7 +25,6 @@ import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
-import { SlashSweepFx } from '../systems/SlashSweepFx.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
 import { BossBar } from '../ui/BossBar.js';
@@ -266,9 +265,6 @@ export class Game {
     this.applySettings(this.settings, false);
     this._bindPauseEvents();
     this.trail = new SlashTrail(this.slashInput, this.progression);
-    // 斬擊特效：在玩家周圍掃出一圈刀光（只是外觀）
-    this.slashFx = new SlashSweepFx(this.scene, this.camera, this.player, this.progression);
-    this.combat.onSlashFx = (x0, y0, x1, y1) => this.slashFx.launch(x0, y0, x1, y1);
 
     this._moveWorld = { x: 0, z: 0 };
     this._focus = new THREE.Vector3();
@@ -598,9 +594,7 @@ export class Game {
     buildingWarm.forEach((o) => this.scene.add(o));
     const telegraph = this.spawner.telegraph;
     telegraph.visible = true;
-    this.slashFx.beginWarmup();
     this.renderer.compile(this.scene, this.camera);
-    this.slashFx.endWarmup();
     telegraph.visible = false;
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {
@@ -948,7 +942,6 @@ export class Game {
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
     this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
-    this.slashFx.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
     this.buildings.updateView?.(this._focus);
