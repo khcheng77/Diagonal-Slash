@@ -599,10 +599,12 @@ export class Game {
     telegraph.visible = true;
     this.healSigils.beginWarmup(this.player.position);
     this.chapels.healFx.beginWarmup(this.player.position, this.camera);
+    this.abilities.flames.beginWarmup(this.player.position);
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
     this.healSigils.endWarmup();
     this.chapels.healFx.endWarmup();
+    this.abilities.flames.endWarmup();
     this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {

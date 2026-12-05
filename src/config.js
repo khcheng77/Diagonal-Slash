@@ -1248,15 +1248,24 @@ export const config = {
     cooldownMin: 0.45,
     flameSpeed: 22, // 火焰往外推進的速度（公尺／秒）：越遠的敵人越晚被燒到
     trauma: 0.12,
-    // 特效：地上往外擴張的扇形火光＋往外噴的火星
+    // 特效：地上往外擴張的扇形火光（標出範圍）
     fanLife: 0.45,
     fanColor: '#e0400a',
     fanCoreColor: '#ff9a30',
     fanIntensity: 0.6,
-    jets: 80, // 噴出的火焰粒子數
-    jetSize: 0.34,
-    jetLife: 0.55,
-    jetColor: '#ff7418',
+    // 火柱（00GameDevs Anime Flame Flow，systems/FlameJetFx.js）：打中就撞上最近的敵人沿身體翻捲，沒打中就往前噴射程那麼遠。
+    // 每個約 2～5 個 draw call；噴 sustain 秒後收尾（之後約 2 秒餘焰與煙）
+    flow: {
+      poolSize: 6, // 同時最多幾道（冷卻最短 0.45 秒 × 收尾 2 秒）
+      poolSizeTouch: 4,
+      color: '#ff761f',
+      speed: 1,
+      sustain: 0.35,
+      handHeight: 1.1, // 噴嘴：玩家前方 handForward 公尺、離地 handHeight
+      handForward: 0.4,
+      minHitDistance: 1.2, // 比這更近的敵人不當成撞擊目標（縮放太小）
+      missAngle: 25, // 沒打中時往旁邊瞄準的角度（避開模組內建的圓球，整組再轉回來）
+    },
   },
 
   // 水魔法：按住畫面時身邊有水球繞圈（沒有敵人時一直繞）；附近有敵人就一顆顆自動追蹤射出

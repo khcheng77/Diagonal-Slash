@@ -5,12 +5,14 @@ import { heightAt } from '../game/terrain.js';
 import { PlayerShots } from './PlayerShots.js';
 import { LightningEffects } from './LightningEffects.js';
 import { LightRain } from './LightRain.js';
+import { FlameJetFx } from './FlameJetFx.js';
 
 const _corner = new THREE.Vector3();
 const _from = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _n = new THREE.Vector3();
 const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const _ndc = new THREE.Vector2();
 const _ray = new THREE.Raycaster();
@@ -35,6 +37,7 @@ export class PlayerAbilities {
     Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
     this.shots = new PlayerShots(scene);
     this.lightning = new LightningEffects(scene, camera);
+    this.flames = new FlameJetFx(scene); // 火魔法的火柱（00GameDevs Anime Flame Flow）
     /** @type {import('./ShotEffects.js').ShotEffects | null} 箭的特效（Game 注入） */
     this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
@@ -472,6 +475,8 @@ export class PlayerAbilities {
     const yaw = this.player.yaw;
     const half = stats.arc / 2;
     _from.set(p.x, p.y + 1.1, p.z);
+    let nearest = null; // 火柱撞上去的那隻（最近的）
+    let nearestD = Infinity;
     for (const m of this.spawner.monsters) {
       if (!m.alive || m.rising) continue;
       const dx = m.position.x - p.x;
@@ -483,9 +488,15 @@ export class PlayerAbilities {
       if (Math.abs(diff) > (d < 1 ? Math.PI / 2 : half)) continue;
       if (this.attackBlocked(p.x, p.z, m.position.x, m.position.z)) continue;
       this._fireHits.push({ m, t: d / f.flameSpeed, damage: stats.damage, from: _from.clone() });
+      if (d < nearestD && d > f.flow.minHitDistance) {
+        nearest = m;
+        nearestD = d;
+      }
     }
     this.vfx?.fan(p.x, p.z, yaw, half, stats.range);
-    this.vfx?.jet(_from, yaw, half * 0.9, f.jets, stats.range, f.jetLife, f.jetSize, f.jetColor);
+    // 火柱：有打中就撞上最近的那隻敵人沿著身體翻捲，沒有就往前噴 range 公尺後散開
+    const hand = _v2.set(p.x + Math.sin(yaw) * f.flow.handForward, p.y + f.flow.handHeight, p.z + Math.cos(yaw) * f.flow.handForward);
+    this.flames.cast(hand, yaw, stats.range, nearest ? this._bodyCenter(nearest).setY(hand.y) : null);
     this.vfx?.burst('fireCast', _from.clone().add(_v.set(Math.sin(yaw) * 0.6, 0, Math.cos(yaw) * 0.6)));
     this.fireCooldown = stats.cooldown;
     this.cameraFollow.addTrauma(f.trauma);
@@ -661,6 +672,7 @@ export class PlayerAbilities {
 
   render(alpha, frameDt) {
     this.shots.render(alpha);
+    this.flames.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     // 箭的光之拖尾
     if (this.vfx) {
       for (const s of this.shots.items) {
