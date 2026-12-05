@@ -1265,20 +1265,23 @@ export const config = {
     fanColor: '#e0400a',
     fanCoreColor: '#ff9a30',
     fanIntensity: 0.6,
-    // 火柱（00GameDevs Anime Flame Flow，systems/FlameJetFx.js）：打中就撞上最近的敵人沿身體翻捲，沒打中就往前噴射程那麼遠。
-    // 每個約 2～5 個 draw call；噴 sustain 秒後收尾（之後約 2 秒餘焰與煙）
-    flow: {
-      poolSize: 6, // 同時最多幾道（冷卻最短 0.45 秒 × 噴 0.6 秒＋收尾 2 秒，用完就搶最舊的）
-      poolSizeTouch: 4,
-      color: '#ff761f',
+    // 火焰（00GameDevs Surging Flame Tide，systems/FlameSurgeFx.js）：扇形範圍中間翻起一大團、燒到的敵人身上各冒一團小的
+    surge: {
+      poolSize: 10, // 一團約 2～3 秒才結束；冷卻最短 0.45 秒＋燒到敵人的小火焰
+      poolSizeTouch: 6,
+      color: '#ff823e',
       speed: 1,
-      sustain: 0.6, // 噴久一點火焰才會整團包住敵人
-      hitScale: 1.15, // 打中時再放大（噴嘴往後退，敵人位置不變）
-      hiddenLayers: [4, 5, 11, 14], // 示範道具、圓球上的受熱與焦痕、冷卻後包在圓球上的濃煙
-      handHeight: 1.1, // 噴嘴：玩家前方 handForward 公尺、離地 handHeight
-      handForward: 0.4,
-      minHitDistance: 1.2, // 比這更近的敵人不當成撞擊目標（縮放太小）
-      missAngle: 25, // 沒打中時往旁邊瞄準的角度（避開模組內建的圓球，整組再轉回來）
+      density: 0.875,
+      detail: 1,
+      baseSize: 2, // 模組的 size（2 時沿區域 x 展開約 spreadAtBase 公尺）
+      spreadAtBase: 4.5,
+      centerFraction: 0.5, // 主火焰放在射程的這個比例處
+      minScale: 0.8, // 主火焰依扇形寬度放大，限制在這個範圍
+      maxScale: 1.5,
+      hitScale: 0.45, // 燒到敵人時的小火焰（再乘怪物體型）
+      maxHitSurges: 3, // 每次施放最多幾隻敵人身上冒火
+      centerOffset: [-0.9, 0.5], // 原模組火焰中心相對原點的位置（區域 x、z，scale 1）
+      lift: 0, // 離地高度
     },
   },
 
