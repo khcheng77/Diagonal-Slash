@@ -24,6 +24,7 @@ export class WaterBoltFx {
       fx.group.visible = false;
       fx.group.scale.setScalar(c.scale);
       recolor(fx, c.ramp);
+      for (const id of c.hiddenLayers) fx.setLayerVisible(id, false);
       scene.add(fx.group);
       this.slots.push({ fx, shot: null, serial: -1, last: new THREE.Vector3() });
     }

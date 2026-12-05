@@ -1299,7 +1299,8 @@ export const config = {
       poolSize: 8,
       poolSizeTouch: 4,
       scale: 0.7,
-      castDuration: 0.12, // 射出時的召喚法陣（秒；彈體在這段時間內停在原地）
+      castDuration: 0, // 原檔施法蓄力的時間（彈體停在原地、旁邊出現召喚法陣）：水球已經在身邊繞，直接飛出
+      hiddenLayers: ['L05_DimensionalRiftRings', 'L17_HyperdimArcaneGlyphs'], // 召喚法陣、浮空符文（跟著水球移動時會留在旁邊）
       impactDuration: 0.9, // 命中後水花與水霧（原本 1.55 秒）
       ramp: [
         [0.10, 0.32, 0.6],
