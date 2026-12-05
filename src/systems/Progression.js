@@ -57,16 +57,6 @@ export class Progression {
     };
   }
 
-  /** 斬擊特效（蒼刃連爆）：刀刃數跟著可連砍數、大小跟著等級 */
-  slashFxStats(level = this.level) {
-    const f = config.slashFx;
-    const n = level - 1;
-    return {
-      blades: Math.max(1, Math.round(this.slashStats(level).maxTargets * f.bladesPerTarget)),
-      scale: Math.min(f.scale + f.scalePerLevel * n, f.scaleMax),
-    };
-  }
-
   /** 弓箭：一次射幾支、每支傷害（跟著斬擊傷害成長） */
   bowStats(level = this.level) {
     const b = config.bow;
