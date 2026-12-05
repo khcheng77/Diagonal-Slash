@@ -37,7 +37,8 @@ export class GameLoop {
     if (!this.running) return;
     requestAnimationFrame(this._frame);
 
-    const frameDt = Math.min((now - this.lastTime) / 1000, config.loop.maxFrameTime);
+    // 恢復（start）後第一幀的 rAF 時間戳可能比 start() 時的 performance.now() 早：不讓時間差變成負的
+    const frameDt = Math.max(0, Math.min((now - this.lastTime) / 1000, config.loop.maxFrameTime));
     this.lastTime = now;
     this.accumulator += frameDt;
 

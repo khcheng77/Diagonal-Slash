@@ -739,7 +739,7 @@ export const config = {
     ringActiveOpacity: 0.55, // 玩家在範圍內時
     // 正在回血的人身上的森光治癒特效（00GameDevs Verdant Restoration，每個約 14 個 draw call）：
     // 同時最多幾個（玩家優先），觸控裝置較少；滿血或離開範圍就淡出
-    healFx: { size: 1, speed: 1, maxActive: 4, maxActiveTouch: 2, lift: 0 },
+    healFx: { size: 1, speed: 1, maxActive: 4, maxActiveTouch: 2, lift: 0, fadeTimeout: 1.2 }, // fadeTimeout：淡出最多幾秒（原本約 0.85 秒），超過就強制收起來
     markerColor: '#ffe9a8', // 屋頂上方的十字（不受霧影響，遠遠看得到）
     markerHeight: 12,
     markerSize: 1.1,

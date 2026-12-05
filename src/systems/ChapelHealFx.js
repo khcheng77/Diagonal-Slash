@@ -29,7 +29,7 @@ export class ChapelHealFx {
       fx.group.visible = false;
       fx.group.traverse(noCull);
       scene.add(fx.group);
-      this.slots.push({ fx, target: null });
+      this.slots.push({ fx, target: null, fading: -1 });
     }
   }
 
@@ -43,6 +43,7 @@ export class ChapelHealFx {
       if (s.target && !targets.includes(s.target)) {
         s.fx.stop();
         s.target = null;
+        s.fading = 0;
       }
     }
     // 新開始回血的：找一個空的（已經淡出完的優先，其次正在淡出的）
@@ -54,14 +55,25 @@ export class ChapelHealFx {
       slot.fx.group.visible = true;
       slot.fx.reset();
       slot.pos = t.position;
+      slot.fading = -1;
     }
-    const lift = config.chapel.healFx.lift;
+    const { lift, fadeTimeout } = config.chapel.healFx;
+    // 模組的計時不檢查 dt：負數（恢復遊戲時的第一幀）或非數字會讓它卡住、永遠淡不完
+    const dt = Number.isFinite(frameDt) && frameDt > 0 ? frameDt : 0;
     for (const s of this.slots) {
       if (!s.fx.group.visible) continue;
+      // 保險：淡出開始後 fadeTimeout 秒還沒結束就直接收起來
+      if (!s.target && s.fading >= 0) {
+        s.fading += dt;
+        if (s.fading > fadeTimeout) {
+          s.fx.group.visible = false;
+          continue;
+        }
+      }
       if (s.target) s.pos = s.target.position;
       s.fx.group.position.set(s.pos.x, s.pos.y + lift, s.pos.z);
       s.fx.prepareRender(camera);
-      s.fx.update(frameDt);
+      s.fx.update(dt);
       s.fx.group.traverse(noCull);
       if (!s.target && s.fx.finished) s.fx.group.visible = false;
     }
