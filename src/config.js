@@ -1267,17 +1267,22 @@ export const config = {
     fanIntensity: 0.6,
     // 火焰（00GameDevs Surging Flame Tide，systems/FlameSurgeFx.js）：扇形範圍中間翻起一大團、燒到的敵人身上各冒一團小的
     surge: {
-      poolSize: 10, // 一團約 2～3 秒才結束；冷卻最短 0.45 秒＋燒到敵人的小火焰
-      poolSizeTouch: 6,
+      poolSize: 22, // 一團約 2～3 秒才結束；每次施放 rows 共 5 團（冷卻最短 0.45 秒，用完就搶最舊的）＋燒到敵人的小火焰
+      poolSizeTouch: 12,
       color: '#ff823e',
       speed: 1,
       density: 0.875,
       detail: 1,
       baseSize: 2, // 模組的 size（2 時沿區域 x 展開約 spreadAtBase 公尺）
       spreadAtBase: 4.5,
-      centerFraction: 0.5, // 主火焰放在射程的這個比例處
-      minScale: 0.8, // 主火焰依扇形寬度放大，限制在這個範圍
-      maxScale: 1.5,
+      // 沿攻擊扇形排列：每一排在射程 × fraction 的圓弧上平均分成 count 團
+      rows: [
+        { fraction: 0.38, count: 2 },
+        { fraction: 0.78, count: 3 },
+      ],
+      overlap: 1.25, // 每團的寬度 = 那一段弧長 × overlap（相鄰的稍微重疊，連成一片）
+      minScale: 0.45,
+      maxScale: 1.4,
       hitScale: 0.45, // 燒到敵人時的小火焰（再乘怪物體型）
       maxHitSurges: 3, // 每次施放最多幾隻敵人身上冒火
       centerOffset: [-0.9, 0.5], // 原模組火焰中心相對原點的位置（區域 x、z，scale 1）

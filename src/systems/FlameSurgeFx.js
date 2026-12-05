@@ -7,7 +7,9 @@ const _off = new THREE.Vector3();
 /**
  * 玩家火魔法的火焰：00GameDevs Surging Flame Tide（MIT，src/vendor/flameSurge.js，原封不動）。
  * 一團往上翻捲的扇形火焰（burst，約 2～3 秒自己結束；size 2 時沿區域 x 展開約 4 公尺）。
- * - 施放時一團大的放在扇形範圍中間（射程 × centerFraction），區域 x 轉成垂直於施放方向、依扇形寬度放大
+ * - 施放時沿攻擊的扇形排好幾團（config.fire.surge.rows：每一排在射程 × fraction 的圓弧上、平均分成 count 段），
+ *   每團轉成沿圓弧展開（區域 x＝切線方向）、依那一段的弧長縮放；越外排越晚出現（距離 ÷ flameSpeed，與傷害同步），
+ *   整片火焰就是攻擊範圍的形狀
  * - 燒到敵人時在牠身上再冒一團小的（池子有空的才放，每次施放最多 maxHitSurges 團）
  * 物件池 poolSize（觸控 poolSizeTouch）；主火焰沒空位時搶最舊的。數值在 config.fire.surge。
  */
@@ -24,10 +26,12 @@ export class FlameSurgeFx {
       this.slots.push({ fx, busy: false, age: 0 });
     }
     this._hitBudget = 0;
+    /** 排隊中的火焰（越外排越晚出現） */
+    this._pending = [];
   }
 
   /**
-   * 施放：扇形範圍中間的主火焰
+   * 施放：沿攻擊扇形排好主火焰（越外排越晚出現）
    * @param {THREE.Vector3} origin 玩家位置（腳下）
    * @param {number} yaw 施放方向（0 = +z）
    * @param {number} range 射程（公尺）
@@ -36,13 +40,18 @@ export class FlameSurgeFx {
    */
   cast(origin, yaw, range, arcRad, groundAt) {
     const c = config.fire.surge;
-    const d = range * c.centerFraction;
-    const width = 2 * d * Math.sin(Math.min(arcRad / 2, Math.PI / 2));
-    const scale = THREE.MathUtils.clamp(width / c.spreadAtBase, c.minScale, c.maxScale);
-    const x = origin.x + Math.sin(yaw) * d;
-    const z = origin.z + Math.cos(yaw) * d;
-    const slot = this._take(true);
-    this._play(slot, x, groundAt(x, z), z, yaw, scale);
+    const arc = Math.min(arcRad, Math.PI * 2);
+    for (const row of c.rows) {
+      const r = range * row.fraction;
+      const seg = arc / row.count;
+      const scale = THREE.MathUtils.clamp((r * seg * c.overlap) / c.spreadAtBase, c.minScale, c.maxScale);
+      for (let i = 0; i < row.count; i++) {
+        const a = yaw - arc / 2 + (i + 0.5) * seg;
+        const x = origin.x + Math.sin(a) * r;
+        const z = origin.z + Math.cos(a) * r;
+        this._pending.push({ delay: r / config.fire.flameSpeed, x, y: groundAt(x, z), z, yaw: a, scale });
+      }
+    }
     this._hitBudget = c.maxHitSurges;
   }
 
@@ -78,6 +87,13 @@ export class FlameSurgeFx {
 
   /** 每幀推進；命中停頓時 dt = 0 */
   update(dt) {
+    if (this._pending.length) {
+      for (const p of this._pending) {
+        p.delay -= dt;
+        if (p.delay <= 0) this._play(this._take(true), p.x, p.y, p.z, p.yaw, p.scale);
+      }
+      this._pending = this._pending.filter((p) => p.delay > 0);
+    }
     for (const s of this.slots) {
       if (!s.busy) continue;
       s.age += dt;
@@ -91,6 +107,7 @@ export class FlameSurgeFx {
 
   /** 遊戲重置：全部收起來 */
   clear() {
+    this._pending.length = 0;
     for (const s of this.slots) {
       s.busy = false;
       s.fx.group.visible = false;
