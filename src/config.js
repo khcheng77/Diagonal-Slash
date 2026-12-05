@@ -1152,25 +1152,12 @@ export const config = {
       emberColor: '#ff8a20',
     },
     fireGlow: { size: 0.95, color: '#c2500f', flicker: 0.3 },
-    // 神官：大量治療時從神官連到每個人的光束、被治療者腳下升起的光柱與往上飄的光點；
+    // 神官：大量治療時從神官連到每個人的光束（被治療者腳下的法陣見 healSigil）；
     // 持續回血時身邊偶爾冒出的綠色光點
     healBeam: { life: 0.7, beamWidth: 0.5, beamColor: '#6dff9a', beamCoreColor: '#e8ffe0', intensity: 1.0 },
-    healBurst: {
-      life: 1.0,
-      flashSize: 1.0,
-      flashColor: '#57d97a',
-      pillar: 2.8,
-      pillarWidth: 0.9,
-      pillarColor: '#a8ffc4',
-      intensity: 0.9,
-      embers: 16,
-      emberSpread: 0.8,
-      emberSpeed: 1.0,
-      emberLife: 1.1,
-      emberSize: 0.1,
-      emberColor: '#e2ffb8',
-      emberGravity: -0.8, // 往上飄
-    },
+    // 療光法陣（00GameDevs Healing Sigil）：大量治療時每個被治療者腳下一個，跟著人走；
+    // holdTime 秒後開始收尾（約 1 秒淡出）。poolSize＝同時最多幾個（玩家＋同伴），每個 3 個 draw call
+    healSigil: { poolSize: 6, size: 1.2, color: '#86e9b2', density: 0.5, speed: 1, detail: 1, holdTime: 1.6, lift: 0.03 },
     healMote: { spread: 0.7, speed: 0.6, life: 1.0, size: 0.08, color: '#8cff9e', gravity: -0.6, perSecond: 2.5 },
     // 火球爆炸：大閃光、地上擴散的衝擊環、往外飛的火星（大小乘上爆炸半徑）
     // 光箭：落下的白金色光帶、頭部光暈、落地的閃光＋衝擊環＋光點；施放時地上的落點光圈

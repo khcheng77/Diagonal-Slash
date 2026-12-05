@@ -39,6 +39,8 @@ export class CompanionSystem {
     /** @type {(ax:number, az:number, bx:number, bz:number, who:string) => boolean} 村莊的牆是否擋住（Game 注入） */
     /** @type {import('./ShotEffects.js').ShotEffects | null} 火球特效（Game 注入） */
     this.vfx = null;
+    /** @type {import('./HealSigilFx.js').HealSigilFx | null} 神官大量治療的地面法陣（Game 注入） */
+    this.sigils = null;
     this.wallBlocks = NEVER;
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** 動畫模型（characterAssets）；沒有就用方塊模型 */
@@ -381,14 +383,11 @@ export class CompanionSystem {
         m.triggerAttack();
         this._playHealRing();
         this.sfx.play('heal');
-        // 特效：神官連到每個人的治療光束、每個人腳下的光柱與往上飄的光點
-        if (this.vfx) {
-          const from = m.position.clone().setY(m.position.y + 1.7);
-          for (const t of targets) {
-            const at = t.position.clone();
-            if (t !== m) this.vfx.burst('healBeam', from, 1, at.clone().setY(at.y + 1.1));
-            this.vfx.burst('healBurst', at.setY(at.y + 0.1));
-          }
+        // 特效：神官連到每個人的治療光束、每個人腳下的療光法陣（HealSigilFx）
+        const from = m.position.clone().setY(m.position.y + 1.7);
+        for (const t of targets) {
+          if (this.vfx && t !== m) this.vfx.burst('healBeam', from, 1, t.position.clone().setY(t.position.y + 1.1));
+          this.sigils?.play(t);
         }
       }
     }

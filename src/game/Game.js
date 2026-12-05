@@ -47,6 +47,7 @@ import { FoodSystem } from '../systems/FoodSystem.js';
 import { PlayerAbilities } from '../systems/PlayerAbilities.js';
 import { ActionButtons } from '../ui/ActionButtons.js';
 import { ShotEffects } from '../systems/ShotEffects.js';
+import { HealSigilFx } from '../systems/HealSigilFx.js';
 import { ArcherSquads } from './ArcherSquads.js';
 import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
@@ -212,6 +213,8 @@ export class Game {
     this.abilities.onWallToppled = (seg) => this.onWallCut(seg);
     this.abilities.onBuildingToppled = (group) => this.onBuildingCut(group);
     this.companions.vfx = this.vfx;
+    this.healSigils = new HealSigilFx(this.scene); // 神官大量治療的地面法陣
+    this.companions.sigils = this.healSigils;
     this.abilities.attackBlocked = (ax, az, bx, bz) => this.walls.blocks(ax, az, bx, bz, 'attack');
     // 觸控：只有按在搖桿周圍才是移動，其他地方都能斬擊／輕點
     this.slashInput.isReserved = (x, y) => this.input.joystick.inZone(x, y);
@@ -594,8 +597,10 @@ export class Game {
     buildingWarm.forEach((o) => this.scene.add(o));
     const telegraph = this.spawner.telegraph;
     telegraph.visible = true;
+    this.healSigils.beginWarmup(this.player.position);
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
+    this.healSigils.endWarmup();
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {
       this.scene.remove(o);
@@ -930,6 +935,7 @@ export class Game {
     this.abilities.render(alpha, frameDt);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.vfx.update(frameDt);
+    this.healSigils.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
     this.quests.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.portals.render(frameDt);
