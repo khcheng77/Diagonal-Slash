@@ -78,7 +78,7 @@ export class FlameSurgeFx {
     slot.age = 0;
     slot.fx.reset();
     g.visible = true;
-    g.scale.setScalar(scale);
+    g.scale.set(scale, scale * c.heightFactor, scale);
     g.rotation.set(0, yaw, 0); // 區域 +z → 施放方向，火焰沿區域 x（左右）展開
     // 原模組的火焰中心不在原點：往回挪，讓火焰的中心對到 (x, z)
     _off.set(c.centerOffset[0], 0, c.centerOffset[1]).multiplyScalar(scale).applyEuler(g.rotation);

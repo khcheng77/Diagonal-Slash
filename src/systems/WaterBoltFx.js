@@ -26,7 +26,7 @@ export class WaterBoltFx {
       const fx = new HyperdimensionalSoulFireballVFX({ seed: 20261121 + i * 7919, quality: touch ? 'medium' : 'high' });
       fx.group.visible = false;
       fx.group.scale.setScalar(c.scale);
-      recolorShaders(fx.group, c.ramp);
+      recolorShaders(fx.group, c.ramp, { darkFloor: c.darkFloor });
       for (const id of c.hiddenLayers) fx.setLayerVisible(id, false);
       scene.add(fx.group);
       this.slots.push({ fx, shot: null, serial: -1, last: new THREE.Vector3(), dir0: new THREE.Vector3(), aim: new THREE.Quaternion() });

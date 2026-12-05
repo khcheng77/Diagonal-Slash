@@ -1277,12 +1277,13 @@ export const config = {
       spreadAtBase: 4.5,
       // 沿攻擊扇形排列：每一排在射程 × fraction 的圓弧上平均分成 count 團
       rows: [
-        { fraction: 0.38, count: 2 },
-        { fraction: 0.78, count: 3 },
+        { fraction: 0.35, count: 2 },
+        { fraction: 0.72, count: 4 },
       ],
-      overlap: 1.25, // 每團的寬度 = 那一段弧長 × overlap（相鄰的稍微重疊，連成一片）
-      minScale: 0.45,
-      maxScale: 1.4,
+      overlap: 1.05, // 每團的寬度 = 那一段弧長 × overlap（相鄰的稍微重疊，連成一片）
+      minScale: 0.35,
+      maxScale: 0.9,
+      heightFactor: 0.55, // 高度再乘這個比例（壓扁，不擋住後面的敵人）
       hitScale: 0.45, // 燒到敵人時的小火焰（再乘怪物體型）
       maxHitSurges: 3, // 每次施放最多幾隻敵人身上冒火
       centerOffset: [-0.9, 0.5], // 原模組火焰中心相對原點的位置（區域 x、z，scale 1）
@@ -1322,6 +1323,7 @@ export const config = {
       castDuration: 0, // 原檔施法蓄力的時間（彈體停在原地、旁邊出現召喚法陣）：水球已經在身邊繞，直接飛出
       hiddenLayers: ['L05_DimensionalRiftRings', 'L17_HyperdimArcaneGlyphs'], // 召喚法陣、浮空符文（跟著水球移動時會留在旁邊）
       impactDuration: 0.9, // 命中後水花與水霧（原本 1.55 秒）
+      darkFloor: 0.3, // 一般混色的部分（拖在後面的煙帶、暗色外殼）最低亮度：原本是黑的，換成色階裡的藍色
       turnRate: 14, // 追蹤轉彎時特效轉向的速度（每秒；越大越貼緊水球的方向）
       ramp: [
         [0.10, 0.32, 0.6],
