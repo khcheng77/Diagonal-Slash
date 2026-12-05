@@ -1256,11 +1256,13 @@ export const config = {
     // 火柱（00GameDevs Anime Flame Flow，systems/FlameJetFx.js）：打中就撞上最近的敵人沿身體翻捲，沒打中就往前噴射程那麼遠。
     // 每個約 2～5 個 draw call；噴 sustain 秒後收尾（之後約 2 秒餘焰與煙）
     flow: {
-      poolSize: 6, // 同時最多幾道（冷卻最短 0.45 秒 × 收尾 2 秒）
+      poolSize: 6, // 同時最多幾道（冷卻最短 0.45 秒 × 噴 0.6 秒＋收尾 2 秒，用完就搶最舊的）
       poolSizeTouch: 4,
       color: '#ff761f',
       speed: 1,
-      sustain: 0.35,
+      sustain: 0.6, // 噴久一點火焰才會整團包住敵人
+      hitScale: 1.15, // 打中時再放大（噴嘴往後退，敵人位置不變）
+      hiddenLayers: [4, 5, 11, 14], // 示範道具、圓球上的受熱與焦痕、冷卻後包在圓球上的濃煙
       handHeight: 1.1, // 噴嘴：玩家前方 handForward 公尺、離地 handHeight
       handForward: 0.4,
       minHitDistance: 1.2, // 比這更近的敵人不當成撞擊目標（縮放太小）

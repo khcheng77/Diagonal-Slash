@@ -7,16 +7,16 @@ import { config } from '../config.js';
 const NOZZLE = new THREE.Vector3(-3.6, 1.65, 0);
 const SPHERE_DIST = 4.25;
 const MISS_LENGTH = 10;
-const PROP_LAYER = 4; // 示範用的圓球與方塊
 
 const _v = new THREE.Vector3();
+const _from = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 
 /**
  * 玩家火魔法的火焰：00GameDevs Anime Flame Flow（MIT，src/vendor/animeFlameFlow.js，原封不動）。
  * 物件池 config.fire.flow.poolSize（觸控 poolSizeTouch），每次施放取一個（用完就搶最舊的）。
- * - 打中敵人：把模組內建的（隱藏的）圓球對到那隻敵人身上，火焰撞上去沿著身體翻捲
+ * - 打中敵人：把模組內建的（隱藏的）圓球對到那隻敵人身上，火焰撞上去沿著身體翻捲、整團包住（放大 hitScale 倍）
  * - 沒打中：往旁邊 missAngle 度瞄準避開圓球，再把整組轉回來，讓火柱往點的方向噴 range 公尺後散開
  * 噴 sustain 秒後 stop()，之後約 2 秒的餘焰與煙。
  * 原模組的全畫面光暈後處理（fx.render）對手機太重，不使用。
@@ -28,7 +28,8 @@ export class FlameJetFx {
     this.slots = [];
     for (let i = 0; i < (touch ? c.poolSizeTouch : c.poolSize); i++) {
       const fx = createFlameFlow({ color: c.color, speed: c.speed });
-      fx.setLayerVisible(PROP_LAYER, false);
+      // 藏起來的圖層：示範用的圓球與方塊、圓球上的受熱與焦痕、冷卻後包在圓球上的濃煙（看起來像一顆灰色石頭）
+      for (const layer of c.hiddenLayers) fx.setLayerVisible(layer, false);
       fx.stop();
       fx.update(10); // 先收掉（finished），用到才 reset()
       fx.group.visible = false;
@@ -58,8 +59,11 @@ export class FlameJetFx {
       dx = target.x - from.x;
       dz = target.z - from.z;
       const d = Math.max(c.minHitDistance, Math.hypot(dx, dz));
-      scale = d / SPHERE_DIST;
+      // 放大 hitScale 倍：圓球（敵人）不動，噴嘴往後退，火柱與包住敵人的火焰都跟著變大
+      scale = (d * c.hitScale) / SPHERE_DIST;
       theta = Math.atan2(-dz, dx); // 區域 +x 轉到 (dx, dz)
+      const back = d * (c.hitScale - 1);
+      from = _from.set(from.x - (dx / d) * back, from.y, from.z - (dz / d) * back);
     } else {
       scale = range / MISS_LENGTH;
       theta = Math.atan2(-dz, dx) + THREE.MathUtils.degToRad(c.missAngle);
