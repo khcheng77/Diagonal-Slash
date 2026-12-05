@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HyperdimensionalSoulFireballVFX } from '../vendor/flameMagicBolt.js';
 import { config } from '../config.js';
+import { recolorShaders } from '../utils/recolorShaders.js';
 
 const _v = new THREE.Vector3();
 const _cam = new THREE.Vector3();
@@ -23,7 +24,7 @@ export class WaterBoltFx {
       const fx = new HyperdimensionalSoulFireballVFX({ seed: 20261121 + i * 7919, quality: touch ? 'medium' : 'high' });
       fx.group.visible = false;
       fx.group.scale.setScalar(c.scale);
-      recolor(fx, c.ramp);
+      recolorShaders(fx.group, c.ramp);
       for (const id of c.hiddenLayers) fx.setLayerVisible(id, false);
       scene.add(fx.group);
       this.slots.push({ fx, shot: null, serial: -1, last: new THREE.Vector3() });
@@ -101,29 +102,4 @@ export class WaterBoltFx {
     }
     fx.cancel();
   }
-}
-
-/** 把模組每個 shader 的最終顏色依亮度換成水的色階（保留亮度與透明度） */
-function recolor(fx, ramp) {
-  const [deep, mid, bright, white] = ramp;
-  const v = (c) => `vec3(${c.map((x) => x.toFixed(3)).join(', ')})`;
-  const patch = `
-  {
-    vec3 srcCol = gl_FragColor.rgb;
-    float lum = dot(srcCol, vec3(0.30, 0.55, 0.15));
-    vec3 water = mix(${v(deep)}, ${v(mid)}, smoothstep(0.0, 0.35, lum));
-    water = mix(water, ${v(bright)}, smoothstep(0.35, 0.80, lum));
-    water = mix(water, ${v(white)}, smoothstep(0.80, 1.30, lum));
-    gl_FragColor.rgb = water * max(lum, 0.0) / max(dot(water, vec3(0.30, 0.55, 0.15)), 1e-3);
-  }
-}`;
-  const seen = new Set();
-  fx.group.traverse((o) => {
-    const m = o.material;
-    if (!m || seen.has(m) || !m.isShaderMaterial) return;
-    seen.add(m);
-    const i = m.fragmentShader.lastIndexOf('}');
-    m.fragmentShader = m.fragmentShader.slice(0, i) + patch + m.fragmentShader.slice(i + 1);
-    m.needsUpdate = true;
-  });
 }

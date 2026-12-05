@@ -606,6 +606,7 @@ export class Game {
     this.chapels.healFx.endWarmup();
     this.abilities.flames.endWarmup();
     this.abilities.waterBolts.prewarm(this.renderer, this.camera, this.player.position); // 水魔法的水彈（各階段）
+    this.abilities.rain.bolts.prewarm(this.renderer, this.camera, this.scene, this.player.position); // 光箭（飛行與爆開）
     this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {

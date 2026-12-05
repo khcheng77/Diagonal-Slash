@@ -57,6 +57,7 @@ export class PlayerAbilities {
     this._waterHeld = false; // 這一幀有沒有按住畫面（水魔法）
     this.rage = 0;
     this.rain = new LightRain({
+      scene,
       monsters: () => this.spawner.monsters,
       hit: (m, damage, from, normal) => {
         this.addRage(Math.min(damage, Math.max(m.hp, 0)));
@@ -697,7 +698,7 @@ export class PlayerAbilities {
     }
     this.lightning.update(frameDt);
     this.rain.vfx = this.vfx;
-    this.rain.render(alpha);
+    this.rain.render(alpha, animDt);
     // 斬擊範圍光圈：選斬擊、有手指／滑鼠在斬擊時淡入
     const want = this.mode === 'slash' && this.slashInput.active.size > 0 ? config.slash.reachRingOpacity : 0;
     this._ringAlpha += (want - this._ringAlpha) * Math.min(1, frameDt * 10);

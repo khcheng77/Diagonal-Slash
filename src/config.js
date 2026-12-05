@@ -1102,6 +1102,18 @@ export const config = {
       spreadTime: 0.55, // 所有光箭在這段時間內陸續落下
       markLife: 0.9, // 地上的落點光圈顯示多久
       trauma: 0.08, // 每支落地的畫面震動
+      // 落下中的光箭外觀：00GameDevs Plasma Dart（systems/LightBoltFx.js），池子用完的照舊畫光帶
+      // 每支飛行約 4 個 draw call、爆開約 7 個；ramp：暗 → 中 → 亮 → 最亮（線性 RGB，依亮度換色）
+      bolt: {
+        poolSize: 14,
+        poolSizeTouch: 6,
+        size: 1,
+        speed: 1,
+        detail: 2,
+        density: 1,
+        color: '#ffd870',
+        ramp: [[0.45, 0.2, 0.02], [1.0, 0.58, 0.12], [1.15, 0.92, 0.42], [1.25, 1.2, 1.05]],
+      },
     },
     lightning: {
       life: 0.32, // 每道閃電顯示多久（秒）
