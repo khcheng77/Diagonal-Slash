@@ -1333,7 +1333,26 @@ export const config = {
     },
   },
 
+  // 斬擊特效：00GameDevs 的「蒼刃連爆」（src/vendor/energyBladeSlash.js，MIT；systems/BladeSlashFx.js）
+  // 一筆有效斬擊揮出 launchPx 後，沿著筆劃在地面上的方向射出一串能量刀刃（只是外觀，傷害仍由螢幕空間判定）
+  slashFx: {
+    duration: 0.85, // 整段演出秒數（原版 2.4 秒；刀刃在前 58% 內射完，之後是爆裂與餘燼）
+    launchPx: 40, // 有效揮動多少 CSS px 後射出（太短的筆劃在放開時射出）
+    travelFactor: 1.6, // 飛行距離 = 斬擊範圍 reach × 此值
+    scale: 0.32, // 特效大小（原版約 1 = 20 公尺的大招）
+    scalePerLevel: 0.012,
+    scaleMax: 0.6,
+    bladesPerTarget: 1, // 刀刃數 = 可連砍數 × 此值
+    maxBladesTouch: 6, // 觸控裝置上一次最多幾把刀刃
+    maxActive: 3, // 同時存在的特效數（物件池；用完就重播最舊的）
+    maxActiveTouch: 2,
+    quality: 'medium', // 原模組的品質分級：'high' | 'medium' | 'low'（粒子數量）
+    qualityTouch: 'low',
+  },
+
   trail: {
+    guideOnly: true, // 刀光改成細的導引線（主要的斬擊特效是 slashFx）；false = 原本的發光刀光
+    guideAlpha: 0.45,
     fadeTime: 0.3, // 刀光淡出時間（秒）
     coreWidth: 5, // CSS px
     glowWidth: 18,

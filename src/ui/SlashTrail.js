@@ -75,6 +75,15 @@ export class SlashTrail {
           ctx.globalAlpha = 1;
           continue;
         }
+        if (cfg.guideOnly) {
+          // 只畫細的導引線：讓玩家看得到自己劃在哪裡，發光的部分交給 3D 斬擊特效（BladeSlashFx）
+          ctx.strokeStyle = cfg.coreColor;
+          ctx.globalAlpha = cfg.guideAlpha * life;
+          ctx.lineWidth = Math.max(cfg.coreWidth * 0.6 * life, 0.5);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          continue;
+        }
         ctx.strokeStyle = `rgba(${glow}, ${cfg.glowAlpha * life})`;
         ctx.lineWidth = cfg.glowWidth * widthScale * life;
         ctx.stroke();

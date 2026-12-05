@@ -57,6 +57,7 @@ export class CombatSystem {
     this.onTreeCut = onTreeCut; // (entry, plane, matrix) => void
     this._trees = null; // 這一幀的樹木候選（有斬擊時才計算）
     this.onSwing = onSwing; // () => void：一筆劃第一次有效揮動
+    this.onSlashFx = null; // (x0, y0, x1, y1) => void：射出斬擊特效（Game 注入）
     this.onDeflect = onDeflect; // (pos) => void：斬落箭矢
     this.onHit = onHit; // (killed: boolean, monster) => void
     this.onKill = onKill; // (monster) => void
@@ -91,12 +92,15 @@ export class CombatSystem {
 
     for (const seg of segments) {
       if (seg.ended) {
+        const done = this.strokes.get(seg.strokeId);
+        // 很短的有效斬擊：放開時才射出斬擊特效
+        if (done?.swung && !done.launched) this.onSlashFx?.(done.sx, done.sy, done.ex, done.ey);
         this.strokes.delete(seg.strokeId);
         continue;
       }
       let stroke = this.strokes.get(seg.strokeId);
       if (!stroke) {
-        stroke = { length: 0, targets: 0, trees: 0, walls: 0, hit: new Set(), warned: false, swung: false };
+        stroke = { length: 0, valid: 0, targets: 0, trees: 0, walls: 0, hit: new Set(), warned: false, swung: false, launched: false };
         this.strokes.set(seg.strokeId, stroke);
       }
       if (stroke.length >= stats.maxLength || seg.speed < stats.minSpeed) {
@@ -107,7 +111,17 @@ export class CombatSystem {
       stroke.length += seg.length;
       if (!stroke.swung) {
         stroke.swung = true;
+        stroke.sx = seg.x0;
+        stroke.sy = seg.y0;
         this.onSwing?.();
+      }
+      // 斬擊特效：有效揮動 launchPx 之後沿筆劃方向射出（一筆劃一次）
+      stroke.valid += seg.length;
+      stroke.ex = seg.x1;
+      stroke.ey = seg.y1;
+      if (!stroke.launched && stroke.valid >= config.slashFx.launchPx) {
+        stroke.launched = true;
+        this.onSlashFx?.(stroke.sx, stroke.sy, stroke.ex, stroke.ey);
       }
 
       this._slashProjectiles(seg, stats.reach);
