@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { addLandmarkSign } from './LandmarkSigns.js';
+import { ChapelHealFx } from './ChapelHealFx.js';
 
 const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -15,6 +16,7 @@ const LOCAL_CENTER_Z = -2.1;
 /**
  * 教堂：建築本身由建築系統產生（不可破壞），這裡負責
  * - 回血：玩家與同伴站在教堂周邊（中心 healRadius 內）每秒回血；怪物照樣可以攻擊
+ * - 正在回血的人身上的森光治癒特效（ChapelHealFx）
  * - 地面上的回血範圍光圈（全部教堂共用一個 InstancedMesh），玩家在範圍內時變亮
  * - 屋頂上方旋轉的十字（共用一個 InstancedMesh，不受霧影響，遠遠看得到）＋門口上方的招牌（LandmarkSigns）
  * - 最近的教堂（給指引箭頭與小地圖）
@@ -32,6 +34,8 @@ export class ChapelSystem {
     });
     this.playerInside = null; // 玩家所在的教堂範圍（或 null）
     this.healing = false; // 這一步玩家有沒有被回血
+    this.healTargets = []; // 這一步正在被回血的人（玩家在前面，給特效用）
+    this.healFx = new ChapelHealFx(scene);
 
     // 回血範圍光圈
     const ringGeo = new THREE.RingGeometry(c.healRadius - 0.35, c.healRadius, 48);
@@ -80,12 +84,17 @@ export class ChapelSystem {
     const c = config.chapel;
     this.playerInside = player.dead ? null : this._zoneAt(player.position);
     this.healing = false;
+    this.healTargets.length = 0;
     if (this.playerInside && player.hp < player.maxHp) {
       player.hp = Math.min(player.maxHp, player.hp + c.healPerSecond * dt);
       this.healing = true;
+      this.healTargets.push(player);
     }
     for (const m of companions) {
-      if (m.hp < m.maxHp && this._zoneAt(m.position)) m.hp = Math.min(m.maxHp, m.hp + c.companionHealPerSecond * dt);
+      if (m.hp < m.maxHp && this._zoneAt(m.position)) {
+        m.hp = Math.min(m.maxHp, m.hp + c.companionHealPerSecond * dt);
+        this.healTargets.push(m);
+      }
     }
   }
 
@@ -101,9 +110,10 @@ export class ChapelSystem {
     return best;
   }
 
-  render(frameDt) {
+  render(frameDt, camera) {
     const c = config.chapel;
     this._time += frameDt;
+    this.healFx.render(frameDt, this.healTargets, camera);
     // 玩家在範圍內時光圈變亮（並隨時間微微呼吸）
     const target = this.playerInside ? c.ringActiveOpacity * (0.85 + 0.15 * Math.sin(this._time * 4)) : c.ringOpacity;
     this.ringMat.opacity += (target - this.ringMat.opacity) * Math.min(1, frameDt * 6);

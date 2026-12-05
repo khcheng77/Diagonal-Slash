@@ -102,5 +102,6 @@ npm run dev
 - 背景音樂：〈Steel Against the Sky〉、Boss 戰〈Crown of Broken Blades〉（使用者提供）。
 - 松樹、木圍欄、石頭：[00GameDevs](https://00gamedevs.com/zh-TW/) 的程序化模型（Pine tree、Wooden fence、Angular rock；MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/` 各檔案開頭；Three.js 為 MIT）。遊戲版加了精簡細節的選項。
 - 巫師的熾焰火球：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Blazing Fireball」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/fireball.js` 開頭）。
+- 教堂回血的森光治癒：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Verdant Restoration」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/verdantRestoration.js` 開頭）。
 - 神官治療的療光法陣：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Healing Sigil」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/healingField.js` 開頭）。
 - 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon；區域魔王：骷髏督軍＝Orc_Skull、霜角魔＝BlueDemon、蕈菇王＝MushroomKing。

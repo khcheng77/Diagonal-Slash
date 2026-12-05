@@ -598,9 +598,11 @@ export class Game {
     const telegraph = this.spawner.telegraph;
     telegraph.visible = true;
     this.healSigils.beginWarmup(this.player.position);
+    this.chapels.healFx.beginWarmup(this.player.position, this.camera);
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
     this.healSigils.endWarmup();
+    this.chapels.healFx.endWarmup();
     this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {
@@ -941,7 +943,7 @@ export class Game {
     this.quests.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.portals.render(frameDt);
     this.fireworks.render(frameDt);
-    this.chapels.render(frameDt);
+    this.chapels.render(this.hitStop.remaining > 0 ? 0 : frameDt, this.camera);
     this.guild.render(frameDt);
     this.waterways.update(frameDt);
     this.walls.update(frameDt, [this.player, ...this.companions.alive]); // 開關城門
