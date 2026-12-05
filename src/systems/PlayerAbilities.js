@@ -6,6 +6,7 @@ import { PlayerShots } from './PlayerShots.js';
 import { LightningEffects } from './LightningEffects.js';
 import { LightRain } from './LightRain.js';
 import { FlameJetFx } from './FlameJetFx.js';
+import { WaterBoltFx } from './WaterBoltFx.js';
 
 const _corner = new THREE.Vector3();
 const _from = new THREE.Vector3();
@@ -38,6 +39,7 @@ export class PlayerAbilities {
     this.shots = new PlayerShots(scene);
     this.lightning = new LightningEffects(scene, camera);
     this.flames = new FlameJetFx(scene); // 火魔法的火柱（00GameDevs Anime Flame Flow）
+    this.waterBolts = new WaterBoltFx(scene); // 水魔法射出的水彈（00GameDevs Flame Magic Bolt，改成水的顏色）
     /** @type {import('./ShotEffects.js').ShotEffects | null} 箭的特效（Game 注入） */
     this.vfx = null;
     /** @type {(ax:number, az:number, bx:number, bz:number) => boolean} 攻擊是否被牆擋住（Game 注入） */
@@ -572,7 +574,8 @@ export class PlayerAbilities {
     const orb = this.orbs.shift();
     const from = this._orbPos(orb, p, new THREE.Vector3());
     const to = this._bodyCenter(target);
-    this.shots.fire('water', from, to.sub(from), target, stats.damage);
+    const shot = this.shots.fire('water', from, to.sub(from), target, stats.damage);
+    if (shot) this.waterBolts.attach(shot); // 池子滿了就用原本的水球外觀
     this._waterFireTimer = w.fireInterval;
     this._face(target);
     this.sfx.play('splash');
@@ -659,7 +662,7 @@ export class PlayerAbilities {
     this.rain.fixedUpdate(dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
       if (shot.kind === 'arrow') this.vfx?.burst('arrowHit', shot.pos); // 命中火花
-      if (shot.kind === 'water') this.vfx?.burst('waterHit', shot.pos); // 命中水花
+      if (shot.kind === 'water' && !shot.fx) this.vfx?.burst('waterHit', shot.pos); // 命中水花（水彈特效自己會爆開）
       // 命中：傷害、切片、經驗金幣都走 combat.damageMonster；箭與魔彈都會累積怒氣
       this.addRage(Math.min(shot.damage, Math.max(m.hp, 0)));
       _n.copy(shot.vel).setY(0);
@@ -672,12 +675,14 @@ export class PlayerAbilities {
 
   render(alpha, frameDt) {
     this.shots.render(alpha);
-    this.flames.update(this.hitStop.remaining > 0 ? 0 : frameDt);
+    const animDt = this.hitStop.remaining > 0 ? 0 : frameDt;
+    this.flames.update(animDt);
+    this.waterBolts.render(animDt, this.camera, (s, out) => out.lerpVectors(s.prev, s.pos, alpha));
     // 箭的光之拖尾
     if (this.vfx) {
       for (const s of this.shots.items) {
         if (s.alive && s.kind === 'arrow') this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'arrowTrail');
-        if (s.alive && s.kind === 'water') this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'waterTrail');
+        if (s.alive && s.kind === 'water' && !s.fx) this.vfx.trail(s, _v.lerpVectors(s.prev, s.pos, alpha), 'waterTrail');
       }
       // 繞圈中的水球：水藍色拖尾＋光暈（外層藍、中心亮）
       const w = config.water;
@@ -724,6 +729,7 @@ export class PlayerAbilities {
   /** 換新遊戲／倒下時清空 */
   reset() {
     this.shots.items.forEach((it) => (it.alive = false));
+    this.waterBolts.clear();
     this._burst = null;
     this.rain.reset();
     this._fireHits.length = 0;

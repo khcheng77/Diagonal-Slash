@@ -21,6 +21,7 @@ const POOL = 48;
  */
 export class PlayerShots {
   constructor(scene) {
+    this._serial = 0;
     this.items = Array.from({ length: POOL }, () => ({
       alive: false,
       kind: 'arrow',
@@ -84,6 +85,8 @@ export class PlayerShots {
     const c = { arrow: config.bow, magic: config.magic, water: config.water }[kind];
     it.alive = true;
     it.kind = kind;
+    it.serial = ++this._serial; // 物件會重複使用：外部特效用它判斷是不是同一顆
+    it.fx = false; // 有外部特效（WaterBoltFx）時不畫內建的水球
     it.pos.copy(from);
     it.prev.copy(from);
     it.vel.copy(dir).normalize().multiplyScalar(c.speed);
@@ -154,6 +157,7 @@ export class PlayerShots {
         this.arrows.setMatrixAt(i, _m.compose(_p, _q, _s.set(1, 1, 1)));
         a++;
       } else if (it.kind === 'water') {
+        if (it.fx) continue;
         const wob = 1 + Math.sin(it.age * 24) * 0.12;
         this.waterOrbs.setMatrixAt(i, _m.compose(_p, _q.identity(), _s.setScalar(wob)));
         w++;

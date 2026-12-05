@@ -102,6 +102,7 @@ npm run dev
 - 背景音樂：〈Steel Against the Sky〉、Boss 戰〈Crown of Broken Blades〉（使用者提供）。
 - 松樹、木圍欄、石頭：[00GameDevs](https://00gamedevs.com/zh-TW/) 的程序化模型（Pine tree、Wooden fence、Angular rock；MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/` 各檔案開頭；Three.js 為 MIT）。遊戲版加了精簡細節的選項。
 - 巫師的熾焰火球：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Blazing Fireball」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/fireball.js` 開頭）。
+- 水魔法的水彈：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Flame Magic Bolt」改成水的顏色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/flameMagicBolt.js` 開頭）。
 - 火魔法的烈焰繞流：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Anime Flame Flow」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/animeFlameFlow.js` 開頭）。
 - 教堂回血的森光治癒：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Verdant Restoration」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/verdantRestoration.js` 開頭）。
 - 神官治療的療光法陣：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Healing Sigil」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/healingField.js` 開頭）。

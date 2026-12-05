@@ -1293,6 +1293,21 @@ export const config = {
     glowColor: '#1aa8ff',
     glowSize: 0.45,
     glowDimCount: 5, // 超過這麼多顆時每顆的光暈依 √(glowDimCount ÷ 顆數) 調暗
+    // 射出的水球外觀：00GameDevs Flame Magic Bolt（systems/WaterBoltFx.js），顏色依亮度換成 ramp（線性 RGB：深 → 湛藍 → 青 → 白）。
+    // 每顆約 11～13 個 draw call：同時最多 poolSize 顆（觸控 poolSizeTouch），其他的用上面原本的水球外觀
+    bolt: {
+      poolSize: 8,
+      poolSizeTouch: 4,
+      scale: 0.7,
+      castDuration: 0.12, // 射出時的召喚法陣（秒；彈體在這段時間內停在原地）
+      impactDuration: 0.9, // 命中後水花與水霧（原本 1.55 秒）
+      ramp: [
+        [0.10, 0.32, 0.6],
+        [0.06, 0.5, 1.0],
+        [0.3, 0.88, 1.15],
+        [0.95, 1.12, 1.25],
+      ],
+    },
   },
 
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
