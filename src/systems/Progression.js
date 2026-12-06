@@ -46,25 +46,25 @@ export class Progression {
   slashStats(level = this.level) {
     const s = config.slash;
     const g = config.slashGrowth;
-    const n = level - 1;
+    const t = growth(level, g.fullLevel); // 0（Lv1）..1（fullLevel 起）
     return {
-      maxLength: Math.min(s.maxLength + g.lengthPerLevel * n, g.lengthMax),
-      padding: Math.min(s.hitPadding + g.paddingPerLevel * n, g.paddingMax),
-      damage: s.damage + g.damagePerLevel * n,
-      maxTargets: Math.min(s.maxTargets + Math.floor(n / g.targetsEveryLevels), g.targetsMax),
+      maxLength: s.maxLength + (g.lengthMax - s.maxLength) * t,
+      padding: s.hitPadding + (g.paddingMax - s.hitPadding) * t,
+      damage: s.damage + g.damagePerLevel * (level - 1),
+      maxTargets: s.maxTargets + Math.floor((g.targetsMax - s.maxTargets) * t + 1e-9),
       minSpeed: s.minSpeed,
-      reach: Math.min(s.reach + g.reachPerLevel * n, g.reachMax), // 斬擊範圍（公尺）
+      reach: s.reach + (g.reachMax - s.reach) * t, // 斬擊範圍（公尺）
     };
   }
 
-  /** 弓箭：一次射幾支、每支傷害（跟著斬擊傷害成長） */
+  /** 弓箭：一次射幾支、每支傷害（跟著斬擊傷害成長）、冷卻；連發數與冷卻在 fullLevel 到頂 */
   bowStats(level = this.level) {
     const b = config.bow;
-    const n = level - 1;
+    const t = growth(level, b.fullLevel);
     return {
-      arrows: Math.min(b.arrows + Math.floor(n / b.arrowsEveryLevels), b.arrowsMax),
+      arrows: b.arrows + Math.floor((b.arrowsMax - b.arrows) * t + 1e-9),
       damage: this.slashStats(level).damage * b.damageRatio,
-      cooldown: Math.max(b.cooldownMin, b.cooldown - b.cooldownPerLevel * n), // 等級越高越快
+      cooldown: b.cooldown - (b.cooldown - b.cooldownMin) * t, // 等級越高越快
       range: b.range,
     };
   }
@@ -176,4 +176,9 @@ export class Progression {
       eliteChance: level < e.minLevel ? 0 : Math.min(e.chancePerLevel * (level - e.minLevel + 1), e.chanceMax),
     };
   }
+}
+
+/** 等級成長的比例：Lv1 = 0，fullLevel 起 = 1，中間依等級平均 */
+function growth(level, fullLevel) {
+  return Math.min(Math.max((level - 1) / Math.max(1, fullLevel - 1), 0), 1);
 }
