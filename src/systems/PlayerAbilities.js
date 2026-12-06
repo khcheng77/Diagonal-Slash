@@ -5,7 +5,7 @@ import { heightAt } from '../game/terrain.js';
 import { PlayerShots } from './PlayerShots.js';
 import { LightningEffects } from './LightningEffects.js';
 import { LightRain } from './LightRain.js';
-import { FlameSurgeFx } from './FlameSurgeFx.js';
+import { FlameSheetFx } from './FlameSheetFx.js';
 import { WaterBoltFx } from './WaterBoltFx.js';
 
 const _corner = new THREE.Vector3();
@@ -37,7 +37,7 @@ export class PlayerAbilities {
     Object.assign(this, { scene, camera, player, spawner, combat, progression, sfx, dust, cameraFollow, hitStop, banner, slashInput });
     this.shots = new PlayerShots(scene);
     this.lightning = new LightningEffects(scene, camera);
-    this.flames = new FlameSurgeFx(scene); // 火魔法的翻湧火焰（00GameDevs Surging Flame Tide）
+    this.flames = new FlameSheetFx(scene); // 火魔法：一整片扇形火海
     this.waterBolts = new WaterBoltFx(scene); // 水魔法射出的水彈（00GameDevs Flame Magic Bolt，改成水的顏色）
     /** @type {import('./ShotEffects.js').ShotEffects | null} 箭的特效（Game 注入） */
     this.vfx = null;
@@ -489,7 +489,6 @@ export class PlayerAbilities {
       if (this.attackBlocked(p.x, p.z, m.position.x, m.position.z)) continue;
       this._fireHits.push({ m, t: d / f.flameSpeed, damage: stats.damage, from: _from.clone(), yaw });
     }
-    this.vfx?.fan(p.x, p.z, yaw, half, stats.range);
     // 扇形範圍中間翻起一大團火焰；燒到的敵人身上再各冒一團（_updateFire）
     this.flames.cast(p, yaw, stats.range, stats.arc, heightAt);
     this.vfx?.burst('fireCast', _from.clone().add(_v.set(Math.sin(yaw) * 0.6, 0, Math.cos(yaw) * 0.6)));
@@ -512,7 +511,6 @@ export class PlayerAbilities {
       _n.normalize().cross(UP).normalize();
       this.combat.damageMonster(m, h.damage, h.from, _n.clone());
       this.vfx?.burst('explosion', this._bodyCenter(m), 0.35);
-      this.flames.hit(m.position, h.yaw, m.size);
     }
     this._fireHits = this._fireHits.filter((h) => h.t > 0 && h.m.alive);
   }

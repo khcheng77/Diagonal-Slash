@@ -29,7 +29,6 @@ export class ShotEffects {
     this.glows = []; // 這一幀要畫的光暈
     this.bursts = []; // { kind, pos, age, life, size }
     this.embers = []; // { pos, vel, age, life, size, color }
-    this.fans = []; // 地上往外擴張的扇形火光 { x, z, yaw, half, radius, age, life }
     this.time = 0;
     this.positions = new Float32Array(MAX_VERTS * 3);
     this.colors = new Float32Array(MAX_VERTS * 3);
@@ -90,14 +89,6 @@ export class ShotEffects {
       const p = spread ? pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * spread, Math.random() * spread, (Math.random() - 0.5) * spread)) : pos;
       this._ember(p, s.emberSpeed * scale, s.emberLife, s.emberSize, s.emberColor, true, s.emberGravity ?? 1);
     }
-  }
-
-  /**
-   * 地上往外擴張的扇形光（火魔法）：中心在 (x, z)、朝 yaw、半角 half、最後擴到 radius
-   * 顏色與壽命用 config.fire 的 fan*
-   */
-  fan(x, z, yaw, half, radius) {
-    this.fans.push({ x, z, yaw, half, radius, age: 0, life: config.fire.fanLife });
   }
 
   /**
@@ -162,10 +153,6 @@ export class ShotEffects {
       const b = this.bursts[i];
       b.age += dt;
       if (b.age >= b.life) this.bursts.splice(i, 1);
-    }
-    for (let i = this.fans.length - 1; i >= 0; i--) {
-      this.fans[i].age += dt;
-      if (this.fans[i].age >= this.fans[i].life) this.fans.splice(i, 1);
     }
     const g = config.vfx.emberGravity;
     for (let i = this.embers.length - 1; i >= 0; i--) {
@@ -318,42 +305,6 @@ export class ShotEffects {
           push(base.x + px.x, base.y + px.y, base.z + px.z, col);
           push(base.x - px.x, base.y - px.y, base.z - px.z, col);
           push(tip.x, tip.y, tip.z, BLACK);
-        }
-      }
-    }
-    // 扇形火光：貼在地上（每個頂點取地形高度），從中心往外擴張；前緣最亮、外側漸層成黑
-    if (this.fans.length) {
-      const f = config.fire;
-      const segs = 16;
-      const front = 1.2; // 前緣光帶寬度（公尺）
-      for (const fn of this.fans) {
-        const t = fn.age / fn.life;
-        const k = (1 - t) * (1 - t) * f.fanIntensity;
-        const r = fn.radius * (0.25 + 0.75 * Math.min(1, t * 2.2));
-        const core = _c.set(f.fanCoreColor).multiplyScalar(k * 0.55).clone();
-        const edge = _c2.set(f.fanColor).multiplyScalar(k).clone();
-        const pt = (a, rr) => {
-          const x = fn.x + Math.sin(a) * rr;
-          const z = fn.z + Math.cos(a) * rr;
-          return [x, heightAt(x, z) + 0.15, z];
-        };
-        const c0 = pt(0, 0);
-        for (let i = 0; i < segs; i++) {
-          const a0 = fn.yaw - fn.half + (i / segs) * fn.half * 2;
-          const a1 = fn.yaw - fn.half + ((i + 1) / segs) * fn.half * 2;
-          const p0 = pt(a0, r);
-          const p1 = pt(a1, r);
-          const q0 = pt(a0, r + front);
-          const q1 = pt(a1, r + front);
-          push(...c0, core);
-          push(...p0, edge);
-          push(...p1, edge);
-          push(...p0, edge);
-          push(...q0, BLACK);
-          push(...p1, edge);
-          push(...p1, edge);
-          push(...q0, BLACK);
-          push(...q1, BLACK);
         }
       }
     }

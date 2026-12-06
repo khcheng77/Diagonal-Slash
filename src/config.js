@@ -1260,37 +1260,29 @@ export const config = {
     cooldownMin: 0.45,
     flameSpeed: 22, // 火焰往外推進的速度（公尺／秒）：越遠的敵人越晚被燒到
     trauma: 0.12,
-    // 特效：地上往外擴張的扇形火光（標出範圍）
-    fanLife: 0.7,
-    fanColor: '#e0400a',
-    fanCoreColor: '#ff9a30',
-    fanIntensity: 0.6,
-    // 火焰（00GameDevs Surging Flame Tide，systems/FlameSurgeFx.js）：扇形範圍中間翻起一大團、燒到的敵人身上各冒一團小的
-    surge: {
-      poolSize: 22, // 一團約 2～3 秒才結束；每次施放 rows 共 5 團（冷卻最短 0.45 秒，用完就搶最舊的）＋燒到敵人的小火焰
-      poolSizeTouch: 12,
-      color: '#ff823e',
-      speed: 1.4, // 動畫加快一點：火焰在 0.2 秒內翻起來
-      density: 0.875,
-      detail: 1,
-      baseSize: 2, // 模組的 size（2 時沿區域 x 展開約 spreadAtBase 公尺）
-      spreadAtBase: 4.5,
-      // 沿攻擊扇形排列：每一排在射程 × fraction 的圓弧上平均分成 count 團
-      rows: [
-        { fraction: 0.35, count: 2 },
-        { fraction: 0.72, count: 4 },
-      ],
-      overlap: 1.05, // 每團的寬度 = 那一段弧長 × overlap（相鄰的稍微重疊，連成一片）
-      minScale: 0.35,
-      maxScale: 0.9,
-      heightFactor: 0.55, // 高度再乘這個比例（壓扁，不擋住後面的敵人）
-      life: 0.7, // 施放後幾秒全部消失（與地上的扇形光 fanLife 一致）
-      fadeTime: 0.22, // 最後這段時間火焰往下縮、往內收
-      hitLife: 0.6, // 敵人身上的小火焰多久消失
-      hitScale: 0.45, // 燒到敵人時的小火焰（再乘怪物體型）
-      maxHitSurges: 3, // 每次施放最多幾隻敵人身上冒火
-      centerOffset: [-0.9, 0.5], // 原模組火焰中心相對原點的位置（區域 x、z，scale 1）
-      lift: 0, // 離地高度
+    // 特效：一整片扇形火海（systems/FlameSheetFx.js，自製 shader，每次施放 1 個 draw call）
+    sheet: {
+      poolSize: 3, // 冷卻最短 0.45 秒、一片 0.7 秒：最多同時兩片
+      life: 0.7, // 施放後幾秒全部消失
+      fadeTime: 0.25, // 最後這段時間火舌往下縮
+      riseTime: 0.15, // 火線燒到之後火舌竄起的時間
+      angularSegments: 28,
+      radialSegments: 8,
+      innerRadius: 0.1, // 半徑比例：玩家腳下這一小圈不燒
+      curtains: [0.22, 0.36, 0.5, 0.63, 0.76, 0.88, 0.98], // 弧形火幕所在的半徑比例
+      wobble: 0.045, // 火幕沿弧線前後彎曲的幅度（半徑比例）
+      wobbleFreq: 5,
+      heightRows: 4,
+      height: 1.5, // 火舌最高（公尺）
+      heightTaper: 0.35, // 越外圈越矮（最外圈 × (1 − taper)）
+      lift: 0.02,
+      floorLift: 0.12,
+      frontWidth: 0.9, // 推進中火線的寬度（公尺）
+      floorIntensity: 0.32, // 加法混色，火幕與地面重疊會變亮：保守一點
+      flameIntensity: 0.62,
+      scrollSpeed: 3.2, // 火舌往上捲的速度
+      noiseScale: [1.3, 1.6], // 雜訊頻率（沿弧長每公尺、沿高度）
+      colors: { deep: '#6a0c00', mid: '#e8420c', hot: '#ffa628', core: '#fff1b8' },
     },
   },
 

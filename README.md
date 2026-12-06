@@ -105,7 +105,6 @@ npm run dev
 - 巫師的熾焰火球：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Blazing Fireball」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/fireball.js` 開頭）。
 - 水魔法的水彈：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Flame Magic Bolt」改成水的顏色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/flameMagicBolt.js` 開頭）。
 - 光箭：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Plasma Dart」改成金色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/plasmaBolt.js` 開頭）。
-- 火魔法的翻湧炎潮：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Surging Flame Tide」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/flameSurge.js` 開頭）。
 - 教堂回血的森光治癒：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Verdant Restoration」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/verdantRestoration.js` 開頭）。
 - 神官治療的療光法陣：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Healing Sigil」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/healingField.js` 開頭）。
 - 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon；區域魔王：骷髏督軍＝Orc_Skull、霜角魔＝BlueDemon、蕈菇王＝MushroomKing。
