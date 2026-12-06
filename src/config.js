@@ -1261,7 +1261,7 @@ export const config = {
     flameSpeed: 22, // 火焰往外推進的速度（公尺／秒）：越遠的敵人越晚被燒到
     trauma: 0.12,
     // 特效：地上往外擴張的扇形火光（標出範圍）
-    fanLife: 0.45,
+    fanLife: 0.7,
     fanColor: '#e0400a',
     fanCoreColor: '#ff9a30',
     fanIntensity: 0.6,
@@ -1270,7 +1270,7 @@ export const config = {
       poolSize: 22, // 一團約 2～3 秒才結束；每次施放 rows 共 5 團（冷卻最短 0.45 秒，用完就搶最舊的）＋燒到敵人的小火焰
       poolSizeTouch: 12,
       color: '#ff823e',
-      speed: 1,
+      speed: 1.4, // 動畫加快一點：火焰在 0.2 秒內翻起來
       density: 0.875,
       detail: 1,
       baseSize: 2, // 模組的 size（2 時沿區域 x 展開約 spreadAtBase 公尺）
@@ -1284,6 +1284,9 @@ export const config = {
       minScale: 0.35,
       maxScale: 0.9,
       heightFactor: 0.55, // 高度再乘這個比例（壓扁，不擋住後面的敵人）
+      life: 0.7, // 施放後幾秒全部消失（與地上的扇形光 fanLife 一致）
+      fadeTime: 0.22, // 最後這段時間火焰往下縮、往內收
+      hitLife: 0.6, // 敵人身上的小火焰多久消失
       hitScale: 0.45, // 燒到敵人時的小火焰（再乘怪物體型）
       maxHitSurges: 3, // 每次施放最多幾隻敵人身上冒火
       centerOffset: [-0.9, 0.5], // 原模組火焰中心相對原點的位置（區域 x、z，scale 1）
