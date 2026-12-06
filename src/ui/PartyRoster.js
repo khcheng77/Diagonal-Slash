@@ -1,14 +1,14 @@
 import { config } from '../config.js';
 
 /**
- * 冒險者公會選單裡的「同伴」區塊：所有職業的目前等級、能力、價格；雇用、升級、復活、解散。
+ * 冒險者公會選單裡的「同伴」區塊：所有職業的目前等級、能力、價格；雇用、升級、解散（復活在教堂，ChapelMenu）。
  * 解散要在 releaseConfirmTime 秒內按兩次（不退費、等級不保留）。
  */
 export class PartyRoster {
   /**
    * @param {HTMLElement} container
    * @param {object} handlers
-   * @param {(kind: string) => void} handlers.onBuy 雇用／升級／復活
+   * @param {(kind: string) => void} handlers.onBuy 雇用／升級
    * @param {(kind: string) => void} handlers.onRelease 解散
    * @param {(kind: string, level: number) => string} handlers.describe 某職業在某等級的能力說明
    * @param {() => boolean} handlers.isOpen 選單是否還開著（確認逾時後重畫用）
@@ -43,11 +43,9 @@ export class PartyRoster {
         btn.type = 'button';
         btn.className = 'shop-buy';
         if (downed) {
-          // 倒下：只能復活（復活後才能再升級）
-          btn.classList.add('revive');
-          btn.innerHTML = `復活<br><i class="coin"></i> ${revivePrice}`;
-          btn.disabled = state.gold < revivePrice;
-          btn.addEventListener('click', () => this.handlers.onBuy(kind));
+          // 倒下：到教堂復活（復活後才能再升級）
+          btn.innerHTML = `到教堂復活<br><i class="coin"></i> ${revivePrice}`;
+          btn.disabled = true;
         } else if (price == null) {
           btn.textContent = '滿級';
           btn.disabled = true;

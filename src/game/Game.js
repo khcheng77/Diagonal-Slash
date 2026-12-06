@@ -29,6 +29,7 @@ import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
 import { BossBar } from '../ui/BossBar.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
+import { ChapelMenu } from '../ui/ChapelMenu.js';
 import { ShopMenu } from '../ui/ShopMenu.js';
 import { GoldPopups } from '../ui/GoldPopups.js';
 import { Compass } from '../ui/Compass.js';
@@ -180,7 +181,7 @@ export class Game {
       progression: this.progression,
       dust: this.dust,
       sfx: this.sfx,
-      onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['回冒險者公會可以復活'], 'red'),
+      onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['到教堂可以付費復活'], 'red'),
       models: assets.characters ?? null,
     });
     this.companions.wallBlocks = (ax, az, bx, bz, who) => this.walls.blocks(ax, az, bx, bz, who);
@@ -234,7 +235,7 @@ export class Game {
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
-    this.chapels = new ChapelSystem(this.scene); // 教堂周邊回血
+    this.chapels = new ChapelSystem(this.scene, () => this.openChapel()); // 教堂周邊回血；有同伴倒下時門口打開復活選單
     // 冒險者公會：倒下後在最近村莊的公會門口醒來；走到門口打開任務選單
     this.guild = new GuildSystem(this.scene, (guild) => this.openGuild(guild));
     this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null);
@@ -256,6 +257,11 @@ export class Game {
     this.shopMenu = new ShopMenu({
       onClose: () => this.closeShop(),
       onBuyFood: (id) => this.buyFood(id),
+      onBuyLightning: () => this.buyLightning(),
+    });
+    this.chapelMenu = new ChapelMenu({
+      onClose: () => this.closeChapel(),
+      onRevive: (kind) => this.reviveCompanion(kind),
     });
 
     // 存檔與暫停
@@ -268,6 +274,7 @@ export class Game {
       onResume: () => this.resume(),
       onSettingsChange: (settings) => this.applySettings(settings, true),
       onRestart: () => this.restart(),
+      onCheat: (code) => this.applyCheat(code),
     });
     this.applySettings(this.settings, false);
     this._bindPauseEvents();
@@ -337,6 +344,7 @@ export class Game {
     this.quests.restore(p.defenseWins, p.revenge); // 擊退大軍的累積次數、進行中的大軍報復
     this.quests.kingKills = p.kingKills ?? 0; // 擊倒中央大魔王的次數（王國之心解鎖）
     this.stoneFall.rings = p.rings ?? 0; // 蒼石墜落戒指的持有數
+    this.abilities.lightningLevel = p.lightning ?? 0; // 雷電等級（0 = 還沒買雷電戒指）
     return true;
   }
 
@@ -360,6 +368,7 @@ export class Game {
       defenseWins: this.quests.defenseWins,
       kingKills: this.quests.kingKills,
       rings: this.stoneFall.rings,
+      lightning: this.abilities.lightningLevel,
       revenge: this.quests.revengeSave,
       x: pos.x,
       z: pos.z,
@@ -482,10 +491,86 @@ export class Game {
 
   _shopState() {
     const alive = this.companions.alive.length;
+    const lv = this.abilities.lightningLevel;
+    const prog = this.progression;
+    const max = config.magic.shop.maxLevel;
     return {
       gold: this.economy.gold,
       food: { food: this.food.food, max: this.food.max, partySize: alive + 1, drain: this.food.drainRate(alive) },
+      lightning: {
+        level: lv,
+        maxLevel: max,
+        price: lv < 1 ? config.magic.shop.ringPrice : prog.lightningGemPrice(lv),
+        ...prog.lightningStats(lv),
+        next: lv >= 1 && lv < max ? prog.lightningStats(lv + 1) : null,
+      },
     };
+  }
+
+  /** 商店：沒有雷電戒指就買戒指（解鎖雷電 Lv1），有了就買雷電寶石（升一級，價格每級翻倍） */
+  buyLightning() {
+    const s = config.magic.shop;
+    const lv = this.abilities.lightningLevel;
+    const price = lv < 1 ? s.ringPrice : this.progression.lightningGemPrice(lv);
+    if (price == null || !this.economy.spend(price)) return this.sfx.play('denied');
+    this.abilities.lightningLevel = lv + 1;
+    this.sfx.play('buy');
+    this.saveNow();
+    this.shopMenu.render(this._shopState());
+    if (lv < 1) this.banner.show(`${s.ringIcon} 得到${s.ringName}！`, ['右下角 ⚡ 可以使用雷電魔法'], 'gold');
+    else this.banner.show(`${s.gemIcon} 雷電升到 Lv ${lv + 1}`, [], 'gold');
+  }
+
+  // ---------- 教堂（復活同伴） ----------
+
+  /** 走到教堂門口：有同伴倒下才打開復活選單（遊戲暫停） */
+  openChapel() {
+    if (this.paused || this.death || this.companions.downedKinds.length === 0) return;
+    this.paused = true;
+    this.loop.stop();
+    this.saveNow();
+    this.sfx.play('shop');
+    this.chapelMenu.open(this._chapelState());
+  }
+
+  closeChapel() {
+    if (!this.chapelMenu.isOpen) return;
+    this.chapelMenu.close();
+    this.paused = false;
+    this.input.keyboard.down.clear();
+    this.loop.start();
+  }
+
+  _chapelState() {
+    return {
+      gold: this.economy.gold,
+      items: this.companions.downedKinds.map((kind) => ({ kind, level: this.companions.levelOf(kind), price: this.companions.revivePriceOf(kind) })),
+    };
+  }
+
+  /** 在教堂付費復活（價格依同伴等級） */
+  reviveCompanion(kind) {
+    if (!this.companions.isDowned(kind) || !this.economy.spend(this.companions.revivePriceOf(kind))) return this.sfx.play('denied');
+    this.companions.revive(kind);
+    this.sfx.play('revive');
+    this.saveNow();
+    this.chapelMenu.render(this._chapelState());
+    this.banner.show(`${config.companions.types[kind].name} 復活了！`);
+  }
+
+  /** 暫停選單的隱藏輸入框（config.cheats.codes）：成功回傳說明文字 */
+  applyCheat(input) {
+    const code = String(input ?? '').toLowerCase().replace(/\s+/g, '');
+    const c = config.cheats.codes[code];
+    if (!c) {
+      this.sfx.play('denied');
+      return null;
+    }
+    if (c.gold) this.economy.add(c.gold);
+    if (c.rings) this.stoneFall.add(c.rings);
+    this.sfx.play('buy');
+    this.saveNow();
+    return c.text;
   }
 
   /** 公會選單的同伴清單 */
@@ -501,16 +586,7 @@ export class Game {
 
   buyCompanion(kind) {
     const name = config.companions.types[kind].name;
-    // 倒下的同伴：付費復活
-    if (this.companions.isDowned(kind)) {
-      if (!this.economy.spend(this.companions.revivePriceOf(kind))) return this.sfx.play('denied');
-      this.companions.revive(kind);
-      this.sfx.play('revive');
-      this.saveNow();
-      this.questMenu.render(this._questState());
-      this.banner.show(`${name} 復活了！`);
-      return;
-    }
+    if (this.companions.isDowned(kind)) return this.sfx.play('denied'); // 倒下的同伴要到教堂復活
     const price = this.companions.priceOf(kind);
     if (price == null || !this.economy.spend(price)) {
       this.sfx.play('denied');
@@ -597,6 +673,7 @@ export class Game {
         return;
       }
       if (this.shopMenu?.isOpen) this.closeShop();
+      else if (this.chapelMenu?.isOpen) this.closeChapel();
       else if (this.questMenu?.isOpen) this.closeGuild();
       else if (this.paused) this.resume();
       else this.pause();
@@ -751,6 +828,13 @@ export class Game {
   /** 切換攻擊方式（斬擊／魔法／弓箭，一次只用一種） */
   setWeapon(id) {
     if (this.paused || this.death) return;
+    if (id === 'magic' && this.abilities.lightningLevel < 1) {
+      // 雷電要先在商店買雷電戒指
+      this.sfx.play('denied');
+      const s = config.magic.shop;
+      this.banner.show(`${s.ringIcon} 還沒有${s.ringName}`, ['到商店購買後才能使用雷電魔法']);
+      return;
+    }
     if (this.abilities.setMode(id)) this.sfx.play('swing');
   }
 
@@ -1020,9 +1104,10 @@ export class Game {
     const bow = this.progression.bowStats();
     this.actionButtons.update({
       mode: this.abilities.mode,
+      locked: this.abilities.lightningLevel < 1 ? ['magic'] : [],
       cooldowns: {
         bow: this.abilities.bowCooldown / bow.cooldown,
-        magic: this.abilities.magicCooldown / this.progression.magicStats().cooldown,
+        magic: this.abilities.magicCooldown / this.progression.lightningStats(this.abilities.lightningLevel).cooldown,
         light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
         fire: this.abilities.fireCooldown / this.progression.fireStats().cooldown,
       },

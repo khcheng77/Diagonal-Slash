@@ -4,7 +4,7 @@ import { PartyRoster } from './PartyRoster.js';
 /**
  * 冒險者公會的選單：
  * - 任務：這間公會可以接的任務（說明、報酬、失敗賠償）、進行中的任務與「放棄」
- * - 同伴：雇用、升級、復活、解散（PartyRoster）
+ * - 同伴：雇用、升級、解散（PartyRoster；復活在教堂）
  * 一次只能接一個任務。開著時遊戲暫停（由 Game 控制），選單蓋住整個畫面並攔下指標事件。
  */
 export class QuestMenu {
@@ -13,7 +13,7 @@ export class QuestMenu {
    * @param {(id: string) => void} handlers.onAccept
    * @param {() => void} handlers.onAbandon
    * @param {() => void} handlers.onClose
-   * @param {(kind: string) => void} handlers.onBuyCompanion 雇用／升級／復活同伴
+   * @param {(kind: string) => void} handlers.onBuyCompanion 雇用／升級同伴
    * @param {(kind: string) => void} handlers.onRelease 解散同伴
    * @param {(kind: string, level: number) => string} handlers.describe 同伴在某等級的能力說明
    */

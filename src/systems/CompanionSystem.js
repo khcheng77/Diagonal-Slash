@@ -20,7 +20,7 @@ const _n = new THREE.Vector3();
  * - 神官：留在玩家身邊，持續回血並定時大量治療
  * - 勇者：強力近戰；在場時玩家斬擊傷害提高
  *
- * 同伴有血量：怪物、箭、Boss 重踏都打得到；血量歸零就倒下（等級保留），回冒險者公會付費復活。
+ * 同伴有血量：怪物、箭、Boss 重踏都打得到；血量歸零就倒下（等級保留），到教堂付費復活。
  * 造成的擊殺透過 combat.damageMonster 處理（一樣會一刀兩段，經驗與金幣歸玩家）。
  */
 export class CompanionSystem {
@@ -66,10 +66,9 @@ export class CompanionSystem {
     return !!this.members.get(kind)?.downed;
   }
 
-  /** 復活價格 */
+  /** 在教堂復活的價格：依同伴等級（config.chapel.revive） */
   revivePriceOf(kind) {
-    const c = config.companions;
-    return Math.round(c.types[kind].price * c.reviveCostFactor * this.levelOf(kind));
+    return Math.round(config.chapel.revive.costPerLevel * this.levelOf(kind));
   }
 
   /** 雇用（等級 0 → 1）或升級的價格；已滿級回傳 null */
@@ -112,7 +111,7 @@ export class CompanionSystem {
     return [...this.members.values()].filter((m) => m.downed).map((m) => m.kind);
   }
 
-  /** 在冒險者公會復活：回滿血，出現在玩家身邊 */
+  /** 在教堂復活：回滿血，出現在玩家身邊 */
   revive(kind) {
     const m = this.members.get(kind);
     if (!m?.downed) return false;
@@ -240,7 +239,7 @@ export class CompanionSystem {
     const p = this.player.position;
     for (const m of this.members.values()) {
       if (m.downed) {
-        // 倒下：躺一陣子後從場景移除（等級保留，回冒險者公會復活）
+        // 倒下：躺一陣子後從場景移除（等級保留，到教堂復活）
         m.downTimer += dt;
         if (m.downTimer > c.downedLingerTime && m.object.parent) this.scene.remove(m.object);
         continue;

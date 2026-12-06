@@ -79,6 +79,18 @@ export class Progression {
     };
   }
 
+  /** 雷電：強度看雷電等級（商店的雷電戒指＝Lv1，雷電寶石一次升一級），不看玩家等級 */
+  lightningStats(lightningLevel) {
+    return this.magicStats(Math.max(1, lightningLevel));
+  }
+
+  /** 雷電寶石的價格（升到下一級）：gemPrice × 2^(目前等級 − 1)；滿級回傳 null */
+  lightningGemPrice(lightningLevel) {
+    const s = config.magic.shop;
+    if (lightningLevel < 1 || lightningLevel >= s.maxLevel) return null;
+    return s.gemPrice * 2 ** (lightningLevel - 1);
+  }
+
   /** 光箭（魔法模式點地面）：一次落下幾支、散佈半徑、每支傷害、冷卻 */
   lightRainStats(level = this.level) {
     const r = config.magic.lightRain;

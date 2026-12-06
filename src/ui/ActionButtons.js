@@ -71,10 +71,13 @@ export class ActionButtons {
   }
 
   /**
-   * @param {{mode:string, cooldowns:Object<string, number>, counts:Object<string, string>, rage:number, rageRequired:number, rings:number, ringBusy:boolean}} s
-   * cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字；rings 是蒼石墜落戒指的持有數
+   * @param {{mode:string, locked?:string[], cooldowns:Object<string, number>, counts:Object<string, string>, rage:number, rageRequired:number, rings:number, ringBusy:boolean}} s
+   * locked 是還不能用的攻擊方式（雷電要先買雷電戒指）；cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字；rings 是蒼石墜落戒指的持有數
    */
   update(s) {
+    this._set('locked', (s.locked ?? []).join(','), () => {
+      for (const [id, btn] of this.modeBtns) btn.classList.toggle('locked', !!s.locked?.includes(id));
+    });
     this._set('mode', s.mode, (v) => {
       for (const [id, btn] of this.modeBtns) btn.classList.toggle('active', id === v);
     });

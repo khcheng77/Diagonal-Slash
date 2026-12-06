@@ -21,7 +21,7 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /**
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
- * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（magicStats）
+ * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（lightningStats：依雷電等級；要先在商店買雷電戒指）
  * - 火（'fire'）：往點的方向噴出火焰，射程內、扇形（fireStats().arc）裡的敵人都受傷；越遠越晚燒到
  * - 水（'water'）：按住畫面時身邊有水球繞圈；附近有敵人就一顆顆自動追蹤射出（waterStats）
  * - 自動（'auto'）：不用碰螢幕——水球一直繞圈、遇敵追蹤射出；弓箭、雷電、火、光箭冷卻一好就往面向（前進）方向自動施放（config.autoFire）
@@ -46,6 +46,7 @@ export class PlayerAbilities {
     this.mode = config.weapons.default; // 'slash' | 'magic' | 'fire' | 'water' | 'light' | 'bow' | 'auto'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
+    this.lightningLevel = 0; // 雷電等級：0 = 還沒買雷電戒指（不能用），商店的雷電寶石一次升一級（存檔選填欄位）
     this.rainCooldown = 0; // 光箭的冷卻
     this.fireCooldown = 0;
     this._fireHits = []; // 火焰推進中、還沒燒到的敵人 { m, t, damage, from }
@@ -213,6 +214,7 @@ export class PlayerAbilities {
 
   setMode(mode) {
     if (!config.weapons.list.some((w) => w.id === mode) || mode === this.mode) return false;
+    if (mode === 'magic' && this.lightningLevel < 1) return false; // 雷電要先在商店買雷電戒指
     this.mode = mode;
     this.slashInput.slashEnabled = mode === 'slash';
     return true;
@@ -389,9 +391,9 @@ export class PlayerAbilities {
    * 被村莊的牆擋住就施放失敗。
    */
   castMagic(target) {
-    if (this.magicCooldown > 0 || this.player.dead) return false;
+    if (this.magicCooldown > 0 || this.player.dead || this.lightningLevel < 1) return false;
     const m = config.magic;
-    const stats = this.progression.magicStats();
+    const stats = this.progression.lightningStats(this.lightningLevel);
     const p = this.player.position;
     if (this.attackBlocked(p.x, p.z, target.position.x, target.position.z)) {
       this.sfx.play('denied');
@@ -611,7 +613,7 @@ export class PlayerAbilities {
       this.fireBow({ point: new THREE.Vector3(p.x + fx * a.bowAimDistance, p.y, p.z + fz * a.bowAimDistance) });
     }
     // 雷電：前方最近的敵人
-    if (this.magicCooldown <= 0 && front && frontD <= a.lightningRange) {
+    if (this.lightningLevel > 0 && this.magicCooldown <= 0 && front && frontD <= a.lightningRange) {
       const keep = this.player.yaw;
       this.castMagic(front);
       this.player.yaw = keep; // 不要讓施法改變前進的面向

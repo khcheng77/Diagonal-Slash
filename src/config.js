@@ -757,6 +757,12 @@ export const config = {
     markerHeight: 12,
     markerSize: 1.1,
     compassColor: '#b8f5c8', // 「最近的教堂」指引箭頭
+    // 復活倒下的同伴：走到教堂門口（有同伴倒下時）打開復活選單；價格 = costPerLevel × 同伴等級
+    revive: {
+      costPerLevel: 40,
+      doorOffset: 1.6, // 觸發點在正殿正面（區域座標 z = 3）前方多遠
+      triggerRadius: 2.2,
+    },
   },
 
   // 村莊的防護：主要的大村莊是石造城牆，其他是木圍欄（VILLAGES[].walls）。
@@ -874,7 +880,6 @@ export const config = {
     followDistance: 2.6, // 待命時圍在玩家身邊的距離
     aggroRange: 11, // 以玩家為中心，這個範圍內的敵人才會被同伴攻擊
     leashDistance: 16, // 離玩家太遠就回來
-    reviveCostFactor: 0.25, // 復活價格 = 雇用價格 × 此值 × 等級（設成 0 就是免費復活）
     downedLingerTime: 2.5, // 倒下後躺在原地多久才消失（秒）
     hurtFlashTime: 0.2,
     teleportDistance: 40, // 卡住太遠直接傳回玩家身邊
@@ -945,6 +950,15 @@ export const config = {
     fireball: {
       maxActive: 12, // 同時飛行的火球上限（外觀見 vfx.wizardFireball）
       lifetime: 2,
+    },
+  },
+
+  // 暫停選單最下面的隱藏符號：點了出現輸入框（不分大小寫、忽略空白）
+  cheats: {
+    symbol: '✦',
+    codes: {
+      showmethemoney: { gold: 10000, text: '金幣 +10000' },
+      iamtheringking: { rings: 1, text: '蒼石墜落戒指 +1' },
     },
   },
 
@@ -1094,6 +1108,17 @@ export const config = {
     chainRange: 7, // 連鎖跳到這麼近的敵人（公尺）
     chainFalloff: 0.7, // 每跳一次傷害乘上這個比例
     trauma: 0.18, // 畫面震動
+    // 雷電不是一開始就有：在商店買「雷電戒指」才能用（雷電 Lv1）；
+    // 之後買「雷電寶石」一次升一級（傷害、冷卻、連鎖都依雷電等級，不看玩家等級），價格 = gemPrice × 2^(目前雷電等級 − 1)
+    shop: {
+      ringName: '雷電戒指',
+      ringIcon: '⚡',
+      ringPrice: 300,
+      gemName: '雷電寶石',
+      gemIcon: '💎',
+      gemPrice: 150,
+      maxLevel: 15,
+    },
     // 光箭（獨立的攻擊方式 'light'）：點畫面，天上降下一陣光箭落在點的位置周圍（點在怪物身上就落在牠周圍），
     // 每支落地時對附近的敵人造成範圍傷害；傷害以魔法傷害為基準
     lightRain: {

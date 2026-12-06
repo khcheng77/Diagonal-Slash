@@ -12,6 +12,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 /** 教堂在區域座標的中心（正殿＋鐘樓的外框中心，見 villageTemplates.chapel） */
 const LOCAL_CENTER_Z = -2.1;
+/** 正殿正面（門）在區域座標的 z */
+const FRONT_Z = 3;
 
 /**
  * 教堂：建築本身由建築系統產生（不可破壞），這裡負責
@@ -19,10 +21,14 @@ const LOCAL_CENTER_Z = -2.1;
  * - 正在回血的人身上的森光治癒特效（ChapelHealFx）
  * - 地面上的回血範圍光圈（全部教堂共用一個 InstancedMesh），玩家在範圍內時變亮
  * - 屋頂上方旋轉的十字（共用一個 InstancedMesh，不受霧影響，遠遠看得到）＋門口上方的招牌（LandmarkSigns）
+ * - 門口觸發：有同伴倒下時走到門口打開復活選單（onDoor；要先離開觸發區才會再觸發）
  * - 最近的教堂（給指引箭頭與小地圖）
  */
 export class ChapelSystem {
-  constructor(scene) {
+  /** @param {(chapel: object) => void} [onDoor] 走到某間教堂門口 */
+  constructor(scene, onDoor = null) {
+    this.onDoor = onDoor;
+    this.atDoor = null; // 目前站在哪間教堂的門口觸發區
     const c = config.chapel;
     this.chapels = c.locations.map((loc, i) => {
       const rot = THREE.MathUtils.degToRad(loc.rot ?? 0);
@@ -30,7 +36,10 @@ export class ChapelSystem {
       const x = loc.x + Math.sin(rot) * LOCAL_CENTER_Z;
       const z = loc.z + Math.cos(rot) * LOCAL_CENTER_Z;
       addLandmarkSign(scene, 'chapel', loc);
-      return { id: i, x, z, village: loc.village ?? null, y: heightAt(x, z) };
+      // 門口：正殿正面（區域座標 z = FRONT_Z）往前 doorOffset
+      const f = FRONT_Z + c.revive.doorOffset;
+      const door = { x: loc.x + Math.sin(rot) * f, z: loc.z + Math.cos(rot) * f };
+      return { id: i, x, z, village: loc.village ?? null, y: heightAt(x, z), door };
     });
     this.playerInside = null; // 玩家所在的教堂範圍（或 null）
     this.healing = false; // 這一步玩家有沒有被回血
@@ -83,6 +92,15 @@ export class ChapelSystem {
   fixedUpdate(dt, player, companions) {
     const c = config.chapel;
     this.playerInside = player.dead ? null : this._zoneAt(player.position);
+    // 門口觸發（復活選單）
+    let door = null;
+    if (!player.dead) {
+      for (const ch of this.chapels) {
+        if (Math.hypot(player.position.x - ch.door.x, player.position.z - ch.door.z) < c.revive.triggerRadius) door = ch;
+      }
+    }
+    if (door && door !== this.atDoor) this.onDoor?.(door);
+    this.atDoor = door;
     this.healing = false;
     this.healTargets.length = 0;
     if (this.playerInside && player.hp < player.maxHp) {
