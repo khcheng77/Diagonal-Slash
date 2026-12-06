@@ -1015,6 +1015,9 @@ export const config = {
     // 升到下一級所需經驗：round(xpBase * level ^ xpGrowth)
     xpBase: 30,
     xpGrowth: 1.45,
+    // 升級門檻分段：到達這些等級後，每級所需經驗再乘上 xpTierRatio^(已經過的分段數)（等比例：×1.5、×2.25、×3.375）
+    xpTiers: [20, 50, 80],
+    xpTierRatio: 1.5,
     healOnLevelUp: 1, // 升級時回復最大血量的比例
     shockwaveRadius: 5, // 升級震波：把附近怪物推開
     shockwaveSpeed: 12,

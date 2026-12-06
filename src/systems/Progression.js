@@ -18,7 +18,8 @@ export class Progression {
   /** 升到下一級所需經驗 */
   xpToNext(level = this.level) {
     const p = config.progression;
-    return Math.round(p.xpBase * Math.pow(level, p.xpGrowth));
+    const tiers = p.xpTiers.filter((t) => level >= t).length; // 經過了幾個分段（Lv20、50、80）
+    return Math.round(p.xpBase * Math.pow(level, p.xpGrowth) * Math.pow(p.xpTierRatio, tiers));
   }
 
   /**
