@@ -15,10 +15,14 @@ export const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-/** 0 = 平地區內（完全平坦），1 = 正常地形 */
-export function flatMask(x, z) {
+/**
+ * 0 = 平地區內（完全平坦），1 = 正常地形
+ * @param {boolean} [buildingsOnly] 只算有建築的平地區（略過 craterable：巢穴、大魔王戰場），隕坑用
+ */
+export function flatMask(x, z, buildingsOnly = false) {
   let m = 1;
   for (const f of config.terrain.flatZones) {
+    if (buildingsOnly && f.craterable) continue;
     const d = Math.hypot(x - f.x, z - f.z);
     m = Math.min(m, smoothstep(f.radius, f.radius + f.falloff, d));
   }

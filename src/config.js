@@ -146,8 +146,9 @@ export const config = {
       ...VILLAGES.map((v) => ({ x: v.x, z: v.z, radius: v.radius, falloff: 24 })),
       ...SHOP_LOCATIONS.map((s) => ({ x: s.x, z: s.z, radius: 7, falloff: 14 })),
       ...CHAPEL_LOCATIONS.filter((c) => !c.village).map((c) => ({ x: c.x, z: c.z, radius: 12, falloff: 16 })), // 野外教堂
-      ...LAIRS.map((l) => ({ x: l.x, z: l.z, radius: 11, falloff: 16 })), // 區域魔王的戰場
-      { ...KING_SITE, radius: 18, falloff: 22 }, // 中央大魔王的戰場
+      ...LAIRS.map((l) => ({ x: l.x, z: l.z, radius: 11, falloff: 16, craterable: true })), // 區域魔王的戰場
+      { ...KING_SITE, radius: 18, falloff: 22, craterable: true }, // 中央大魔王的戰場
+      // craterable：沒有建築的平地區，蒼石墜落可以砸出隕坑（村莊、商店、教堂不行）
     ],
     colors: {
       grassLow: '#5f8a42',

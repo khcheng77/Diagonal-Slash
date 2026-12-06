@@ -14,7 +14,7 @@ const _p = new THREE.Vector4();
  * 巨劍落在那裡（特效 StoneFallFx），爆開時：
  * - 施放當下「畫面 × viewScale」範圍內（離玩家 maxDistance 內）或隕坑內的
  *   怪物（含中央大魔王；照樣給經驗金幣）、樹、石頭、城牆段、房屋全部消失（公會、商店、教堂不受影響；房屋、牆段之後照樣自動修好）
- * - 地面砸出隕坑（game/craters.js；坑會碰到平地區——村莊、商店、教堂、巢穴——就不凹陷）；坑緣 waterReach 內有河時挖一條水道，河水沿水道流進坑裡、水位慢慢升到河的水位
+ * - 地面砸出隕坑（game/craters.js；坑會碰到村莊、商店、教堂就不凹陷；巢穴與大魔王戰場可以）；坑緣 waterReach 內有河時挖一條水道，河水沿水道流進坑裡、水位慢慢升到河的水位
  * 範圍用施放當下的鏡頭判斷（之後鏡頭跟著玩家移動也不影響）。
  */
 export class StoneFall {
@@ -148,11 +148,11 @@ export class StoneFall {
   _makeCrater(center) {
     const g = this.game;
     const C = config.stoneFall.crater;
-    // 坑會碰到平地區（村莊、商店、教堂、巢穴、大魔王戰場）就不凹陷：只凹一半會在村莊外圍挖出一圈怪溝
+    // 坑會碰到有建築的平地區（村莊、商店、教堂）就不凹陷（巢穴、大魔王戰場可以）：只凹一半會在村莊外圍挖出一圈怪溝
     for (let i = 0; i <= 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       const rr = i === 16 ? 0 : C.radius * (1 + C.wobble);
-      if (flatMask(center.x + Math.sin(a) * rr, center.z + Math.cos(a) * rr) < C.flatMaskMax) return false;
+      if (flatMask(center.x + Math.sin(a) * rr, center.z + Math.cos(a) * rr, true) < C.flatMaskMax) return false;
     }
     const crater = addCrater(center.x, center.z, C.radius, center.y - C.depth, C.rim);
     // 找最近的河：在坑的周圍取樣

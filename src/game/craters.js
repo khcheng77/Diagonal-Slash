@@ -4,7 +4,7 @@ import { flatMask, smoothstep } from './baseTerrain.js';
 /**
  * 隕坑（蒼石墜落戒指砸出來的坑）：純資料＋查詢，地形高度函式（terrain.js / waterways.js）會套用。
  * - 坑底是平的（中心原本地面 − depth），往外在 [flatFraction·R, R] 之間平滑接回原地形，坑緣稍微隆起
- * - 平地區（村莊、商店、教堂、巢穴、大魔王戰場）內不凹陷：依 flatMask 漸漸減弱（地基與牆不會懸空）
+ * - 有建築的平地區（村莊、商店、教堂）內不凹陷；巢穴與大魔王戰場（craterable）可以凹：依 flatMask 漸漸減弱（地基與牆不會懸空）
  * - 旁邊有河時多一條水道（從坑緣挖到河中心），水會流進來：池子的水位慢慢升到河的水位
  * 不存檔（重新整理頁面地形恢復原狀）。數值在 config.stoneFall.crater。
  * @type {{x:number,z:number,r:number,bottom:number,rim:number,
@@ -23,7 +23,7 @@ export function addCrater(x, z, r, bottom, rim) {
 /** 平地區內不凹陷的比例（0 = 完全不凹） */
 function craterMask(x, z) {
   const m = config.stoneFall.crater;
-  return smoothstep(m.flatMaskMin, m.flatMaskMax, flatMask(x, z));
+  return smoothstep(m.flatMaskMin, m.flatMaskMax, flatMask(x, z, true)); // 巢穴、大魔王戰場可以凹
 }
 
 /** 點到線段的距離 */
