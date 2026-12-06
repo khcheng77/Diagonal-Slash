@@ -1011,7 +1011,7 @@ export const config = {
   },
 
   progression: {
-    maxLevel: 60,
+    maxLevel: 99,
     // 升到下一級所需經驗：round(xpBase * level ^ xpGrowth)
     xpBase: 30,
     xpGrowth: 1.45,
@@ -1024,7 +1024,7 @@ export const config = {
   // 斬擊隨等級成長（以 slash 的基礎值為起點）：長度、粗細、連砍數、範圍從 Lv1 的基礎值
   // 依等級比例平均長到 fullLevel 時的最大值（之後不再變）；傷害沒有上限，每級 + damagePerLevel
   slashGrowth: {
-    fullLevel: 60, // 這一級全部到頂
+    fullLevel: 99, // 這一級全部到頂
     lengthMax: 2.4, // 有效長度（螢幕短邊比例）
     paddingMax: 60, // 判定粗細（CSS px）
     damagePerLevel: 0.75,
@@ -1076,7 +1076,7 @@ export const config = {
   // 牠倒了就射附近的敵人；點地面就往那個方向射。連發結束後才冷卻；按住不放就一輪接一輪
   bow: {
     // 連發數與冷卻從 Lv1 的值依等級比例平均變化，fullLevel 到頂（之後不再變）；按住可以連發
-    fullLevel: 60,
+    fullLevel: 99,
     cooldown: 0.7, // 秒（等級 1）
     cooldownMin: 0.32, // fullLevel 時的冷卻（連發之間仍有一點停頓）
     range: 32, // 瞄準範圍（公尺）
