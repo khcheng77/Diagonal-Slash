@@ -5,21 +5,28 @@ import { config } from '../config.js';
  * - 攻擊方式選擇（斬擊／雷電／火／水／光箭／弓箭，一次只用一種）：目前的方式亮起；冷卻中顯示遮罩；
  *   弓箭角落顯示一次幾支、水顯示目前的水球數
  * - 爆氣：怒氣以填滿的圓環顯示，滿了發光、可以按
+ * - 蒼石墜落（戒指）：有戒指時才出現在爆氣左邊，角落顯示持有數；施放中變暗
  * 桌機另有快捷鍵（config.weapons.list[].key、config.rage.key）。
  */
 /** 按鈕角落有小字的攻擊方式（弓箭：一次幾支；水、自動：水球數） */
 const COUNT_IDS = ['bow', 'water', 'auto'];
 
 export class ActionButtons {
-  /** @param {{onMode: (id: string) => void, onRage: () => void}} handlers */
-  constructor({ onMode, onRage }) {
+  /** @param {{onMode: (id: string) => void, onRage: () => void, onRing: () => void}} handlers */
+  constructor({ onMode, onRage, onRing }) {
     this.el = document.createElement('div');
     this.el.className = 'action-buttons';
     const keyHint = (code) => code.replace('Key', '').replace('Digit', '');
+    const sf = config.stoneFall;
     this.el.innerHTML = `
-      <button type="button" class="action-btn rage" aria-label="爆氣">
-        <span class="action-fill"></span><span class="action-icon">💥</span><span class="action-label">爆氣</span><kbd>${keyHint(config.rage.key)}</kbd>
-      </button>
+      <div class="special-row">
+        <button type="button" class="action-btn ring" aria-label="${sf.name}" hidden>
+          <span class="action-icon">${sf.icon}</span><span class="action-label">${sf.name}</span><span class="action-count"></span><kbd>${keyHint(sf.key)}</kbd>
+        </button>
+        <button type="button" class="action-btn rage" aria-label="爆氣">
+          <span class="action-fill"></span><span class="action-icon">💥</span><span class="action-label">爆氣</span><kbd>${keyHint(config.rage.key)}</kbd>
+        </button>
+      </div>
       <div class="weapon-row">
         ${config.weapons.list
           .map(
@@ -34,6 +41,8 @@ export class ActionButtons {
     document.body.appendChild(this.el);
     this.rageBtn = this.el.querySelector('.rage');
     this.rageFill = this.el.querySelector('.action-fill');
+    this.ringBtn = this.el.querySelector('.ring');
+    this.ringCount = this.ringBtn.querySelector('.action-count');
     this.countEls = new Map([...this.el.querySelectorAll('.weapon-btn')].filter((b) => b.querySelector('.action-count')).map((b) => [b.dataset.mode, b.querySelector('.action-count')]));
     this.modeBtns = new Map([...this.el.querySelectorAll('.weapon-btn')].map((b) => [b.dataset.mode, b]));
     // pointerdown 就觸發（手機上比 click 反應快），並擋下事件不讓斬擊／搖桿收到
@@ -44,6 +53,7 @@ export class ActionButtons {
         fn();
       });
     press(this.rageBtn, onRage);
+    press(this.ringBtn, onRing);
     for (const [id, btn] of this.modeBtns) press(btn, () => onMode(id));
     this._cache = {};
   }
@@ -55,8 +65,8 @@ export class ActionButtons {
   }
 
   /**
-   * @param {{mode:string, cooldowns:Object<string, number>, counts:Object<string, string>, rage:number, rageRequired:number}} s
-   * cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字
+   * @param {{mode:string, cooldowns:Object<string, number>, counts:Object<string, string>, rage:number, rageRequired:number, rings:number, ringBusy:boolean}} s
+   * cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字；rings 是蒼石墜落戒指的持有數
    */
   update(s) {
     this._set('mode', s.mode, (v) => {
@@ -72,5 +82,10 @@ export class ActionButtons {
     const pct = Math.round((s.rage / s.rageRequired) * 100);
     this._set('rage', pct, (v) => this.rageFill.style.setProperty('--p', `${v}%`));
     this._set('ready', pct >= 100, (v) => this.rageBtn.classList.toggle('ready', v));
+    this._set('rings', s.rings ?? 0, (v) => {
+      this.ringBtn.hidden = v <= 0;
+      this.ringCount.textContent = `×${v}`;
+    });
+    this._set('ringBusy', !!s.ringBusy, (v) => this.ringBtn.classList.toggle('busy', v));
   }
 }

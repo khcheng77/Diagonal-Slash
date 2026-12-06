@@ -292,6 +292,13 @@ export class CombatSystem {
     this.onKill?.(monster);
   }
 
+  /** 直接消失（蒼石墜落）：不切片、不擊退，照樣計數與給經驗金幣 */
+  obliterate(monster) {
+    if (!monster.alive) return;
+    monster.hp = 0;
+    this._kill(monster, null);
+  }
+
   /**
    * 同伴造成的傷害（不觸發命中停頓）。死亡時沿給定法線、穿過怪物中心的平面切開。
    * @param {THREE.Vector3} from 攻擊來源（決定擊退方向）

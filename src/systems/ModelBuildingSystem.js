@@ -483,6 +483,34 @@ export class ModelBuildingSystem {
     return true;
   }
 
+  /**
+   * 蒼石墜落：整棟消失（不倒下），之後照樣 repairTime 秒後修好。
+   * 不可破壞的建築（公會、商店、教堂）會拒絕。
+   */
+  vanish(group) {
+    if (!this.ready || group.indestructible || group.colliders.length === 0) return false;
+    group.bounds.getCenter(_v);
+    const size = group.bounds.getSize(new THREE.Vector3());
+    this.dust.burst(_v.x, 0.6, _v.z, Math.max(size.x, size.z) * 0.6, 30, 1.0);
+    const world = this.physics.world;
+    for (const c of group.colliders) if (c.collider) world.removeCollider(c.collider, false);
+    group.colliders = [];
+    group.cuts = config.villageModels.maxCutsPerBuilding;
+    group.repairTimer = config.building.repairTime;
+    group.cluster.dirty = true;
+    if (group.intact) {
+      group.intact = false;
+      this._rebuildIntact(group.cluster);
+    } else if (group.object) {
+      this.scene.remove(group.object);
+      group.materials.forEach((m) => m.dispose());
+      group.object = null;
+      group.materials = [];
+    }
+    this._refreshBounds(group);
+    return true;
+  }
+
   _createDebris(group, moving, center, outward, localPlanes) {
     const cfg = config.building;
     const { RAPIER, world } = this.physics;

@@ -356,6 +356,24 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 126, f1: 68, dur: 1.3, gain: 0.16, attack: 0.15, filter: { type: 'lowpass', f0: 900, f1: 400 } });
     s.hiss(t, { type: 'lowpass', f0: 700, dur: 1.1, gain: 0.25, attack: 0.15 });
   },
+  // 蒼石墜落：天空傳來的低沉嗡鳴（劍降下）
+  stoneCall: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 70, f1: 140, dur: 2.6, gain: 0.22, attack: 0.6 });
+    s.tone(t, { type: 'triangle', f0: 420, f1: 880, dur: 2.4, gain: 0.05, attack: 0.8 });
+    s.hiss(t, { type: 'bandpass', f0: 300, f1: 2400, q: 1.2, dur: 2.6, gain: 0.12, attack: 1.2 });
+  },
+  // 蒼石墜落：落地與爆開（重低音＋長長的崩落聲）
+  stoneImpact: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 90, f1: 28, dur: 1.6, gain: 0.5 });
+    s.tone(t, { type: 'sawtooth', f0: 60, f1: 30, dur: 1.2, gain: 0.18, filter: { type: 'lowpass', f0: 500, f1: 120 } });
+    s.hiss(t, { type: 'lowpass', f0: 1800, f1: 200, dur: 2.4, gain: 0.45 });
+    s.hiss(t + 0.15, { type: 'bandpass', f0: 600, f1: 150, q: 0.7, dur: 2.0, gain: 0.25 });
+  },
+  // 河水流進隕坑
+  flood: (s, t) => {
+    s.hiss(t, { type: 'bandpass', f0: 500, f1: 900, q: 0.8, dur: 3.0, gain: 0.18, attack: 0.4 });
+    s.hiss(t + 0.2, { type: 'lowpass', f0: 400, dur: 2.6, gain: 0.15, attack: 0.5 });
+  },
   // 擊敗 Boss：號角般的上行和弦
   victory: (s, t) => {
     [392, 523, 659, 784].forEach((f, i) => s.tone(t + i * 0.12, { type: 'triangle', f0: f, dur: 0.5, gain: 0.18 }));

@@ -101,6 +101,7 @@ export class Monster {
     this.goldFactor = null; // 特別的金幣倍率（王國之心的追兵）
     this.royalRole = null; // 王國之心：'chase'（追兵）或 'ambush'（埋伏）
     this.guardSpot = null; // 護衛的崗位
+    this.holdSpot = null; // 守在這裡（只走過去、不攻擊），QuestSystem 決定何時放開（王國之心終點前的守衛）
     this.waypoint = null;
     this.routeTimer = 0;
     this.engaged = !lair;

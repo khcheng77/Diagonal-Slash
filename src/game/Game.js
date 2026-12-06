@@ -54,6 +54,7 @@ import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
 import { resolveWater, inWater, crossesWater } from './waterways.js';
 import { WallSystem } from '../systems/WallSystem.js';
+import { StoneFall } from '../systems/StoneFall.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
 
 const NO_MOVE = { x: 0, z: 0 };
@@ -225,6 +226,7 @@ export class Game {
         if (this.paused || this.death) return;
         if (!this.abilities.burst()) this.sfx.play('denied');
       },
+      onRing: () => this.useRing(),
     });
     this.party = new PartyPanel();
     this.minimap = new Minimap();
@@ -236,6 +238,7 @@ export class Game {
     this.guild = new GuildSystem(this.scene, (guild) => this.openGuild(guild));
     this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null);
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
+    this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
     this.questMenu = new QuestMenu({
       onAccept: (id) => this.acceptQuest(id),
       onAbandon: () => this.abandonQuest(),
@@ -332,6 +335,7 @@ export class Game {
     this.quests.settleInterrupted(p.quest); // 上次進行中的任務在重新載入時中斷＝失敗
     this.quests.restore(p.defenseWins, p.revenge); // 擊退大軍的累積次數、進行中的大軍報復
     this.quests.kingKills = p.kingKills ?? 0; // 擊倒中央大魔王的次數（王國之心解鎖）
+    this.stoneFall.rings = p.rings ?? 0; // 蒼石墜落戒指的持有數
     return true;
   }
 
@@ -354,6 +358,7 @@ export class Game {
       quest: this.quests.pendingPenalty,
       defenseWins: this.quests.defenseWins,
       kingKills: this.quests.kingKills,
+      rings: this.stoneFall.rings,
       revenge: this.quests.revengeSave,
       x: pos.x,
       z: pos.z,
@@ -557,6 +562,12 @@ export class Game {
     }
   }
 
+  /** 使用一枚蒼石墜落戒指 */
+  useRing() {
+    if (this.paused || this.death) return;
+    if (!this.stoneFall.use()) this.sfx.play('denied');
+  }
+
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
       // 攻擊方式（1～7）與爆氣快捷鍵
@@ -564,6 +575,7 @@ export class Game {
         const weapon = config.weapons.list.find((w) => w.key === e.code);
         if (weapon) this.setWeapon(weapon.id);
         else if (e.code === config.rage.key && !this.abilities.burst()) this.sfx.play('denied');
+        else if (e.code === config.stoneFall.key && this.stoneFall.rings > 0) this.useRing();
       }
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
       if (this.shopMenu?.isOpen) this.closeShop();
@@ -608,6 +620,7 @@ export class Game {
     this.abilities.waterBolts.prewarm(this.renderer, this.camera, this.player.position); // 水魔法的水彈（各階段）
     this.abilities.rain.bolts.prewarm(this.renderer, this.camera, this.scene, this.player.position); // 光箭（飛行與爆開）
     this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）
+    this.stoneFall.fx.prewarm(this.renderer, this.scene, this.camera, this.player.position); // 蒼石墜落的巨劍（各階段）
     warm.forEach((m) => this.scene.remove(m));
     buildingWarm.forEach((o) => {
       this.scene.remove(o);
@@ -654,6 +667,7 @@ export class Game {
     this.quests.fixedUpdate(dt);
     while (this._portalQueue.length) this.portals.open(this._portalQueue.shift());
     this.portals.fixedUpdate(dt, this.player);
+    this.stoneFall.fixedUpdate(dt);
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
@@ -958,6 +972,7 @@ export class Game {
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
     this.buildings.updateView?.(this._focus);
+    this.stoneFall.render(frameDt); // 巨劍的煙與火花轉向這一幀的鏡頭
 
     this.renderer.render(this.scene, this.camera);
 
@@ -995,6 +1010,8 @@ export class Game {
       counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}`, auto: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
+      rings: this.stoneFall.rings,
+      ringBusy: this.stoneFall.busy,
     });
     const quest = this.quests.status();
     this.questTracker.update(quest);

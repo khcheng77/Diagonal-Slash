@@ -1,4 +1,5 @@
 import { carvedHeight, bridgeDeckAt } from './waterways.js';
+import { applyCraters } from './craters.js';
 
 export { flatMask, forestAt } from './baseTerrain.js';
 
@@ -9,10 +10,11 @@ export { flatMask, forestAt } from './baseTerrain.js';
  * - heightAt：可以站立的高度（在橋上時是橋面），角色、怪物等用
  */
 
-export const terrainHeight = carvedHeight;
+/** 地面本身（含河道與蒼石墜落的隕坑） */
+export const terrainHeight = (x, z) => applyCraters(carvedHeight(x, z), x, z);
 
 export function heightAt(x, z) {
-  return bridgeDeckAt(x, z) ?? carvedHeight(x, z);
+  return bridgeDeckAt(x, z) ?? terrainHeight(x, z);
 }
 
 function normalOf(fn, x, z, out) {

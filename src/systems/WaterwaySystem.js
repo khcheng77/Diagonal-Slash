@@ -205,6 +205,14 @@ export class WaterwaySystem {
     return mesh;
   }
 
+  /** 地形改變了（隕坑）：道路重新貼地 */
+  rebuildRoads() {
+    const fresh = this._createRoads();
+    fresh.material.dispose();
+    this.roads.geometry.dispose();
+    this.roads.geometry = fresh.geometry;
+  }
+
   /** 水紋往下游流動 */
   update(dt) {
     this.water.material.map.offset.y -= config.waterways.river.flowSpeed * dt;

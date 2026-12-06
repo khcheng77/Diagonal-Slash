@@ -449,6 +449,7 @@ export class MonsterSpawner {
         monster.waypoint = this.route?.(monster, target) ?? null;
       }
       if (guarding) monster.waypoint = monster.guardSpot;
+      if (monster.holdSpot) monster.waypoint = monster.holdSpot;
       const event = monster.fixedUpdate(dt, target, this.monsters);
       if (event) events.push({ monster, event, target });
       // 太遠就回收；弓箭手部隊用自己的（較遠的）距離

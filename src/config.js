@@ -531,7 +531,7 @@ export const config = {
       princess: { file: 'Cleric', height: 1.7, tint: '#ffc2e0', crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
       pursuers: {
         // 區域魔王級的怪物共 84 隻：1/3 從公主身後追來（chase），2/3 埋伏在河的南岸（ambush）：
-        // 公主一過橋（不管走哪座）就在她前方冒出來，之後陸續在往終點的路上補上
+        // 公主一過橋（不管走哪座）在她前方冒出一批，往終點的路上再分幾批，終點前還守著 10 隻
         total: 28, // 追兵（從身後追來）總數
         maxActive: 8, // 場上最多同時幾隻追兵（手機效能）
         interval: 1.7, // 每隔幾秒補一隻追兵
@@ -543,9 +543,21 @@ export const config = {
         slamWindup: 0.4, // 蓄力時間短一點（區域魔王 0.9 秒），不然一直在走的公主都躲得掉
         slamRadius: 4.5,
         recycleDistance: 75, // 離公主這麼遠（例如被河或牆擋在另一邊）就收回，之後在公主附近重新出現
+        // 埋伏（共 crossing + route.total + guard.count = 56 隻）：過河時一批、沿路分幾批、終點前守著一批
         ambush: {
-          total: 56, // 埋伏總數
-          maxActive: 12, // 場上最多同時幾隻埋伏（和追兵合計最多 20 隻區域魔王級的怪物）
+          crossing: 20, // 公主一過河就在她前方冒出來的數量
+          route: {
+            total: 26, // 之後沿路分批出現的總數
+            at: [0.75, 0.5, 0.28], // 公主離終點的距離剩下「過河時距離 × 這些比例」時各來一批（平均分配）
+          },
+          guard: {
+            count: 10, // 守在終點前的數量
+            triggerDistance: 75, // 公主離終點這麼近時在終點前出現（站崗）
+            ring: [5, 15], // 離終點多遠（往公主那一側）
+            spread: 16, // 左右散開
+            engageDistance: 24, // 公主走到這麼近、或被打到，才離開崗位衝過來
+          },
+          maxActive: 12, // 場上最多同時幾隻埋伏（不含終點守衛；和追兵合計最多 20 隻區域魔王級的怪物）
           spawnPerStep: 2, // 每個邏輯步最多冒出幾隻
           ahead: [26, 40], // 在公主前方（往終點方向）多遠冒出來
           spread: 16, // 左右散開
@@ -1283,6 +1295,43 @@ export const config = {
       scrollSpeed: 3.2, // 火舌往上捲的速度
       noiseScale: [1.3, 1.6], // 雜訊頻率（沿弧長每公尺、沿高度）
       colors: { deep: '#6a0c00', mid: '#e8420c', hot: '#ffa628', core: '#fff1b8' },
+    },
+  },
+
+  // 蒼石墜落（戒指）：完成「王國之心」得到一枚（可以累積），一枚只能用一次。
+  // 一把巨劍從天而降（00GameDevs Fire God Sword Descent，systems/StoneFallFx.js），爆開時
+  // 施放當下「畫面 × viewScale」範圍內（且離玩家 maxDistance 公尺內）的怪物（含中央大魔王）、樹、石頭、城牆、房屋全部消失
+  // （公會、商店、教堂不受影響；房屋與牆段之後照樣自動修好；怪物照樣給經驗與金幣），地面砸出隕坑，旁邊有河時河水流進坑裡
+  stoneFall: {
+    name: '蒼石墜落',
+    icon: '💍',
+    key: 'KeyF',
+    viewScale: 1.3, // 畫面範圍的倍數（投影座標 |x|、|y| ≤ 這個值）
+    maxDistance: 110, // 鏡頭看得到地平線：最遠只到這裡（公尺；霧在 125 公尺全白）
+    impactAhead: 14, // 巨劍落在玩家前方（畫面上方 = 世界 -z）多遠
+    speed: 2, // 特效播放速度（原檔 6.25 秒落地、8.25 秒爆開；2 倍速約 3.1／4.1 秒）
+    blastRadius: 26, // 特效爆炸的半徑（公尺）：原檔約 80，依此縮放
+    modelRadius: 80,
+    // 顏色：原檔是火紅色，戒指叫「蒼石」改成蒼藍色（改回原色就刪掉 colors）
+    colors: { coreColor: '#effbff', flameColor: '#3aa8ff', deepColor: '#1a2f8f', cloudColor: '#111827' },
+    glowIntensity: 1,
+    landTrauma: 0.6, // 落地時畫面震動
+    blastTrauma: 1.0, // 爆開時
+    crater: {
+      radius: 20, // 隕坑半徑（公尺）
+      depth: 4.5, // 坑底比中心原本的地面低多少
+      flatFraction: 0.5, // 坑底平的部分（半徑比例）
+      rim: 0.9, // 坑緣隆起
+      rimWidth: 0.25, // 坑緣寬度（半徑比例）
+      wobble: 0.14, // 坑緣不是正圓：半徑依角度起伏的比例
+      flatMaskMin: 0.15, // 平地區（村莊等）內不凹陷：flatMask 低於這個值完全不凹、高於 max 完全凹
+      flatMaskMax: 0.6,
+      waterReach: 16, // 坑緣到河岸這麼近：挖一條水道，河水流進坑裡
+      channelHalfWidth: 2.2,
+      channelBelow: 0.7, // 水道底比河的水位低多少
+      channelTime: 1.2, // 河水沿水道流到坑裡的時間（秒）
+      fillTime: 7, // 坑裡的水升到河的水位要幾秒
+      blockDepth: 0.3, // 積水比這個深就走不過去（和河一樣被推回岸上）
     },
   },
 

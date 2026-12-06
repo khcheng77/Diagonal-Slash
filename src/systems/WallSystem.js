@@ -318,6 +318,22 @@ export class WallSystem {
     return true;
   }
 
+  /** 蒼石墜落：整段消失（不倒下），之後照樣 repairTime 秒後修好 */
+  vanish(seg) {
+    if (seg.broken || seg.gate) return false;
+    seg.broken = true;
+    seg.repairTimer = config.walls.repairTime;
+    seg.mesh.setMatrixAt(seg.instance, ZERO);
+    seg.mesh.instanceMatrix.needsUpdate = true;
+    this.dust?.burst(seg.x, seg.y + 1, seg.z, seg.len * 0.5, 16, 0.8);
+    return true;
+  }
+
+  /** 所有完好的牆段（不含門） */
+  get intactSegments() {
+    return this.rings.flatMap((r) => r.segments.filter((s) => !s.gate && !s.broken));
+  }
+
   // ---------- 更新 ----------
 
   /** 修補缺口（固定步長） */

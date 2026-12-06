@@ -50,6 +50,7 @@ export function loadProgress() {
     // 選填：存檔時進行中的任務（重新載入＝中斷＝失敗，要賠償）
     quest: d.quest && typeof d.quest === 'object' && isNum(d.quest.penalty) && d.quest.penalty > 0 ? { title: String(d.quest.title ?? '任務'), penalty: Math.floor(d.quest.penalty) } : null,
     kingKills: isNum(d.kingKills) ? Math.max(0, Math.floor(d.kingKills)) : 0, // 選填：擊倒中央大魔王的次數
+    rings: isNum(d.rings) ? Math.max(0, Math.floor(d.rings)) : 0, // 選填：蒼石墜落戒指的持有數
     defenseWins: isNum(d.defenseWins) ? Math.max(0, Math.floor(d.defenseWins)) : 0, // 選填：擊退大軍的累積次數
     // 選填：進行中的大軍報復（村莊名稱、已擊倒數）
     revenge: d.revenge && typeof d.revenge === 'object' && typeof d.revenge.village === 'string' && isNum(d.revenge.killed) ? { village: d.revenge.village, killed: Math.max(0, Math.floor(d.revenge.killed)), leaderKilled: d.revenge.leaderKilled === true } : null,

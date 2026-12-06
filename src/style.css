@@ -925,6 +925,34 @@ body {
   pointer-events: none;
 }
 
+/* 爆氣與蒼石墜落（戒指）排成一列：戒指只在有的時候出現 */
+.special-row {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.action-btn.ring {
+  border-color: #8fd3ff;
+  background: radial-gradient(circle at 50% 40%, rgba(70, 150, 230, 0.7), rgba(20, 30, 60, 0.75));
+  box-shadow: 0 0 12px 2px rgba(80, 170, 255, 0.6);
+}
+
+.action-btn.ring[hidden] {
+  display: none;
+}
+
+.action-btn.ring .action-count {
+  color: #cdeeff;
+  right: 8px;
+  bottom: 20px;
+}
+
+.action-btn.ring.busy {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
 /* 怒氣：圓環填滿 */
 .action-fill {
   position: absolute;

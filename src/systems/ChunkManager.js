@@ -299,6 +299,46 @@ export class ChunkManager {
     return true;
   }
 
+  /**
+   * 蒼石墜落：讓符合 pred(item, kind) 的樹與石頭直接消失（不倒下、不切片），記住不要再長出來。
+   * @returns {{x:number,y:number,z:number}[]} 消失的位置（給煙塵用）
+   */
+  vanishWhere(pred) {
+    const gone = [];
+    for (const chunk of this.chunks.values()) {
+      for (const kind of ['pines', 'oaks', 'rocks']) {
+        const list = chunk[kind];
+        for (let i = list.length - 1; i >= 0; i--) {
+          const item = list[i];
+          if (!pred(item, kind)) continue;
+          list.splice(i, 1);
+          const oi = chunk.obstacles.indexOf(item.obstacle);
+          if (oi >= 0) chunk.obstacles.splice(oi, 1);
+          this.cutTrees.add(item.id);
+          gone.push(item);
+        }
+      }
+    }
+    if (gone.length) this._rebuildInstances(this._lodX, this._lodZ);
+    return gone;
+  }
+
+  /** 地形改變了（隕坑）：重建 (x, z) 半徑 r 內的區塊網格，並讓剩下的植被貼回地面 */
+  refreshTerrain(x, z, r) {
+    const size = config.terrain.chunkSize;
+    for (const chunk of [...this.chunks.values()]) {
+      const cx = Math.max(chunk.cx * size, Math.min(x, (chunk.cx + 1) * size));
+      const cz = Math.max(chunk.cz * size, Math.min(z, (chunk.cz + 1) * size));
+      if (Math.hypot(cx - x, cz - z) > r) continue;
+      const old = chunk.mesh;
+      this.scene.remove(old);
+      old.geometry.dispose();
+      this.chunks.delete(`${chunk.cx},${chunk.cz}`);
+      this._build(chunk.cx, chunk.cz); // 種子固定：同樣的樹石，被砍過、消失的不會長回來
+    }
+    this._rebuildInstances(this._lodX, this._lodZ);
+  }
+
   /** 把所有已載入區塊的植被寫成連續的實例清單 */
   _rebuildInstances(x, z) {
     this._instancesDirty = false;

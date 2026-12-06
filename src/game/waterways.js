@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { baseHeight, smoothstep } from './baseTerrain.js';
 import { samplePath, segDist2, SegmentGrid } from '../utils/polyline.js';
+import { applyCraters, poolLevelAt } from './craters.js';
 
 /**
  * 河流、道路與橋（純資料＋查詢，決定性）：
@@ -235,8 +236,30 @@ export function bridgeDeckAt(x, z, margin = 0) {
 /** 是否在水裡（河道內、不在橋上），radius 為身體半徑 */
 export function inWater(x, z, radius = 0) {
   const r = riverAt(x, z);
-  if (!r || r.d >= r.halfWidth + radius) return false;
-  return bridgeAt(x, z) === null;
+  if (r && r.d < r.halfWidth + radius) return bridgeAt(x, z) === null;
+  return poolDepth(x, z) > config.stoneFall.crater.blockDepth;
+}
+
+/** 隕坑積水的深度（沒有積水回傳 0） */
+function poolDepth(x, z) {
+  const level = poolLevelAt(x, z);
+  return level === null ? 0 : level - applyCraters(carvedHeight(x, z), x, z);
+}
+
+/** 隕坑的池水：太深就往上坡推（一步 0.25 公尺，最多 40 步） */
+function resolvePool(pos) {
+  const limit = config.stoneFall.crater.blockDepth;
+  if (poolDepth(pos.x, pos.z) <= limit) return false;
+  for (let i = 0; i < 40 && poolDepth(pos.x, pos.z) > limit; i++) {
+    const e = 0.5;
+    const gx = applyCraters(carvedHeight(pos.x + e, pos.z), pos.x + e, pos.z) - applyCraters(carvedHeight(pos.x - e, pos.z), pos.x - e, pos.z);
+    const gz = applyCraters(carvedHeight(pos.x, pos.z + e), pos.x, pos.z + e) - applyCraters(carvedHeight(pos.x, pos.z - e), pos.x, pos.z - e);
+    const len = Math.hypot(gx, gz);
+    if (len < 1e-5) break;
+    pos.x += (gx / len) * 0.25;
+    pos.z += (gz / len) * 0.25;
+  }
+  return true;
 }
 
 /**
@@ -247,7 +270,7 @@ export function resolveWater(pos, prev, radius) {
   if (bridgeAt(pos.x, pos.z)) return false; // 在橋上
   const r = riverAt(pos.x, pos.z);
   const limit = r ? r.halfWidth + radius : 0;
-  if (!r || r.d >= limit) return false;
+  if (!r || r.d >= limit) return resolvePool(pos);
   const b = bridgeAt(prev.x, prev.z, radius);
   if (b) {
     // 從橋上要跨出去：留在橋面上
