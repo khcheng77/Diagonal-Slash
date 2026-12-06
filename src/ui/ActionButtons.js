@@ -72,7 +72,7 @@ export class ActionButtons {
 
   /**
    * @param {{mode:string, locked?:string[], cooldowns:Object<string, number>, counts:Object<string, string>, rage:number, rageRequired:number, rings:number, ringBusy:boolean}} s
-   * locked 是還不能用的攻擊方式（雷電要先買雷電戒指）；cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字；rings 是蒼石墜落戒指的持有數
+   * locked 是還不能用的攻擊方式（雷電、火、水、光箭要先買戒指）；cooldowns 是剩餘比例（0..1）；counts 是按鈕角落的小字；rings 是蒼石墜落戒指的持有數
    */
   update(s) {
     this._set('locked', (s.locked ?? []).join(','), () => {

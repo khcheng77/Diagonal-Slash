@@ -1,10 +1,11 @@
 import { config } from '../config.js';
 import { PartyRoster } from './PartyRoster.js';
+import { MenuTabs } from './MenuTabs.js';
 
 /**
- * 冒險者公會的選單：
+ * 冒險者公會的選單，兩個分頁：
  * - 任務：這間公會可以接的任務（說明、報酬、失敗賠償）、進行中的任務與「放棄」
- * - 同伴：雇用、升級、解散（PartyRoster；復活在教堂）
+ * - 組隊：雇用、升級、解散（PartyRoster；復活在教堂）
  * 一次只能接一個任務。開著時遊戲暫停（由 Game 控制），選單蓋住整個畫面並攔下指標事件。
  */
 export class QuestMenu {
@@ -29,16 +30,24 @@ export class QuestMenu {
         <h2 id="quest-title">冒險者公會</h2>
         <div class="quest-village"></div>
         <div class="shop-gold"><i class="coin"></i><b></b></div>
-        <div class="quest-active"></div>
-        <h3 class="shop-section">任務</h3>
-        <div class="shop-list quest-list"></div>
-        <h3 class="shop-section">同伴</h3>
-        <div class="shop-list quest-party"></div>
+        <div class="menu-tabs"></div>
+        <div data-pane="quests">
+          <div class="quest-active"></div>
+          <div class="shop-list quest-list"></div>
+          <p class="pause-note">一次只能接一個任務。完成得到報酬；失敗或放棄要賠償報酬的一半（金幣不夠就記成欠款）。</p>
+        </div>
+        <div data-pane="party">
+          <div class="shop-list quest-party"></div>
+          <p class="pause-note">同伴會自動跟著你戰鬥，攻擊力隨你的斬擊傷害成長；解散不退費，再雇用要從 Lv1 開始。倒下的同伴請到教堂復活。</p>
+        </div>
         <button type="button" class="pause-primary" data-action="close">離開公會</button>
-        <p class="pause-note">一次只能接一個任務。完成得到報酬；失敗或放棄要賠償報酬的一半（金幣不夠就記成欠款）。<br>同伴會自動跟著你戰鬥，攻擊力隨你的斬擊傷害成長；解散不退費，再雇用要從 Lv1 開始。</p>
       </div>
     `;
     document.body.appendChild(this.overlay);
+    this.tabs = new MenuTabs(this.overlay.querySelector('.shop-panel'), [
+      { id: 'quests', label: '📜 任務' },
+      { id: 'party', label: '🛡 組隊' },
+    ]);
     this.villageEl = this.overlay.querySelector('.quest-village');
     this.goldEl = this.overlay.querySelector('.shop-gold b');
     this.activeEl = this.overlay.querySelector('.quest-active');

@@ -257,7 +257,8 @@ export class Game {
     this.shopMenu = new ShopMenu({
       onClose: () => this.closeShop(),
       onBuyFood: (id) => this.buyFood(id),
-      onBuyLightning: () => this.buyLightning(),
+      onBuyRing: (id) => this.buyRing(id),
+      onSellRing: (id) => this.sellRing(id),
     });
     this.chapelMenu = new ChapelMenu({
       onClose: () => this.closeChapel(),
@@ -344,7 +345,7 @@ export class Game {
     this.quests.restore(p.defenseWins, p.revenge); // 擊退大軍的累積次數、進行中的大軍報復
     this.quests.kingKills = p.kingKills ?? 0; // 擊倒中央大魔王的次數（王國之心解鎖）
     this.stoneFall.rings = p.rings ?? 0; // 蒼石墜落戒指的持有數
-    this.abilities.lightningLevel = p.lightning ?? 0; // 雷電等級（0 = 還沒買雷電戒指）
+    Object.assign(this.abilities.ringLevels, p.magicRings ?? {}); // 魔戒等級（0 = 還沒買戒指）
     return true;
   }
 
@@ -368,7 +369,7 @@ export class Game {
       defenseWins: this.quests.defenseWins,
       kingKills: this.quests.kingKills,
       rings: this.stoneFall.rings,
-      lightning: this.abilities.lightningLevel,
+      magicRings: { ...this.abilities.ringLevels },
       revenge: this.quests.revengeSave,
       x: pos.x,
       z: pos.z,
@@ -491,34 +492,53 @@ export class Game {
 
   _shopState() {
     const alive = this.companions.alive.length;
-    const lv = this.abilities.lightningLevel;
     const prog = this.progression;
-    const max = config.magic.shop.maxLevel;
+    const max = config.magicRings.maxLevel;
     return {
       gold: this.economy.gold,
       food: { food: this.food.food, max: this.food.max, partySize: alive + 1, drain: this.food.drainRate(alive) },
-      lightning: {
-        level: lv,
-        maxLevel: max,
-        price: lv < 1 ? config.magic.shop.ringPrice : prog.lightningGemPrice(lv),
-        ...prog.lightningStats(lv),
-        next: lv >= 1 && lv < max ? prog.lightningStats(lv + 1) : null,
-      },
+      rings: config.magicRings.list.map((def) => {
+        const lv = this.abilities.ringLevels[def.id];
+        return {
+          def,
+          level: lv,
+          maxLevel: max,
+          price: prog.ringBuyPrice(def.id, lv),
+          sell: prog.ringSellPrice(def.id, lv),
+          stats: prog.ringStats(def.id, lv),
+          next: lv >= 1 && lv < max ? prog.ringStats(def.id, lv + 1) : null,
+        };
+      }),
     };
   }
 
-  /** 商店：沒有雷電戒指就買戒指（解鎖雷電 Lv1），有了就買雷電寶石（升一級，價格每級翻倍） */
-  buyLightning() {
-    const s = config.magic.shop;
-    const lv = this.abilities.lightningLevel;
-    const price = lv < 1 ? s.ringPrice : this.progression.lightningGemPrice(lv);
-    if (price == null || !this.economy.spend(price)) return this.sfx.play('denied');
-    this.abilities.lightningLevel = lv + 1;
+  /** 商店（魔戒）：沒有戒指就買戒指（解鎖該魔法 Lv1），有了就買寶石（升一級，價格每級翻倍） */
+  buyRing(id) {
+    const def = config.magicRings.list.find((d) => d.id === id);
+    const lv = this.abilities.ringLevels[id];
+    const price = this.progression.ringBuyPrice(id, lv);
+    if (!def || price == null || !this.economy.spend(price)) return this.sfx.play('denied');
+    this.abilities.ringLevels[id] = lv + 1;
     this.sfx.play('buy');
     this.saveNow();
     this.shopMenu.render(this._shopState());
-    if (lv < 1) this.banner.show(`${s.ringIcon} 得到${s.ringName}！`, ['右下角 ⚡ 可以使用雷電魔法'], 'gold');
-    else this.banner.show(`${s.gemIcon} 雷電升到 Lv ${lv + 1}`, [], 'gold');
+    if (lv < 1) this.banner.show(`${def.icon} 得到${def.ringName}！`, [`右下角 ${def.icon} 可以使用了`], 'gold');
+    else this.banner.show(`${def.icon} ${def.gemName}：升到 Lv ${lv + 1}`, [], 'gold');
+  }
+
+  /** 商店（魔戒）：賣回戒指，退還總花費 × sellRatio，等級歸零（正在用的話換回斬擊） */
+  sellRing(id) {
+    const def = config.magicRings.list.find((d) => d.id === id);
+    const lv = this.abilities.ringLevels[id];
+    if (!def || lv < 1) return this.sfx.play('denied');
+    const refund = this.progression.ringSellPrice(id, lv);
+    this.abilities.ringLevels[id] = 0;
+    if (this.abilities.mode === id) this.abilities.setMode('slash');
+    this.economy.add(refund);
+    this.sfx.play('buy');
+    this.saveNow();
+    this.shopMenu.render(this._shopState());
+    this.banner.show(`${def.icon} 賣掉${def.ringName}`, [`拿回 ${refund} 金幣`]);
   }
 
   // ---------- 教堂（復活同伴） ----------
@@ -828,11 +848,11 @@ export class Game {
   /** 切換攻擊方式（斬擊／魔法／弓箭，一次只用一種） */
   setWeapon(id) {
     if (this.paused || this.death) return;
-    if (id === 'magic' && this.abilities.lightningLevel < 1) {
-      // 雷電要先在商店買雷電戒指
+    if (!this.abilities.owns(id)) {
+      // 魔法要先在商店買戒指
       this.sfx.play('denied');
-      const s = config.magic.shop;
-      this.banner.show(`${s.ringIcon} 還沒有${s.ringName}`, ['到商店購買後才能使用雷電魔法']);
+      const def = config.magicRings.list.find((d) => d.id === id);
+      this.banner.show(`${def.icon} 還沒有${def.ringName}`, ['到商店的「魔戒」買了才能使用']);
       return;
     }
     if (this.abilities.setMode(id)) this.sfx.play('swing');
@@ -1104,14 +1124,18 @@ export class Game {
     const bow = this.progression.bowStats();
     this.actionButtons.update({
       mode: this.abilities.mode,
-      locked: this.abilities.lightningLevel < 1 ? ['magic'] : [],
+      locked: config.magicRings.list.filter((d) => !this.abilities.owns(d.id)).map((d) => d.id),
       cooldowns: {
         bow: this.abilities.bowCooldown / bow.cooldown,
-        magic: this.abilities.magicCooldown / this.progression.lightningStats(this.abilities.lightningLevel).cooldown,
-        light: this.abilities.rainCooldown / this.progression.lightRainStats().cooldown,
-        fire: this.abilities.fireCooldown / this.progression.fireStats().cooldown,
+        magic: this.abilities.magicCooldown / this.abilities.ringStats('magic').cooldown,
+        light: this.abilities.rainCooldown / this.abilities.ringStats('light').cooldown,
+        fire: this.abilities.fireCooldown / this.abilities.ringStats('fire').cooldown,
       },
-      counts: { bow: `×${bow.arrows}`, water: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}`, auto: `${this.abilities.orbs.length}/${this.progression.waterStats().orbs}` },
+      counts: {
+        bow: `×${bow.arrows}`,
+        water: this.abilities.owns('water') ? `${this.abilities.orbs.length}/${this.abilities.ringStats('water').orbs}` : '',
+        auto: this.abilities.owns('water') ? `${this.abilities.orbs.length}/${this.abilities.ringStats('water').orbs}` : '',
+      },
       rage: this.abilities.rage,
       rageRequired: this.abilities.rageRequired,
       rings: this.stoneFall.rings,

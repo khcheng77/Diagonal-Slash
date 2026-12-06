@@ -820,6 +820,39 @@ body {
   box-shadow: 0 0 10px 2px rgba(255, 60, 60, 0.85);
 }
 
+/* 商店、公會選單的分頁 */
+.menu-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 8px;
+  border-bottom: 2px solid #d9c49a;
+}
+
+.pause-panel .menu-tab {
+  flex: 1;
+  width: auto;
+  min-height: 40px;
+  margin: 0 0 -2px;
+  border: 2px solid #d9c49a;
+  border-bottom: none;
+  border-radius: 10px 10px 0 0;
+  background: #efe3c8;
+  color: #8a6a44;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.pause-panel .menu-tab.active {
+  background: #fffaf0;
+  color: #5a3a1a;
+  border-color: #c9a24a;
+  border-bottom: 2px solid #fffaf0;
+}
+
+[data-pane][hidden] {
+  display: none;
+}
+
 .shop-section {
   margin: 12px 0 6px;
   font-size: 14px;
@@ -1076,7 +1109,7 @@ body {
   filter: grayscale(0.9);
 }
 
-/* 還沒解鎖（雷電要先在商店買雷電戒指）：右上角小鎖 */
+/* 還沒解鎖（雷電、火、水、光箭要先在商店買戒指）：右上角小鎖 */
 .weapon-btn.locked::after {
   content: '🔒';
   position: absolute;

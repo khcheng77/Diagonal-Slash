@@ -21,7 +21,7 @@ const _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 /**
  * 攻擊方式（斬擊／魔法／弓箭三選一，mode）與斬擊以外的攻擊：
  * - 斬擊：由 CombatSystem 處理（只有 mode 為 'slash' 時才判定）
- * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（lightningStats：依雷電等級；要先在商店買雷電戒指）
+ * - 雷電（mode 'magic'）：點畫面上的怪物劈出閃電（雷電、火、水、光箭都要先在商店買戒指，能力依戒指等級：ringStats）
  * - 火（'fire'）：往點的方向噴出火焰，射程內、扇形（fireStats().arc）裡的敵人都受傷；越遠越晚燒到
  * - 水（'water'）：按住畫面時身邊有水球繞圈；附近有敵人就一顆顆自動追蹤射出（waterStats）
  * - 自動（'auto'）：不用碰螢幕——水球一直繞圈、遇敵追蹤射出；弓箭、雷電、火、光箭冷卻一好就往面向（前進）方向自動施放（config.autoFire）
@@ -46,7 +46,8 @@ export class PlayerAbilities {
     this.mode = config.weapons.default; // 'slash' | 'magic' | 'fire' | 'water' | 'light' | 'bow' | 'auto'
     this.bowCooldown = 0;
     this.magicCooldown = 0;
-    this.lightningLevel = 0; // 雷電等級：0 = 還沒買雷電戒指（不能用），商店的雷電寶石一次升一級（存檔選填欄位）
+    // 魔戒等級（config.magicRings）：0 = 還沒買戒指（不能用），寶石一次升一級；存檔選填欄位 magicRings
+    this.ringLevels = Object.fromEntries(config.magicRings.list.map((d) => [d.id, 0]));
     this.rainCooldown = 0; // 光箭的冷卻
     this.fireCooldown = 0;
     this._fireHits = []; // 火焰推進中、還沒燒到的敵人 { m, t, damage, from }
@@ -212,9 +213,24 @@ export class PlayerAbilities {
 
   // ---------- 攻擊方式 ----------
 
+  /** 有沒有這個魔法的戒指（不是魔戒的攻擊方式一律 true） */
+  owns(id) {
+    return !(id in this.ringLevels) || this.ringLevels[id] > 0;
+  }
+
+  /** 計算能力用的等級（還沒有戒指也當 Lv1，給介面顯示） */
+  ringLevel(id) {
+    return Math.max(1, this.ringLevels[id] ?? 1);
+  }
+
+  /** 這個魔法的能力（依戒指等級） */
+  ringStats(id) {
+    return this.progression.ringStats(id, this.ringLevel(id));
+  }
+
   setMode(mode) {
     if (!config.weapons.list.some((w) => w.id === mode) || mode === this.mode) return false;
-    if (mode === 'magic' && this.lightningLevel < 1) return false; // 雷電要先在商店買雷電戒指
+    if (!this.owns(mode)) return false; // 魔法要先在商店買戒指
     this.mode = mode;
     this.slashInput.slashEnabled = mode === 'slash';
     return true;
@@ -391,9 +407,9 @@ export class PlayerAbilities {
    * 被村莊的牆擋住就施放失敗。
    */
   castMagic(target) {
-    if (this.magicCooldown > 0 || this.player.dead || this.lightningLevel < 1) return false;
+    if (this.magicCooldown > 0 || this.player.dead || !this.owns('magic')) return false;
     const m = config.magic;
-    const stats = this.progression.lightningStats(this.lightningLevel);
+    const stats = this.ringStats('magic');
     const p = this.player.position;
     if (this.attackBlocked(p.x, p.z, target.position.x, target.position.z)) {
       this.sfx.play('denied');
@@ -444,7 +460,7 @@ export class PlayerAbilities {
    * @param {THREE.Vector3} point
    */
   castLightRain(point) {
-    if (this.rainCooldown > 0 || this.player.dead) return false;
+    if (this.rainCooldown > 0 || this.player.dead || !this.owns('light')) return false;
     const r = config.magic.lightRain;
     const p = this.player.position;
     const dx = point.x - p.x;
@@ -456,7 +472,7 @@ export class PlayerAbilities {
       return false;
     }
     if (d > 0.5) this.player.yaw = Math.atan2(dx, dz);
-    const stats = this.progression.lightRainStats();
+    const stats = this.ringStats('light');
     this.rain.cast(target, stats, this.player.yaw);
     this.rainCooldown = stats.cooldown;
     this.player.playAttack();
@@ -471,9 +487,9 @@ export class PlayerAbilities {
    * @param {THREE.Vector3|null} point 點到的地面（沒有就往面向的方向）
    */
   castFire(point) {
-    if (this.fireCooldown > 0 || this.player.dead) return false;
+    if (this.fireCooldown > 0 || this.player.dead || !this.owns('fire')) return false;
     const f = config.fire;
-    const stats = this.progression.fireStats();
+    const stats = this.ringStats('fire');
     const p = this.player.position;
     if (point && Math.hypot(point.x - p.x, point.z - p.z) > 0.3) this.player.yaw = Math.atan2(point.x - p.x, point.z - p.z);
     const yaw = this.player.yaw;
@@ -522,7 +538,7 @@ export class PlayerAbilities {
   /** 水球繞圈的位置（世界座標）；center 是玩家位置（render 時用插值後的位置） */
   _orbPos(orb, center, out) {
     const w = config.water;
-    const max = this.progression.waterStats().orbs;
+    const max = this.ringStats('water').orbs;
     const a = this._orbAngle + (orb.slot / max) * Math.PI * 2;
     return out.set(center.x + Math.sin(a) * w.orbitRadius, center.y + w.orbitHeight + Math.sin(a * 2 + orb.slot) * 0.12, center.z + Math.cos(a) * w.orbitRadius);
   }
@@ -532,10 +548,10 @@ export class PlayerAbilities {
    */
   _updateWater(dt) {
     const w = config.water;
-    const stats = this.progression.waterStats();
+    const stats = this.ringStats('water');
     this._orbAngle += w.orbitSpeed * dt;
     this._waterFireTimer = Math.max(0, this._waterFireTimer - dt);
-    const holding = ((this.mode === 'water' && this._waterHeld) || this.mode === 'auto') && !this.player.dead;
+    const holding = ((this.mode === 'water' && this._waterHeld) || this.mode === 'auto') && !this.player.dead && this.owns('water');
     if (!holding) {
       // 放開：水球化成水花散掉
       for (const orb of this.orbs) this.vfx?.burst('waterHit', this._orbPos(orb, this.player.position, _v), 0.5);
@@ -613,20 +629,20 @@ export class PlayerAbilities {
       this.fireBow({ point: new THREE.Vector3(p.x + fx * a.bowAimDistance, p.y, p.z + fz * a.bowAimDistance) });
     }
     // 雷電：前方最近的敵人
-    if (this.lightningLevel > 0 && this.magicCooldown <= 0 && front && frontD <= a.lightningRange) {
+    if (this.owns('magic') && this.magicCooldown <= 0 && front && frontD <= a.lightningRange) {
       const keep = this.player.yaw;
       this.castMagic(front);
       this.player.yaw = keep; // 不要讓施法改變前進的面向
     }
     // 火：前方射程內有敵人才噴
-    if (this.fireCooldown <= 0) {
-      const range = this.progression.fireStats().range;
+    if (this.owns('fire') && this.fireCooldown <= 0) {
+      const range = this.ringStats('fire').range;
       if (inFront.some((e) => e.d <= range)) this.castFire(new THREE.Vector3(p.x + fx * 3, p.y, p.z + fz * 3));
     }
     // 光箭：落在前方，落點附近有敵人才放
-    if (this.rainCooldown <= 0) {
+    if (this.owns('light') && this.rainCooldown <= 0) {
       const at = new THREE.Vector3(p.x + fx * a.lightDistance, p.y, p.z + fz * a.lightDistance);
-      const reach = this.progression.lightRainStats().radius + a.lightEnemyMargin;
+      const reach = this.ringStats('light').radius + a.lightEnemyMargin;
       if (inFront.some((e) => Math.hypot(e.m.position.x - at.x, e.m.position.z - at.z) <= reach)) this.castLightRain(at);
     }
   }

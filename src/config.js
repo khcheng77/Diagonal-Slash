@@ -1060,6 +1060,20 @@ export const config = {
     ],
   },
 
+  // 魔戒：雷電、火、水、光箭一開始都不能用，要在商店（魔戒分頁）買對應的戒指（＝該魔法 Lv1）；
+  // 之後買寶石一次升一級（強度看魔法自己的等級，不看玩家等級），價格 = gemPrice × 2^(目前等級 − 1)。
+  // 可以賣回：退還 這個魔法總共花的錢（戒指＋所有寶石）× sellRatio，等級歸零
+  magicRings: {
+    maxLevel: 15,
+    sellRatio: 0.5,
+    list: [
+      { id: 'magic', ringName: '雷電戒指', gemName: '雷電寶石', icon: '⚡', ringPrice: 300, gemPrice: 150, note: '點怪物劈出閃電；高等級會連鎖' },
+      { id: 'fire', ringName: '火焰戒指', gemName: '火焰寶石', icon: '🔥', ringPrice: 300, gemPrice: 150, note: '往點的方向噴出一整片扇形火海' },
+      { id: 'water', ringName: '流水戒指', gemName: '流水寶石', icon: '💧', ringPrice: 300, gemPrice: 150, note: '按住畫面，水球繞身、遇敵自動追蹤' },
+      { id: 'light', ringName: '光箭戒指', gemName: '光箭寶石', icon: '🌟', ringPrice: 300, gemPrice: 150, note: '點地面或怪物，天上降下一陣光箭' },
+    ],
+  },
+
   // 弓箭（選弓箭時點畫面）：按一下就連發好幾支箭（依序射出，連發數隨等級增加）——點到的怪物先射，
   // 牠倒了就射附近的敵人；點地面就往那個方向射。連發結束後才冷卻；按住不放就一輪接一輪
   bow: {
@@ -1109,17 +1123,6 @@ export const config = {
     chainRange: 7, // 連鎖跳到這麼近的敵人（公尺）
     chainFalloff: 0.7, // 每跳一次傷害乘上這個比例
     trauma: 0.18, // 畫面震動
-    // 雷電不是一開始就有：在商店買「雷電戒指」才能用（雷電 Lv1）；
-    // 之後買「雷電寶石」一次升一級（傷害、冷卻、連鎖都依雷電等級，不看玩家等級），價格 = gemPrice × 2^(目前雷電等級 − 1)
-    shop: {
-      ringName: '雷電戒指',
-      ringIcon: '⚡',
-      ringPrice: 300,
-      gemName: '雷電寶石',
-      gemIcon: '💎',
-      gemPrice: 150,
-      maxLevel: 15,
-    },
     // 光箭（獨立的攻擊方式 'light'）：點畫面，天上降下一陣光箭落在點的位置周圍（點在怪物身上就落在牠周圍），
     // 每支落地時對附近的敵人造成範圍傷害；傷害以魔法傷害為基準
     lightRain: {

@@ -79,19 +79,37 @@ export class Progression {
     };
   }
 
-  /** 雷電：強度看雷電等級（商店的雷電戒指＝Lv1，雷電寶石一次升一級），不看玩家等級 */
-  lightningStats(lightningLevel) {
-    return this.magicStats(Math.max(1, lightningLevel));
+  /** 魔戒（config.magicRings）：某個魔法在某個等級的能力（雷電／火／水／光箭的 stats） */
+  ringStats(id, level) {
+    const lv = Math.max(1, level);
+    if (id === 'magic') return this.magicStats(lv);
+    if (id === 'fire') return this.fireStats(lv);
+    if (id === 'water') return this.waterStats(lv);
+    return this.lightRainStats(lv);
   }
 
-  /** 雷電寶石的價格（升到下一級）：gemPrice × 2^(目前等級 − 1)；滿級回傳 null */
-  lightningGemPrice(lightningLevel) {
-    const s = config.magic.shop;
-    if (lightningLevel < 1 || lightningLevel >= s.maxLevel) return null;
-    return s.gemPrice * 2 ** (lightningLevel - 1);
+  /** 寶石的價格（從 level 升到下一級）：gemPrice × 2^(level − 1)；還沒有戒指或滿級回傳 null */
+  ringGemPrice(id, level) {
+    const r = config.magicRings;
+    const def = r.list.find((d) => d.id === id);
+    if (level < 1 || level >= r.maxLevel) return null;
+    return def.gemPrice * 2 ** (level - 1);
   }
 
-  /** 光箭（魔法模式點地面）：一次落下幾支、散佈半徑、每支傷害、冷卻 */
+  /** 下一次購買的價格：還沒有戒指＝戒指價，有了＝寶石價（滿級 null） */
+  ringBuyPrice(id, level) {
+    return level < 1 ? config.magicRings.list.find((d) => d.id === id).ringPrice : this.ringGemPrice(id, level);
+  }
+
+  /** 賣回的價格：這個魔法總共花的錢（戒指＋寶石）× sellRatio */
+  ringSellPrice(id, level) {
+    if (level < 1) return 0;
+    const def = config.magicRings.list.find((d) => d.id === id);
+    const spent = def.ringPrice + def.gemPrice * (2 ** (level - 1) - 1);
+    return Math.floor(spent * config.magicRings.sellRatio);
+  }
+
+  /** 光箭（等級＝光箭戒指的等級）：一次落下幾支、散佈半徑、每支傷害、冷卻 */
   lightRainStats(level = this.level) {
     const r = config.magic.lightRain;
     const n = level - 1;
@@ -108,7 +126,7 @@ export class Progression {
     const f = config.fire;
     const n = level - 1;
     return {
-      range: this.slashStats(level).reach * f.rangeFactor,
+      range: this.slashStats().reach * f.rangeFactor, // 射程看玩家等級（斬擊範圍），其他看火的等級
       arc: (f.arc * Math.PI) / 180,
       damage: f.damage + f.damagePerLevel * n,
       cooldown: Math.max(f.cooldownMin, f.cooldown - f.cooldownPerLevel * n),
