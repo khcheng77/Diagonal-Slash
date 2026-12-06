@@ -18,8 +18,7 @@ export class Progression {
   /** 升到下一級所需經驗 */
   xpToNext(level = this.level) {
     const p = config.progression;
-    const tiers = p.xpTiers.filter((t) => level >= t).length; // 經過了幾個分段（Lv20、50、80）
-    return Math.round(p.xpBase * Math.pow(level, p.xpGrowth) * Math.pow(p.xpTierRatio, tiers));
+    return Math.round(p.xpBase * Math.pow(level, p.xpGrowth));
   }
 
   /**
@@ -51,7 +50,7 @@ export class Progression {
     return {
       maxLength: s.maxLength + (g.lengthMax - s.maxLength) * t,
       padding: s.hitPadding + (g.paddingMax - s.hitPadding) * t,
-      damage: s.damage + g.damagePerLevel * (level - 1),
+      damage: s.damage + (g.damageMax - s.damage) * t,
       maxTargets: s.maxTargets + Math.floor((g.targetsMax - s.maxTargets) * t + 1e-9),
       minSpeed: s.minSpeed,
       reach: s.reach + (g.reachMax - s.reach) * t, // 斬擊範圍（公尺）
@@ -179,7 +178,14 @@ export class Progression {
   }
 }
 
-/** 等級成長的比例：Lv1 = 0，fullLevel 起 = 1，中間依等級平均 */
+/**
+ * 等級成長的比例：Lv1 = 0，fullLevel 起 = 1。
+ * (1 − milestoneShare) 每級平均成長；milestoneShare 平分給 milestones（Lv20、50、80），到那一級一次跳上去
+ */
 function growth(level, fullLevel) {
-  return Math.min(Math.max((level - 1) / Math.max(1, fullLevel - 1), 0), 1);
+  const p = config.progression;
+  const smooth = Math.min(Math.max((level - 1) / Math.max(1, fullLevel - 1), 0), 1);
+  const passed = p.milestones.filter((m) => level >= m).length;
+  const jumps = level >= fullLevel ? 1 : passed / p.milestones.length;
+  return smooth * (1 - p.milestoneShare) + jumps * p.milestoneShare;
 }
