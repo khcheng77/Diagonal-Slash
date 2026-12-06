@@ -98,7 +98,7 @@ npm run build    # 產出 dist/
 - 存檔：`systems/SaveSystem.js`，進度與設定分兩個 localStorage key（「重新開始」只清進度）。所有讀寫包 try/catch；讀取時驗證欄位，格式或 `config.save.version` 不符就當作沒有存檔。改存檔格式時遞增 version。
 - 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。
 - 測試存檔時注意：頁面在 reload／pagehide 時會把目前進度寫回去，直接改 localStorage 再 reload 會被蓋掉；要測讀檔邏輯就直接呼叫 `loadProgress()`。
-- 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。最下面的小符號（`config.cheats.symbol`）點了出現輸入框，送出時 `Game.applyCheat(code)`（不分大小寫、忽略空白，`config.cheats.codes`：showmethemoney 金幣 +10000、iamtheringking 蒼石墜落戒指 +1）；輸入框的按鍵 stopPropagation，不會觸發遊戲快捷鍵（Esc 除外）。
+- 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。最下面的小符號（`config.cheats.symbol`）點了出現輸入框，送出時 `Game.applyCheat(code)`（不分大小寫、忽略空白，`config.cheats.codes`：showmethemoney 金幣 +10000、iamtheringking 蒼石墜落戒指 +1、allbankinmyhome 金幣 +1000000）；輸入框的按鍵 stopPropagation，不會觸發遊戲快捷鍵（Esc 除外）。
 - 砍樹：CombatSystem 只在有斬擊的幀，取玩家周圍 `config.trees.cutRange` 內的樹做投影判定。被砍的樹由 `ChunkManager.removeTree` 移出實例清單與碰撞，id 記在 `cutTrees`（區塊重新載入不會長回來，但不存檔）。倒下動畫是 `entities/TreePiece.js` 的鉸鏈旋轉，不經過 Rapier。
 - 切片材質的切口顏色是各材質自己的 uniform（`userData.capColor`）：怪物是血紅、樹是木頭色。
 - 模型建築（Quaternius Medieval Village MegaKit，CC0 免費版）：`scripts/prepare-village-assets.mjs <MegaKit glTF 資料夾>` 挑出用到的零件、移除貼圖參照、底色貼圖縮成 512px JPG，輸出到 `public/assets/village/`（已 commit）。新增零件時改腳本的 PIECES 與 `config.villageModels.pieces` 後重跑。

@@ -959,6 +959,7 @@ export const config = {
     codes: {
       showmethemoney: { gold: 10000, text: '金幣 +10000' },
       iamtheringking: { rings: 1, text: '蒼石墜落戒指 +1' },
+      allbankinmyhome: { gold: 1000000, text: '金幣 +1000000' },
     },
   },
 
