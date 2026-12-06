@@ -953,6 +953,35 @@ body {
   box-shadow: none;
 }
 
+/* 選落點中：戒指發亮、畫面上方出現提示 */
+.action-btn.ring.aiming {
+  border-color: #fff;
+  box-shadow: 0 0 18px 6px rgba(120, 200, 255, 0.95);
+  animation: rage-ready 0.6s ease-in-out infinite alternate;
+}
+
+.ring-aim-hint {
+  position: fixed;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(16, 32, 64, 0.78);
+  border: 1px solid rgba(140, 210, 255, 0.8);
+  color: #e6f6ff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  z-index: 13;
+}
+
+.ring-aim-hint[hidden] {
+  display: none;
+}
+
 /* 怒氣：圓環填滿 */
 .action-fill {
   position: absolute;

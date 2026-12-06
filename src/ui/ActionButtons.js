@@ -5,7 +5,7 @@ import { config } from '../config.js';
  * - 攻擊方式選擇（斬擊／雷電／火／水／光箭／弓箭，一次只用一種）：目前的方式亮起；冷卻中顯示遮罩；
  *   弓箭角落顯示一次幾支、水顯示目前的水球數
  * - 爆氣：怒氣以填滿的圓環顯示，滿了發光、可以按
- * - 蒼石墜落（戒指）：有戒指時才出現在爆氣左邊，角落顯示持有數；施放中變暗
+ * - 蒼石墜落（戒指）：有戒指時才出現在爆氣左邊，角落顯示持有數；選落點中發亮並在畫面上方顯示提示；施放中變暗
  * 桌機另有快捷鍵（config.weapons.list[].key、config.rage.key）。
  */
 /** 按鈕角落有小字的攻擊方式（弓箭：一次幾支；水、自動：水球數） */
@@ -39,6 +39,12 @@ export class ActionButtons {
       </div>
     `;
     document.body.appendChild(this.el);
+    // 選落點的提示（不攔截觸控）
+    this.aimHint = document.createElement('div');
+    this.aimHint.className = 'ring-aim-hint';
+    this.aimHint.hidden = true;
+    this.aimHint.textContent = `${sf.icon} 點畫面選擇${sf.name}的落點（再按一次戒指取消）`;
+    document.body.appendChild(this.aimHint);
     this.rageBtn = this.el.querySelector('.rage');
     this.rageFill = this.el.querySelector('.action-fill');
     this.ringBtn = this.el.querySelector('.ring');
@@ -87,5 +93,9 @@ export class ActionButtons {
       this.ringCount.textContent = `×${v}`;
     });
     this._set('ringBusy', !!s.ringBusy, (v) => this.ringBtn.classList.toggle('busy', v));
+    this._set('ringAiming', !!s.ringAiming, (v) => {
+      this.ringBtn.classList.toggle('aiming', v);
+      this.aimHint.hidden = !v;
+    });
   }
 }

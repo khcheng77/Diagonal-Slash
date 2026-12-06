@@ -219,6 +219,7 @@ export class Game {
     this.abilities.attackBlocked = (ax, az, bx, bz) => this.walls.blocks(ax, az, bx, bz, 'attack');
     // 觸控：只有按在搖桿周圍才是移動，其他地方都能斬擊／輕點
     this.slashInput.isReserved = (x, y) => this.input.joystick.inZone(x, y);
+    this.slashInput.interceptPress = (x, y) => this._ringTap(x, y); // 蒼石墜落選落點
     this.combat.onDamage = (amount) => this.abilities.addRage(amount);
     this.actionButtons = new ActionButtons({
       onMode: (id) => this.setWeapon(id),
@@ -562,10 +563,23 @@ export class Game {
     }
   }
 
-  /** 使用一枚蒼石墜落戒指 */
+  /** 蒼石墜落戒指：進入選落點狀態（再按一次取消）；接著點畫面決定落點（slashInput.interceptPress） */
   useRing() {
     if (this.paused || this.death) return;
-    if (!this.stoneFall.use()) this.sfx.play('denied');
+    if (this.stoneFall.aiming) this.stoneFall.cancelAim();
+    else if (!this.stoneFall.beginAim()) this.sfx.play('denied');
+  }
+
+  /** 選落點中點了畫面：點到地面就落在那裡（點到天空不算，繼續選） */
+  _ringTap(x, y) {
+    if (!this.stoneFall.aiming) return false;
+    if (this.paused || this.death) {
+      this.stoneFall.cancelAim();
+      return false;
+    }
+    const point = this.abilities._groundPoint(x, y);
+    if (!point || !this.stoneFall.useAt(point)) this.sfx.play('denied');
+    return true;
   }
 
   _bindPauseEvents() {
@@ -578,6 +592,10 @@ export class Game {
         else if (e.code === config.stoneFall.key && this.stoneFall.rings > 0) this.useRing();
       }
       if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+      if (e.code === 'Escape' && this.stoneFall.aiming) {
+        this.stoneFall.cancelAim(); // Esc 先取消選落點
+        return;
+      }
       if (this.shopMenu?.isOpen) this.closeShop();
       else if (this.questMenu?.isOpen) this.closeGuild();
       else if (this.paused) this.resume();
@@ -875,6 +893,7 @@ export class Game {
   onPlayerDeath() {
     this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss, respawn: this._nearestRespawn(this.player.position) };
     this.player.dead = true;
+    this.stoneFall.cancelAim();
     this.player.velocity.set(0, 0, 0);
     this.quests.onPlayerDeath(); // 進行中的任務失敗
     this.sfx.play('down');
@@ -1012,6 +1031,7 @@ export class Game {
       rageRequired: this.abilities.rageRequired,
       rings: this.stoneFall.rings,
       ringBusy: this.stoneFall.busy,
+      ringAiming: this.stoneFall.aiming,
     });
     const quest = this.quests.status();
     this.questTracker.update(quest);

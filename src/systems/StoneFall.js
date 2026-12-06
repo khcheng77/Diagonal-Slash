@@ -10,7 +10,8 @@ const _p = new THREE.Vector4();
 
 /**
  * 蒼石墜落（戒指）：完成「王國之心」得到一枚，可以累積；一枚只能用一次（config.stoneFall）。
- * 使用：巨劍落在玩家前方 impactAhead 公尺（特效 StoneFallFx），爆開時：
+ * 使用：按戒指（或 F）進入選落點狀態，再點畫面決定巨劍落下的位置（離玩家太遠拉回 aimRange；再按一次取消）。
+ * 巨劍落在那裡（特效 StoneFallFx），爆開時：
  * - 施放當下「畫面 × viewScale」範圍內（離玩家 maxDistance 內）或隕坑內的
  *   怪物（含中央大魔王；照樣給經驗金幣）、樹、石頭、城牆段、房屋全部消失（公會、商店、教堂不受影響；房屋、牆段之後照樣自動修好）
  * - 地面砸出隕坑（game/craters.js；坑會碰到平地區——村莊、商店、教堂、巢穴——就不凹陷）；坑緣 waterReach 內有河時挖一條水道，河水沿水道流進坑裡、水位慢慢升到河的水位
@@ -23,6 +24,7 @@ export class StoneFall {
     this.fx = new StoneFallFx(game.scene);
     this.cast = null; // 進行中的施放 { center, viewProj, view, player, t, landed, detonated }
     this.pools = []; // 有積水的隕坑 { crater, disk, channel, t }
+    this.aiming = false; // 選落點中（下一次點畫面決定落點）
   }
 
   get busy() {
@@ -34,15 +36,35 @@ export class StoneFall {
     this.rings += n;
   }
 
-  /** 使用一枚：回傳是否成功 */
-  use() {
+  /** 進入選落點狀態：回傳是否成功 */
+  beginAim() {
+    if (this.rings <= 0 || this.cast) return false;
+    this.aiming = true;
+    return true;
+  }
+
+  cancelAim() {
+    this.aiming = false;
+  }
+
+  /**
+   * 使用一枚，落在 point（點畫面得到的地面位置；離玩家超過 aimRange 拉回）。回傳是否成功
+   * @param {THREE.Vector3} point
+   */
+  useAt(point) {
     const g = this.game;
+    this.aiming = false;
     if (this.rings <= 0 || this.cast) return false;
     this.rings--;
     const c = config.stoneFall;
     const p = g.player.position;
-    const cx = p.x;
-    const cz = p.z - c.impactAhead; // 鏡頭方位固定：畫面上方 = 世界 -z
+    let cx = point.x;
+    let cz = point.z;
+    const d = Math.hypot(cx - p.x, cz - p.z);
+    if (d > c.aimRange) {
+      cx = p.x + ((cx - p.x) / d) * c.aimRange;
+      cz = p.z + ((cz - p.z) / d) * c.aimRange;
+    }
     const center = new THREE.Vector3(cx, terrainHeight(cx, cz), cz);
     g.camera.updateMatrixWorld();
     this.cast = {
@@ -214,6 +236,7 @@ export class StoneFall {
   /** 倒下醒來、重新開始：放到一半的特效收起來（地形與積水保留） */
   reset() {
     this.cast = null;
+    this.aiming = false;
     this.fx.stop();
   }
 }

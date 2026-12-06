@@ -22,6 +22,8 @@ export class SlashInput {
     this.slashEnabled = true;
     /** @type {(x:number, y:number) => boolean} 觸控時保留給搖桿的位置（Game 注入） */
     this.isReserved = () => false;
+    /** @type {null | ((x:number, y:number) => boolean)} 回傳 true 就把這次按下整個吃掉（例如蒼石墜落選落點；Game 注入） */
+    this.interceptPress = null;
 
     surface.addEventListener('pointerdown', (e) => this._onDown(e));
     surface.addEventListener('pointermove', (e) => this._onMove(e));
@@ -37,6 +39,10 @@ export class SlashInput {
 
   _onDown(e) {
     if (!this._accepts(e) || this.active.has(e.pointerId)) return;
+    if (this.interceptPress?.(e.clientX, e.clientY)) {
+      e.preventDefault();
+      return;
+    }
     this.surface.setPointerCapture?.(e.pointerId);
     const t = e.timeStamp / 1000;
     const trail = { points: [{ x: e.clientX, y: e.clientY, t, weak: false }], ended: false };
