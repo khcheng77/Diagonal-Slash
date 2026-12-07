@@ -180,7 +180,7 @@ export class MonsterSpawner {
     return this._spawn(this._pickType(), spot[0], spot[1], { elite: Math.random() < diff.eliteChance });
   }
 
-  /** 生成 Boss：出現在玩家前方（畫面上方），一定看得到；附近沒地方（玩家在牆內）回傳 null，稍後再試 */
+  /** 生成 Boss：出現在玩家前方（鏡頭前方＝畫面上方），一定看得到；附近沒地方（玩家在牆內）回傳 null，稍後再試 */
   spawnBoss(player, forward) {
     if (this.boss) return this.boss;
     const b = config.boss;

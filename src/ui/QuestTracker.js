@@ -1,9 +1,11 @@
 /**
- * 進行中任務的小面板：任務名稱、目前狀態、商隊血條或倒數計時、指向目標的箭頭（鏡頭方位固定：畫面上方 = 世界 -z）。
+ * 進行中任務的小面板：任務名稱、目前狀態、商隊血條或倒數計時、指向目標的箭頭（依目前的視角換算螢幕方向）。
  * 不攔截指標事件。
  */
 export class QuestTracker {
-  constructor() {
+  /** @param {{worldToScreenDir:(dx:number, dz:number)=>[number, number]}} [view] 鏡頭（CameraFollow） */
+  constructor(view = null) {
+    this.view = view;
     this.el = document.createElement('div');
     this.el.className = 'quest-tracker';
     this.el.innerHTML = `
@@ -43,6 +45,9 @@ export class QuestTracker {
     const t = s.target;
     const show = t && t.distance > 6;
     this.arrow.style.visibility = show ? 'visible' : 'hidden';
-    if (show) this.arrow.style.transform = `rotate(${Math.atan2(t.dz, t.dx)}rad)`;
+    if (show) {
+      const [sx, sy] = this.view ? this.view.worldToScreenDir(t.dx, t.dz) : [t.dx, t.dz];
+      this.arrow.style.transform = `rotate(${Math.atan2(sy, sx)}rad)`;
+    }
   }
 }

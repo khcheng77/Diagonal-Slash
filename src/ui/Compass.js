@@ -2,11 +2,15 @@ import { config } from '../config.js';
 
 /**
  * 右上角的指引箭頭（可以有多行）：每行一個目標，顯示方向與距離。
- * 鏡頭方位固定（畫面上方 = 世界 -z），所以世界方向可以直接換算成螢幕上的角度。
+ * 世界方向依目前的視角（view.worldToScreenDir）換算成螢幕上的角度。
  */
 export class Compass {
-  /** @param {{key:string, color:string}[]} rows 每一行的識別鍵與顏色 */
-  constructor(rows) {
+  /**
+   * @param {{key:string, color:string}[]} rows 每一行的識別鍵與顏色
+   * @param {{worldToScreenDir:(dx:number, dz:number)=>[number, number]}} [view] 鏡頭（CameraFollow）
+   */
+  constructor(rows, view = null) {
+    this.view = view;
     this.el = document.createElement('div');
     this.el.className = 'compass';
     document.body.appendChild(this.el);
@@ -30,8 +34,9 @@ export class Compass {
     const show = !!target && target.distance > config.shop.compassHideDistance;
     r.row.classList.toggle('visible', show);
     if (!show) return;
-    // 箭頭字元朝右（螢幕 +x）；螢幕 y 向下對應世界 +z
-    r.arrow.style.transform = `rotate(${Math.atan2(target.dz, target.dx)}rad)`;
+    // 箭頭字元朝右（螢幕 +x），螢幕 y 向下
+    const [sx, sy] = this.view ? this.view.worldToScreenDir(target.dx, target.dz) : [target.dx, target.dz];
+    r.arrow.style.transform = `rotate(${Math.atan2(sy, sx)}rad)`;
     const text = `${target.label} ${Math.round(target.distance)}m`;
     if (text !== r.text) {
       r.label.textContent = text;

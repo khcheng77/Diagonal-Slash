@@ -720,6 +720,12 @@ export const config = {
     lairEngagedColor: '#ff7a5c', // 開戰中（閃爍）
     lairDefeatedColor: 'rgba(150, 150, 150, 0.6)', // 已擊敗、等待重生
     lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
+    // 小地圖跟著視角旋轉（畫面上方＝鏡頭前方）；拖曳小地圖轉動視角，點 N 回到朝北
+    northColor: '#ff6a5a',
+    northRadius: 7, // N 標記半徑（px，桌機；手機依地圖大小縮放，最小 6）
+    northTapRadius: 18, // 點在 N 周圍這個距離內（px）算點到
+    tapMove: 6, // 移動不超過這個距離（px）才算點一下
+    dragDeadZone: 8, // 離地圖中心太近時角度不穩，不轉
   },
 
   // 食物：隊伍的糧食（能量）會隨時間消耗，人越多吃越快；吃完了又沒買，所有人每秒扣血。
@@ -1607,6 +1613,10 @@ export const config = {
       resolution: 1024, // 投影圖寬度（px），高度依村莊比例
       hazeNear: 0.25, // 投影圖混入天空色的比例：fullDetailDistance 時
       hazeFar: 0.8, // maxDistance 時（越遠越淡，像遠山）
+      // 旋轉視角後重拍投影圖：鏡頭角度和拍攝時差超過 recaptureAngle 度、而且停止旋轉 recaptureSettle 秒後，
+      // 看得到的投影圖每幀重拍一張（走近時看到完整模型的不用拍，切回投影圖時才拍）
+      recaptureAngle: 12,
+      recaptureSettle: 0.35,
     },
     maxCutsPerBuilding: 3, // 同一棟最多被切幾次（每次切都會多一個 clipping plane）
     minColliderHalf: 0.06, // 很薄的零件（地板）碰撞盒的最小半厚度
@@ -1700,6 +1710,13 @@ export const config = {
     offset: [0, 6.5, 12],
     lookAtHeight: 1.5,
     followSharpness: 8, // 越大跟得越緊
+    // 手動旋轉視角：拖曳小地圖（地圖跟著轉，畫面上方＝鏡頭前方）、Q／E 鍵；點小地圖的 N 回到朝北
+    rotate: {
+      keyLeft: 'KeyQ',
+      keyRight: 'KeyE',
+      keySpeed: 110, // Q／E 每秒轉幾度
+      sharpness: 14, // 鏡頭角度追上目標角度的速度（越大越緊）
+    },
   },
 
   input: {

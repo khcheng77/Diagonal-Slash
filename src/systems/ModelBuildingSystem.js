@@ -4,6 +4,7 @@ import { villageTemplates } from '../game/villageTemplates.js';
 import { mergeSimple } from '../game/villageAssets.js';
 import { createRoofModuleGeometry, createRoofModuleMaterial } from '../game/propAssets.js';
 import { addCameraFade } from '../utils/cameraFade.js';
+import { shortestAngle } from '../utils/screenMath.js';
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -39,6 +40,8 @@ export class ModelBuildingSystem {
     this.scene = scene;
     this.dust = dust;
     this.assets = assets;
+    this.viewYaw = 0; // 目前的視角（投影圖依這個方向拍）
+    this._yawStill = 0; // 視角停止轉動多久了（秒）
     this.physics = null;
     this.groups = []; // 站著的部分（每棟建築一個；被切後仍是同一個物件，只是變小）
     this.debris = [];
@@ -200,7 +203,7 @@ export class ModelBuildingSystem {
   }
 
   /**
-   * 用與遊戲鏡頭相同的方向（鏡頭方位固定）把聚落目前的樣子拍成透明背景的圖，
+   * 用遊戲鏡頭目前的方向（視角可以旋轉：cluster.captureYaw 記下拍攝時的角度）把聚落目前的樣子拍成透明背景的圖，
    * 貼在一張面向鏡頭的平面上。平面往鏡頭方向挪，讓底邊剛好在地面上，不會被地形吃掉。
    */
   _capture(cluster) {
@@ -219,7 +222,7 @@ export class ModelBuildingSystem {
     for (const g of cluster.groups) if (g.colliders.length) box.union(g.bounds);
     if (box.isEmpty()) return;
     const center = box.getCenter(new THREE.Vector3());
-    const dir = new THREE.Vector3(...config.camera.offset).normalize(); // 從村莊指向鏡頭
+    const dir = new THREE.Vector3(...config.camera.offset).applyAxisAngle(_up, this.viewYaw).normalize(); // 從村莊指向鏡頭
     const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
     cam.position.copy(center).addScaledVector(dir, 500);
     cam.lookAt(center);
@@ -290,6 +293,7 @@ export class ModelBuildingSystem {
     imp.quaternion.copy(cam.quaternion);
     imp.scale.set(w, h, 1);
     cluster.dirty = false;
+    cluster.captureYaw = this.viewYaw;
   }
 
   _setFull(cluster, full) {
@@ -298,20 +302,33 @@ export class ModelBuildingSystem {
     for (const g of cluster.groups) if (g.object) g.object.visible = full;
   }
 
-  /** 每幀呼叫：依玩家距離切換完整模型／投影圖，並更新投影圖的霧化程度 */
-  updateView(playerPos) {
+  /**
+   * 每幀呼叫：依玩家距離切換完整模型／投影圖，並更新投影圖的霧化程度。
+   * 視角轉動後（和拍攝時差超過 recaptureAngle、停止轉動 recaptureSettle 秒）看得到的投影圖每幀重拍一張。
+   */
+  updateView(playerPos, viewYaw = 0, dt = 0) {
     if (!this.renderer) return;
     const lod = config.villageModels.lod;
+    if (Math.abs(viewYaw - this.viewYaw) > 1e-4) this._yawStill = 0;
+    else this._yawStill += dt;
+    this.viewYaw = viewYaw;
+    const maxOff = THREE.MathUtils.degToRad(lod.recaptureAngle);
+    const stale = (c) => Math.abs(shortestAngle(c.captureYaw, viewYaw)) > maxOff;
+    let recaptured = this._yawStill < lod.recaptureSettle; // 轉動中先不拍
     for (const c of this.clusters) {
       const d = Math.hypot(playerPos.x - c.x, playerPos.z - c.z);
       if (c.full && d > lod.fullDetailDistance + lod.hysteresis) {
-        if (c.dirty) this._capture(c); // 被切過：重拍，遠景也顯示切過的樣子
+        if (c.dirty || stale(c)) this._capture(c); // 被切過或視角轉過：重拍，遠景也顯示切過的樣子
         this._setFull(c, false);
       } else if (!c.full && d < lod.fullDetailDistance - lod.hysteresis) {
         this._setFull(c, true);
       }
       if (!c.impostor) continue;
       c.impostor.visible = !c.full && d < lod.maxDistance;
+      if (c.impostor.visible && !recaptured && stale(c)) {
+        this._capture(c); // 一幀最多重拍一張，分散負擔
+        recaptured = true;
+      }
       const t = THREE.MathUtils.clamp((d - lod.fullDetailDistance) / (lod.maxDistance - lod.fullDetailDistance), 0, 1);
       c.impostor.userData.haze.value = THREE.MathUtils.lerp(lod.hazeNear, lod.hazeFar, t);
     }

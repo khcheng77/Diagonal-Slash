@@ -748,13 +748,20 @@ body {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
 }
 
-/* 小地圖：桌機在左下角；手機在右側、指引箭頭下方（不攔截觸控） */
+/* 小地圖：桌機在左下角；手機在右側、指引箭頭下方。拖曳＝轉動視角（事件不會傳到遊戲畫面） */
 .minimap {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
   bottom: max(12px, env(safe-area-inset-bottom));
-  pointer-events: none;
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
   z-index: 10;
+}
+
+.minimap:active {
+  cursor: grabbing;
 }
 
 @media (max-width: 640px) {

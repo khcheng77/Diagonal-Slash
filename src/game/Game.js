@@ -172,7 +172,7 @@ export class Game {
       { key: 'shop', color: config.shop.markerColor },
       { key: 'village', color: config.shop.villageCompassColor },
       { key: 'chapel', color: config.chapel.compassColor },
-    ]);
+    ], this.cameraFollow);
     this.companions = new CompanionSystem({
       scene: this.scene,
       player: this.player,
@@ -231,7 +231,11 @@ export class Game {
       onRing: () => this.useRing(),
     });
     this.party = new PartyPanel();
-    this.minimap = new Minimap();
+    // 小地圖跟著視角轉；拖曳小地圖轉動視角、點 N 回到朝北
+    this.minimap = new Minimap(this.cameraFollow, {
+      onRotate: (d) => this.cameraFollow.rotateBy(d),
+      onReset: () => this.cameraFollow.resetYaw(),
+    });
     this.combat.damageMultiplier = () => this.companions.playerDamageMultiplier();
     this.combat.onAllyHit = (killed) => this.sfx.play(killed ? 'slice' : 'hit');
     this.shops = new ShopSystem(this.scene, () => this.openShop());
@@ -249,7 +253,7 @@ export class Game {
       onRelease: (kind) => this.releaseCompanion(kind),
       describe: (kind, level) => this.describeCompanion(kind, level),
     });
-    this.questTracker = new QuestTracker();
+    this.questTracker = new QuestTracker(this.cameraFollow);
     this.respawnPoints = this._findRespawnPoints(); // 每個村莊一個醒來的地方
     this.fade = new ScreenFade();
     /** @type {{phase: 'out'|'hold'|'in', t: number, hadBoss: boolean}|null} 倒下的演出 */
@@ -687,6 +691,14 @@ export class Game {
     return true;
   }
 
+  /** Q／E 鍵轉動視角（拖曳小地圖由 Minimap 直接呼叫 cameraFollow.rotateBy） */
+  _rotateView(frameDt) {
+    const r = config.camera.rotate;
+    const down = this.input.keyboard.down;
+    const dir = (down.has(r.keyRight) ? 1 : 0) - (down.has(r.keyLeft) ? 1 : 0);
+    if (dir) this.cameraFollow.rotateBy(dir * THREE.MathUtils.degToRad(r.keySpeed) * frameDt);
+  }
+
   _bindPauseEvents() {
     window.addEventListener('keydown', (e) => {
       // 攻擊方式（1～7）與爆氣快捷鍵
@@ -1101,9 +1113,10 @@ export class Game {
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);
     this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
+    this._rotateView(frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.world.follow(this.camera, this._focus);
-    this.buildings.updateView?.(this._focus);
+    this.buildings.updateView?.(this._focus, this.cameraFollow.viewYaw, frameDt);
     this.stoneFall.render(frameDt); // 巨劍的煙與火花轉向這一幀的鏡頭
 
     this.renderer.render(this.scene, this.camera);
