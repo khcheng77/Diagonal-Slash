@@ -104,11 +104,35 @@ export class PortalSystem {
   /** 傳送：落在目的地的開戰範圍外、面向目的地；同伴一起過去 */
   _teleport(pt) {
     const c = config.portal;
+    this.game.vfx.burst('portalOpen', new THREE.Vector3(pt.x, pt.y + c.height, pt.z));
+    this._arrive(pt.dest, pt.x, pt.z);
+  }
+
+  /**
+   * 密技 wrapping1～4（config.cheats）：直接傳送到第 n 個傳送點（1～3 區域魔王的巢穴、4 中央大魔王的戰場），
+   * 落點和傳送門一樣在開戰範圍外（從玩家現在的方向那一側）。回傳目的地名稱，沒有就 null
+   */
+  warpTo(n) {
+    const s = this.game.spawner;
+    const a = config.areaBoss;
+    const l = s.lairs[n - 1];
+    const dest = l
+      ? { x: l.x, z: l.z, keep: a.aggroRadius, name: `「${a.types[l.type].name}」的巢穴` }
+      : n === s.lairs.length + 1
+        ? { x: s.king.x, z: s.king.z, keep: s.king.aggroRadius, name: `${config.demonKing.name}的戰場` }
+        : null;
+    if (!dest || this.game.player.dead) return null;
+    const p = this.game.player.position;
+    this._arrive(dest, p.x, p.z);
+    return dest.name;
+  }
+
+  /** 落在目的地 d 的開戰範圍外（從 (fromX, fromZ) 那一側）、面向目的地；同伴一起過去 */
+  _arrive(d, fromX, fromZ) {
+    const c = config.portal;
     const g = this.game;
-    const d = pt.dest;
-    const back = Math.atan2(pt.x - d.x, pt.z - d.z); // 從傳送門來的方向那一側落地
+    const back = Math.atan2(fromX - d.x, fromZ - d.z);
     const spot = this._findSpot(d.x, d.z, d.keep + c.arriveMargin, back) ?? [d.x + Math.sin(back) * (d.keep + c.arriveMargin), d.z + Math.cos(back) * (d.keep + c.arriveMargin)];
-    g.vfx.burst('portalOpen', new THREE.Vector3(pt.x, pt.y + c.height, pt.z));
     const p = g.player;
     p.placeAt(spot[0], spot[1], Math.atan2(d.x - spot[0], d.z - spot[1]));
     g.buildings.resolveCircle(p.position, config.village.collisionRadius);

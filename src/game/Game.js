@@ -586,11 +586,20 @@ export class Game {
       this.sfx.play('denied');
       return null;
     }
+    let text = c.text;
+    if (c.warp) {
+      const name = this.portals.warpTo(c.warp);
+      if (!name) {
+        this.sfx.play('denied');
+        return null;
+      }
+      text = `傳送到${name}附近（繼續遊戲後就在那裡）`;
+    }
     if (c.gold) this.economy.add(c.gold);
     if (c.rings) this.stoneFall.add(c.rings);
-    this.sfx.play('buy');
+    if (!c.warp) this.sfx.play('buy');
     this.saveNow();
-    return c.text;
+    return text;
   }
 
   /** 公會選單的同伴清單 */

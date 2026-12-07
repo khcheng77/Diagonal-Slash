@@ -960,6 +960,11 @@ export const config = {
       showmethemoney: { gold: 10000, text: '金幣 +10000' },
       iamtheringking: { rings: 1, text: '蒼石墜落戒指 +1' },
       allbankinmyhome: { gold: 1000000, text: '金幣 +1000000' },
+      // 傳送到打倒魔王後傳送門通往的地點（落在開戰範圍外）：1～3 區域魔王的巢穴（晨風村、松林村、河谷村旁），4 中央大魔王的戰場
+      wrapping1: { warp: 1 },
+      wrapping2: { warp: 2 },
+      wrapping3: { warp: 3 },
+      wrapping4: { warp: 4 },
     },
   },
 
