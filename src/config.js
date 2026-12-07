@@ -961,6 +961,7 @@ export const config = {
       iamtheringking: { rings: 1, text: '蒼石墜落戒指 +1' },
       allbankinmyhome: { gold: 1000000, text: '金幣 +1000000' },
       // 傳送到打倒魔王後傳送門通往的地點（落在開戰範圍外）：1～3 區域魔王的巢穴（晨風村、松林村、河谷村旁），4 中央大魔王的戰場
+      myprecious: { rings: 10, text: '蒼石墜落戒指 +10' },
       wrapping1: { warp: 1 },
       wrapping2: { warp: 2 },
       wrapping3: { warp: 3 },
@@ -1346,7 +1347,8 @@ export const config = {
     maxDistance: 110, // 鏡頭看得到地平線：最遠只到這裡（公尺；霧在 125 公尺全白）
     aimRange: 60, // 點畫面決定落點：離玩家超過這個距離就拉回（公尺）
     speed: 2, // 特效播放速度（原檔 6.25 秒落地、8.25 秒爆開；2 倍速約 3.1／4.1 秒）
-    blastRadius: 26, // 特效爆炸的半徑（公尺）：原檔約 80，依此縮放
+    blastRadius: 34, // 特效爆炸的半徑（公尺）：原檔約 80，依此縮放
+    areaRadius: 40, // 落點這個半徑內一定全部消失（不管在不在畫面上）：涵蓋一整個村莊連同圍欄（河谷村半徑 28＋牆 4）
     modelRadius: 80,
     // 顏色：原檔是火紅色，戒指叫「蒼石」改成蒼藍色（改回原色就刪掉 colors）
     colors: { coreColor: '#effbff', flameColor: '#3aa8ff', deepColor: '#1a2f8f', cloudColor: '#111827' },
@@ -1415,21 +1417,21 @@ export const config = {
   },
 
   // 爆氣：玩家造成的傷害（斬擊、弓箭、魔法）會累積成怒氣，滿了就能按（桌機 R 鍵）
-  // 畫面上的敵人受到傷害，與距離成反比：傷害 = power × refDistance ÷ max(距離, minDistance)
+  // 周圍（火魔法射程內）的敵人受到傷害，與距離成反比：傷害 = power × refDistance ÷ max(距離, minDistance)
   rage: {
     key: 'KeyR',
     required: 30, // 等級 1 時需要累積的傷害
     requiredPerLevel: 6, // 每升一級需要多累積（斬擊傷害也會變大）
-    power: 6, // 等級 1、距離 refDistance 時的傷害
-    powerPerLevel: 2.5,
+    // 範圍＝火魔法的射程（斬擊範圍 × fire.rangeFactor），範圍外的敵人與建築不受影響
+    power: 15, // 等級 1、距離 refDistance 時的傷害（範圍縮小後提高威力）
+    powerPerLevel: 6,
     refDistance: 4,
     minDistance: 2, // 再近也只算這個距離（避免無限大）
     hitStop: 0.18,
     trauma: 0.9,
     ringColor: '#ffb04a',
-    ringSpeed: 40, // 衝擊波擴散速度（公尺／秒）
-    ringMaxRadius: 36,
-    // 震倒建築：每個目標受到的「震力」也是 power × refDistance ÷ 距離，超過門檻就倒（照樣收修繕費、之後自動修復）
+    ringSpeed: 30, // 衝擊波擴散速度（公尺／秒）；擴散到爆氣範圍為止
+    // 震倒建築：範圍內每個目標受到的「震力」也是 power × refDistance ÷ 距離，超過門檻就倒（照樣收修繕費、之後自動修復）
     topple: {
       fence: 3, // 圍欄一段
       building: 6, // 房屋（等級要能切建築的物理載入完成才會倒）

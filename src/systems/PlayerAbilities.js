@@ -113,20 +113,27 @@ export class PlayerAbilities {
     this.rage = Math.min(this.rageRequired, this.rage + amount);
     if (!wasReady && this.rageReady && !this._rageAnnounced) {
       this._rageAnnounced = true;
-      this.banner.show('怒氣已滿！', [`按下「爆氣」${matchMedia('(pointer: fine)').matches ? '（R 鍵）' : ''}，畫面上的敵人越近傷害越大`]);
+      this.banner.show('怒氣已滿！', [`按下「爆氣」${matchMedia('(pointer: fine)').matches ? '（R 鍵）' : ''}，周圍的敵人越近傷害越大`]);
     }
   }
 
-  /** 爆氣：畫面上的敵人依距離成反比受到傷害 */
+  /** 爆氣的範圍：和火魔法的射程一樣（斬擊範圍 × config.fire.rangeFactor，看玩家等級） */
+  get rageRange() {
+    return this.progression.fireStats().range;
+  }
+
+  /** 爆氣：範圍（rageRange）內的敵人依距離成反比受到傷害 */
   burst() {
     if (!this.rageReady || this.player.dead) return false;
     const r = config.rage;
     const power = this.progression.rageStats().power;
+    const range = this.rageRange;
     const p = this.player.position;
     let hits = 0;
     for (const m of [...this.spawner.monsters]) {
-      if (!m.alive || !this._onScreen(m)) continue;
+      if (!m.alive) continue;
       const d = Math.hypot(m.position.x - p.x, m.position.z - p.z);
+      if (d > range + m.size * 0.4) continue;
       const dmg = (power * r.refDistance) / Math.max(d, r.minDistance);
       // 從玩家往外的方向，切面是直立、垂直於這個方向的平面（像被衝擊波由內往外劈開）
       _n.set(m.position.x - p.x, 0, m.position.z - p.z);
@@ -135,7 +142,7 @@ export class PlayerAbilities {
       this.combat.damageMonster(m, dmg, p, _n.clone());
       hits++;
     }
-    this._toppleStructures(power);
+    this._toppleStructures(power, range);
     this.rage = 0;
     this.hitStop.trigger(r.hitStop);
     this.cameraFollow.addTrauma(r.trauma);
@@ -143,6 +150,7 @@ export class PlayerAbilities {
     this.sfx.play('slam');
     this.sfx.play('roar');
     this._waveR = 0.5;
+    this._waveMax = range;
     this.onBurst?.(hits);
     return true;
   }
@@ -152,16 +160,17 @@ export class PlayerAbilities {
    * 超過門檻（config.rage.topple）就從下半部斷開、上半部往遠離玩家的方向倒下。
    * 修繕費與音效由 onWallToppled／onBuildingToppled（Game）處理。
    */
-  _toppleStructures(power) {
+  _toppleStructures(power, range) {
     const r = config.rage;
     const t = r.topple;
     const p = this.player.position;
-    const force = (d) => (power * r.refDistance) / Math.max(d, r.minDistance);
+    // 超出爆氣範圍的不受力
+    const force = (d) => (d > range ? 0 : (power * r.refDistance) / Math.max(d, r.minDistance));
     // 牆段（圍欄、城牆）
     if (this.walls) {
       const segs = [];
       for (const ring of this.walls.rings) {
-        const maxD = (power * r.refDistance) / t[ring.kind];
+        const maxD = Math.min(range, (power * r.refDistance) / t[ring.kind]);
         if (Math.abs(Math.hypot(p.x - ring.cx, p.z - ring.cz) - ring.R) > maxD) continue;
         for (const seg of ring.segments) {
           if (seg.gate || seg.broken) continue;
@@ -722,7 +731,7 @@ export class PlayerAbilities {
     if (this._waveR >= 0) {
       const r = config.rage;
       this._waveR += r.ringSpeed * frameDt;
-      const t = this._waveR / r.ringMaxRadius;
+      const t = this._waveR / (this._waveMax || this.rageRange);
       if (t >= 1) {
         this._waveR = -1;
         this.wave.visible = false;

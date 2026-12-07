@@ -87,7 +87,7 @@ export class StoneFall {
   _inArea(x, y, z) {
     const c = config.stoneFall;
     const k = this.cast;
-    if (Math.hypot(x - k.center.x, z - k.center.z) < c.crater.radius) return true;
+    if (Math.hypot(x - k.center.x, z - k.center.z) < Math.max(c.areaRadius, c.crater.radius)) return true;
     if (Math.hypot(x - k.player.x, z - k.player.z) > c.maxDistance) return false;
     _v.set(x, y, z).applyMatrix4(k.view);
     if (_v.z > 0) return false; // 鏡頭後方
