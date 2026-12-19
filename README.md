@@ -112,4 +112,5 @@ npm run dev
 - 蒼石墜落戒指的巨劍：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Fire God Sword Descent」改成蒼藍色（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/fireGodSword.js` 開頭）。
 - 教堂回血的森光治癒：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Verdant Restoration」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/verdantRestoration.js` 開頭）。
 - 神官治療的療光法陣：[00GameDevs](https://00gamedevs.com/zh-TW/) 的 VFX「Healing Sigil」（MIT License，Copyright (c) 2026 00GameDevs，授權全文在 `src/vendor/healingField.js` 開頭）。
+- 中央大魔王戰場東北邊的山谷：地形起伏與樹木、石頭的分布 Generated with [Vision PCG](https://visionpcg.com) by Vision Party（Forest Valley 範本，Vision PCG Asset License：可修改、可整合進遊戲，不可把匯出的素材單獨轉賣）。只取地形高度與擺放位置（`src/game/data/visionValley.js`），樹和石頭換成遊戲自己的模型；匯出包裡的 Vision PCG 執行程式沒有放進專案。
 - 怪物：[Ultimate Monsters](https://quaternius.com/packs/ultimatemonsters.html) by Quaternius（CC0）。哥布林＝Orc、斥候＝Ninja、弓手＝Tribal、食人魔＝Yeti、Boss＝Demon；區域魔王：骷髏督軍＝Orc_Skull、霜角魔＝BlueDemon、蕈菇王＝MushroomKing。

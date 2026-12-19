@@ -131,6 +131,26 @@ export const config = {
   terrain: {
     seed: 1337,
     chunkSize: 64, // 一個區塊的邊長（公尺）
+    // 匯入的地形：Vision PCG 匯出的山谷（資料 src/game/data/visionValley.js，由 scripts/import-visionpcg.mjs 產生）。
+    // 疊在原本的丘陵上（以匯出地形邊緣的平均高度為 0），邊緣、河流、道路附近淡出，平地區與山脊照樣蓋過它。
+    // 樹與石頭沿用匯出的分布，但種我們自己的松樹／闊葉樹／稜角岩（匯出的模型一棵 5000～7700 個三角形，手機跑不動）
+    imported: {
+      enabled: true,
+      center: { x: -20, z: -215 }, // 中央大魔王戰場（KING_SITE）的東北邊，夾在長河與北方山脊之間
+      footprint: 100, // 在遊戲裡的邊長（公尺）：匯出是 128 公尺，縮成 100 才放得進河與山脊之間
+      heightScale: 0.6, // 高度倍率（匯出的起伏約 -16～+28 公尺）
+      edgeFade: 24, // 從邊緣往內多寬淡入（公尺）
+      edgePower: 3, // 外形：圓角方形（超橢圓的次方，2＝圓、越大越方）
+      riverClear: [6, 26], // 離河岸這個距離（公尺）內不疊加：[完全沒有, 完全疊加]
+      roadClear: [3, 20], // 離路邊
+      trees: {
+        pineKinds: [1, 3, 5, 7], // 匯出的 trees/N 裡哪些種成松樹（其他種闊葉樹）
+        sourceScale: [0.38, 1.7], // 匯出的樹縮放範圍：對應到 scatter.treeScale
+        maxSlope: 0.5, // 坡度（法線水平分量）超過就不種（陡坡縮放後還是太陡的地方）
+      },
+      rocks: { scale: 1.3 }, // 匯出的石頭縮放 × 這個值（再夾在 scatter.rockScale 內）
+      clearWeight: 0.35, // 匯入權重超過這個值的地方不撒隨機的樹與石頭（改用匯出的分布）
+    },
     segments: 32, // 每個區塊的網格分段（2 公尺一格）
     loadRadius: 2, // 載入玩家周圍幾圈區塊（5×5）
     unloadRadius: 3, // 超過幾圈才卸載（避免邊界來回載入）

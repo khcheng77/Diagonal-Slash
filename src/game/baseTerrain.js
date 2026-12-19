@@ -1,6 +1,7 @@
 import { config } from '../config.js';
 import { createNoise2D, fbm } from '../utils/noise.js';
 import { samplePath, segDist2, SegmentGrid } from '../utils/polyline.js';
+import { importedOffset } from './importedTerrain.js';
 
 /**
  * 原始地形（丘陵噪聲＋山脊＋平地區），還沒有河道。
@@ -92,6 +93,8 @@ export function baseHeight(x, z) {
   let h = hills + detail;
   // 山脊：壓低原本的丘陵起伏（稜線才會乾淨），再疊上山的高度
   const rg = ridgeAt(x, z);
+  // 匯入的山谷（Vision PCG）：疊在丘陵上，山脊上淡出
+  h += importedOffset(x, z) * (rg ? 1 - rg.p : 1);
   if (rg) h = h * (1 - rg.flatten * rg.p) + rg.h * rg.p;
   return h * m;
 }

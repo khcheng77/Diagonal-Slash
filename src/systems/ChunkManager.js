@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { terrainHeight, terrainNormalAt, normalAt, flatMask, forestAt } from '../game/terrain.js';
 import { riverAt, roadDistance, bridgeDeckAt } from '../game/waterways.js';
+import { importedItems, importedWeight } from '../game/importedTerrain.js';
 import { hash2, mulberry32 } from '../utils/noise.js';
 import { addCameraFade } from '../utils/cameraFade.js';
 import { createPineAssets, createRockPropGeometry, watercolorLambert } from '../game/propAssets.js';
@@ -182,6 +183,7 @@ export class ChunkManager {
         const margin = sc.clearMargin;
         const clear = config.terrain.flatZones.some((f) => Math.hypot(x - f.x, z - f.z) < f.radius + margin);
         if (clear || flatMask(x, z) < 0.05) continue;
+        if (importedWeight(x, z) > config.terrain.imported.clearWeight) continue; // 匯入的山谷：改用匯出的分布
         if (needForest && forestAt(x, z) < sc.forestThreshold) continue;
         // 河道、河岸、道路、橋上不放
         if (this._onWaterway(x, z, radius * scale)) continue;
@@ -199,6 +201,30 @@ export class ChunkManager {
     tryPlace(sc.pineAttempts, chunk.pines, true, sc.trunkRadius, sc.treeScale, 'pines');
     tryPlace(sc.oakAttempts, chunk.oaks, true, sc.trunkRadius, sc.treeScale, 'oaks');
     tryPlace(sc.rockAttempts, chunk.rocks, false, sc.rockRadius, sc.rockScale, 'rocks');
+    this._placeImported(chunk);
+  }
+
+  /** 匯入的山谷（Vision PCG）：照匯出的位置種我們自己的樹與石頭（id 以 vpcg 開頭，砍掉的照樣記在 cutTrees） */
+  _placeImported(chunk) {
+    const sc = config.scatter;
+    const size = config.terrain.chunkSize;
+    const ox = chunk.cx * size;
+    const oz = chunk.cz * size;
+    const maxSlope = config.terrain.imported.trees.maxSlope;
+    for (const it of importedItems()) {
+      if (it.x < ox || it.x >= ox + size || it.z < oz || it.z >= oz + size) continue;
+      const rock = it.kind === 'rocks';
+      const radius = (rock ? sc.rockRadius : sc.trunkRadius) * it.scale;
+      if (config.terrain.flatZones.some((f) => Math.hypot(it.x - f.x, it.z - f.z) < f.radius + sc.clearMargin)) continue;
+      if (flatMask(it.x, it.z) < 0.05 || this._onWaterway(it.x, it.z, radius)) continue;
+      if (!rock && 1 - normalAt(it.x, it.z, _n).y > maxSlope) continue;
+      const id = `vpcg,${it.kind},${it.i}`;
+      if (this.cutTrees.has(id)) continue;
+      const obstacle = { x: it.x, z: it.z, r: radius };
+      const tilt = (hash2(it.i, it.kind.length, 11) & 1023) / 1023;
+      chunk[it.kind].push({ id, x: it.x, y: terrainHeight(it.x, it.z), z: it.z, scale: it.scale, rot: it.rot, tilt, obstacle });
+      chunk.obstacles.push(obstacle);
+    }
   }
 
   /** 這個位置是否在河道（含河岸）、道路或橋上 */
