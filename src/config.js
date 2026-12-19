@@ -136,6 +136,7 @@ export const config = {
     // 樹與石頭沿用匯出的分布，但種我們自己的松樹／闊葉樹／稜角岩（匯出的模型一棵 5000～7700 個三角形，手機跑不動）
     imported: {
       enabled: true,
+      name: '山谷', // 小地圖上的名稱
       center: { x: -20, z: -215 }, // 中央大魔王戰場（KING_SITE）的東北邊，夾在長河與北方山脊之間
       footprint: 100, // 在遊戲裡的邊長（公尺）：匯出是 128 公尺，縮成 100 才放得進河與山脊之間
       heightScale: 0.6, // 高度倍率（匯出的起伏約 -16～+28 公尺）
@@ -742,6 +743,10 @@ export const config = {
     lairSize: 6.5, // 菱形半徑（px，桌機；手機依地圖大小縮放，最小 5）
     // 小地圖跟著視角旋轉（畫面上方＝鏡頭前方）；拖曳小地圖轉動視角，點 N 回到朝北
     northColor: '#ff6a5a',
+    // 匯入的山谷（config.terrain.imported）：深綠色的圓角區塊＋虛線外框＋名稱
+    valleyColor: 'rgba(38, 92, 52, 0.6)',
+    valleyBorder: 'rgba(170, 220, 150, 0.85)',
+    valleyExtent: 0.85, // 畫多大（佔匯入範圍半邊長的比例；外圍淡出的部分不畫）
     northRadius: 7, // N 標記半徑（px，桌機；手機依地圖大小縮放，最小 6）
     northTapRadius: 18, // 點在 N 周圍這個距離內（px）算點到
     tapMove: 6, // 移動不超過這個距離（px）才算點一下

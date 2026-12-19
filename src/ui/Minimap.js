@@ -183,6 +183,19 @@ export class Minimap {
     for (const r of roads) line(r.pts, Math.max(1.2, s / 110), m.roadColor);
     ctx.restore();
 
+    // 匯入的山谷（Vision PCG）：圓角區塊＋虛線外框
+    const imp = config.terrain.imported;
+    if (imp.enabled) {
+      ctx.beginPath();
+      this._valleyPath(ctx, toBase);
+      ctx.fillStyle = m.valleyColor;
+      ctx.fill();
+      ctx.setLineDash([3, 2]);
+      ctx.strokeStyle = m.valleyBorder;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // 村莊的城牆／圍欄（圓圈）
     for (const v of this.villages) {
       if (!v.walls) continue;
@@ -203,6 +216,22 @@ export class Minimap {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** 山谷的外形（和 importedTerrain 一樣的超橢圓）：toMap 把世界座標換成畫布座標 */
+  _valleyPath(ctx, toMap) {
+    const imp = config.terrain.imported;
+    const a = (imp.footprint / 2) * config.minimap.valleyExtent;
+    const e = 2 / imp.edgePower;
+    for (let i = 0; i <= 48; i++) {
+      const t = (i / 48) * Math.PI * 2;
+      const c = Math.cos(t);
+      const s = Math.sin(t);
+      const [u, v] = toMap(imp.center.x + Math.sign(c) * Math.abs(c) ** e * a, imp.center.z + Math.sign(s) * Math.abs(s) ** e * a);
+      if (i === 0) ctx.moveTo(u, v);
+      else ctx.lineTo(u, v);
+    }
+    ctx.closePath();
   }
 
   _villageR(v) {
@@ -257,6 +286,20 @@ export class Minimap {
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
     ctx.fillStyle = m.labelColor;
+    // 山谷的名稱（區塊中央，字小一點、淡綠色）
+    const imp = config.terrain.imported;
+    if (imp.enabled) {
+      const [x, y] = this._toMap(imp.center.x, imp.center.z, -1e6);
+      if (x > 0 && x < s && y > 0 && y < s) {
+        ctx.save();
+        ctx.font = `bold ${Math.max(9, Math.round(font * 0.85))}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = m.valleyBorder;
+        ctx.strokeText(imp.name, x, y);
+        ctx.fillText(imp.name, x, y);
+        ctx.restore();
+      }
+    }
     for (const v of this.villages) {
       const [x, y] = this._toMap(v.x, v.z, -1e6);
       if (x < -font || x > s + font || y < -font || y > s + font) continue;
