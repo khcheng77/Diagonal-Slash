@@ -8,7 +8,7 @@ const _p = new THREE.Vector3();
 const BLACK = new THREE.Color(0, 0, 0);
 
 /**
- * 「王國之心」任務護送的公主：RPG Characters 的模型（粉紅色調）＋頭上的金色王冠＋腳下的粉紅光圈。
+ * 「王國之心」任務護送的公主：KayKit Adventurers 的模型（粉紅色調）＋頭上的金色王冠＋腳下的粉紅光圈。
  * 介面與商隊（Caravan）相同：位置由 QuestSystem 沿路線推進，這裡只負責外觀與插值；
  * 對怪物來說是攻擊目標（isCaravan＝會轉給 quests.hurtCaravan，bodyRadius 小）。玩家與同伴的攻擊打不到她。
  */

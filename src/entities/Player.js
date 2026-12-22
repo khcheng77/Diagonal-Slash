@@ -10,7 +10,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 /**
- * 玩家：有動畫模型（Quaternius RPG Characters）就用模型，否則用方塊人。
+ * 玩家：有動畫模型（KayKit Adventurers）就用模型，否則用方塊人。
  * 邏輯狀態（position / velocity / yaw）在 fixedUpdate 中推進，
  * render(alpha) 依上一步與這一步插值後寫入 mesh。
  */
