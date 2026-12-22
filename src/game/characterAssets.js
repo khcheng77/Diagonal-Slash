@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { config } from '../config.js';
 
 /**
- * 載入 Quaternius RPG Characters（CC0）的主角與同伴模型（由 scripts/prepare-character-assets.mjs 轉成 .glb）。
+ * 載入 KayKit Adventurers（CC0）的主角、同伴、商人與公主模型（由 scripts/prepare-character-assets.mjs 精簡成 .glb）。
  * 每個 mesh 保留自己的貼圖，換成 Lambert（手機友善）。
  *
  * 回傳 Map<模型檔名, { type, scene, clips: Map, rawHeight }>；
@@ -54,7 +54,7 @@ export async function loadCharacterAssets() {
   return out;
 }
 
-/** 依角色設定（身高、武器）建立 AnimatedModel 的參數 */
+/** 依角色設定（身高、裝備、武器縮放）建立 AnimatedModel 的參數 */
 export function characterModelOptions(entry, role) {
-  return { scale: role.height / entry.rawHeight, weapon: role.weapon, weaponScale: role.weaponScale };
+  return { scale: role.height / entry.rawHeight, equip: role.equip, weapon: role.weapon, weaponScale: role.weaponScale };
 }
