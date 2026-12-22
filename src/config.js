@@ -499,7 +499,7 @@ export const config = {
       ambushDistance: 24, // 從商隊前方側邊多遠的地方出現
       ambushTypes: ['goblin', 'goblin', 'runner', 'archer', 'brute'],
       warnFractions: [0.5, 0.25], // 商隊血量低於這些比例時跳出警告
-      merchant: { file: 'Rogue', height: 1.75, tint: '#e0b98a', side: -1.35, forward: 0.4 }, // 走在馬車左側的商人
+      merchant: { file: 'Rogue', height: 1.75, tint: '#e8cfa8', equip: ['Rogue_Cape'], side: -1.35, forward: 0.4 }, // 走在馬車左側的商人
       colors: { wood: '#8a5a32', darkWood: '#4a3020', canvas: '#efe3c4', horse: '#6b4a2e', mane: '#2e2016', crate: '#b08850' },
       flashColor: '#ff3020',
     },
@@ -550,7 +550,7 @@ export const config = {
       rewardPerLevel: 200,
       rewardXp: 2500, // 完成時額外的經驗
       warnFractions: [0.6, 0.3, 0.12],
-      princess: { file: 'Cleric', height: 1.7, tint: '#ffc2e0', crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
+      princess: { file: 'Mage', height: 1.7, tint: '#ffc2e0', equip: ['Mage_Cape'], crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
       pursuers: {
         // 區域魔王級的怪物共 84 隻：1/3 從公主身後追來（chase），2/3 埋伏在河的南岸（ambush）：
         // 公主一過橋（不管走哪座）在她前方冒出一批，往終點的路上再分幾批，終點前還守著 10 隻
@@ -1518,20 +1518,52 @@ export const config = {
     collisionRadius: 0.35, // 玩家與建築碰撞時的半徑
   },
 
-  // Quaternius RPG Characters（CC0）：主角與同伴的動畫模型（載入失敗時改用方塊人）
+  // KayKit Adventurers（CC0）：主角、同伴、商人與公主的動畫模型（載入失敗時改用方塊人）
   characterModels: {
     enabled: true,
     path: 'assets/characters/',
-    // 角色 → 模型檔、身高（公尺）、色調（乘在貼圖上）、攻擊動作、武器放大
-    player: { file: 'Warrior', height: 1.85, attack: 'Sword_AttackFast' },
-    companions: {
-      warrior: { file: 'Warrior', height: 2.0, tint: '#b8c2d6', attack: 'Sword_AttackFast', weapon: 'Warrior_Sword', weaponScale: 1.6 },
-      rogue: { file: 'Rogue', height: 1.75, attack: 'Dagger_Attack' },
-      wizard: { file: 'Wizard', height: 1.9, attack: 'Spell1' },
-      priest: { file: 'Cleric', height: 1.85, attack: 'Spell2' },
-      hero: { file: 'Monk', height: 1.95, tint: '#ffe2a0', attack: 'Attack' },
+    // 角色 → 模型檔、身高（公尺）、色調（乘在貼圖上）、攻擊動作、顯示的裝備節點（equip）
+    player: {
+      file: 'Knight',
+      height: 1.85,
+      attack: '1H_Melee_Attack_Slice_Diagonal',
+      equip: ['1H_Sword', 'Badge_Shield', 'Knight_Helmet', 'Knight_Cape'],
     },
-    clips: { idle: 'Idle', walk: 'Walk', run: 'Run', hit: 'RecieveHit', death: 'Death' },
+    companions: {
+      warrior: {
+        file: 'Barbarian',
+        height: 2.0,
+        attack: '2H_Melee_Attack_Chop',
+        equip: ['2H_Axe', 'Barbarian_Hat', 'Barbarian_Cape'],
+      },
+      rogue: {
+        file: 'Rogue_Hooded',
+        height: 1.75,
+        attack: 'Dualwield_Melee_Attack_Slice',
+        equip: ['Knife', 'Knife_Offhand', 'Rogue_Cape'],
+      },
+      wizard: {
+        file: 'Mage',
+        height: 1.9,
+        attack: 'Spellcast_Shoot',
+        equip: ['2H_Staff', 'Spellbook_open', 'Mage_Hat', 'Mage_Cape'],
+      },
+      priest: {
+        file: 'Mage',
+        height: 1.85,
+        tint: '#f6f0dc',
+        attack: 'Spellcast_Raise',
+        equip: ['1H_Wand', 'Spellbook', 'Mage_Cape'],
+      },
+      hero: {
+        file: 'Knight',
+        height: 1.95,
+        tint: '#ffe2a0',
+        attack: '2H_Melee_Attack_Slice',
+        equip: ['2H_Sword', 'Knight_Cape'],
+      },
+    },
+    clips: { idle: 'Idle', walk: 'Walk', run: 'Run', hit: 'Hit', death: 'Death' },
     walkReferenceSpeed: 2.2, // 動作「正常速度」對應的移動速度（公尺／秒），用來調整播放速度
     runReferenceSpeed: 5.5,
     runThreshold: 3.4, // 移動速度超過此值改播跑步

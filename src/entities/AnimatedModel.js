@@ -10,11 +10,14 @@ import { config } from '../config.js';
  * - entry.material 有值：整個模型換成這個材質（怪物：共用 Atlas 貼圖）
  * - 沒有：保留每個 mesh 自己的材質（角色：身體與武器貼圖不同），各自複製一份
  */
+const EQUIP_SLOT_PARENTS = new Set(['handslotl', 'handslotr', 'handslot.l', 'handslot.r', 'head', 'chest']);
+
 export class AnimatedModel {
   /**
    * @param {{type:string, scene:THREE.Object3D, clips:Map, scale?:number, material?:THREE.Material}} entry
    * @param {object} [opts]
    * @param {number} [opts.scale] 覆寫縮放（依角色身高）
+   * @param {string[]} [opts.equip] 顯示的裝備節點名稱（handslot / head / chest 底下的剛體配件，未列出的隱藏）
    * @param {string} [opts.weapon] 要放大的武器 mesh 名稱
    * @param {number} [opts.weaponScale]
    */
@@ -31,7 +34,11 @@ export class AnimatedModel {
     const shared = entry.material ? entry.material.clone() : null;
     if (shared) this.materials.push(shared);
     const cloned = new Map();
+    const equipSet = opts.equip ? new Set(opts.equip) : null;
     this.model.traverse((o) => {
+      if (equipSet && !o.isSkinnedMesh && EQUIP_SLOT_PARENTS.has(o.parent?.name)) {
+        o.visible = equipSet.has(o.name);
+      }
       if (!o.isMesh) return;
       o.frustumCulled = false; // 骨架動畫會讓頂點超出綁定姿勢的包圍球
       if (shared) {
