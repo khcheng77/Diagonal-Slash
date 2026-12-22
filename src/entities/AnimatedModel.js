@@ -36,7 +36,7 @@ export class AnimatedModel {
     const cloned = new Map();
     const equipSet = opts.equip ? new Set(opts.equip) : null;
     this.model.traverse((o) => {
-      if (equipSet && !o.isSkinnedMesh && EQUIP_SLOT_PARENTS.has(o.parent?.name)) {
+      if (equipSet && !o.isSkinnedMesh && !o.isBone && EQUIP_SLOT_PARENTS.has(o.parent?.name)) {
         o.visible = equipSet.has(o.name);
       }
       if (!o.isMesh) return;
