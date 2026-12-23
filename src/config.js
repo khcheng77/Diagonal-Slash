@@ -1092,7 +1092,7 @@ export const config = {
       wrapping3: { warp: 3 },
       wrapping4: { warp: 4 },
       crazyboat: { airship: 'ship' }, // 飛天船（config.airship）：再輸入一次＝降落
-      crazypirate: { airship: 'pirate' }, // 飛行海盜船（config.pirateShip）：再輸入一次＝降落
+      voyage: { airship: 'pirate' }, // 飛行海盜船（config.pirateShip）：再輸入一次＝降落
     },
   },
 
@@ -1787,7 +1787,7 @@ export const config = {
     landSearch: { step: 1.5, rings: 16 }, // 降落點在河裡或房子上：一圈圈往外找空地
   },
 
-  // 飛行海盜船（秘技 crazypirate）：其他設定沿用 airship（高度、護盾、浮動…），這裡只蓋掉不同的部分。
+  // 飛行海盜船（秘技 voyage）：其他設定沿用 airship（高度、護盾、浮動…），這裡只蓋掉不同的部分。
   // 在船上不能用原本的攻擊（斬擊、魔法、弓箭、爆氣），改用船舷的艦炮（systems/ShipCannons.js）
   pirateShip: {
     kind: 'pirate',

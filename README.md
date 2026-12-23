@@ -102,7 +102,7 @@ npm run dev
 ## 素材來源
 
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
-- 飛行海盜船（秘技 crazypirate）：由使用者以 Prisma Render 製作（`public/assets/props/pirate-ship.glb`，原始 JSON 在 `assets-src/prisma-render/`）。
+- 飛行海盜船（秘技 voyage）：由使用者以 Prisma Render 製作（`public/assets/props/pirate-ship.glb`，原始 JSON 在 `assets-src/prisma-render/`）。
 - 飛天船（秘技 crazyboat）：中世紀帆船由使用者以 Prisma Render 製作（`public/assets/props/medieval-ship.glb`，原始 JSON 在 `assets-src/prisma-render/`）。
 - 主角與同伴（Q 版）：騎士（主角）、勇者、盜賊、巫師、神官由使用者以 [Prisma Render](https://github.com/Mdx2025/prisma-render) 製作（`public/assets/characters/chibi/`，原始 JSON 在 `assets-src/prisma-render/`）；大劍戰士與載入失敗時的備用模型是下面的 KayKit。
 - 備用角色、商人、車夫：[KayKit Character Pack: Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) by Kay Lousberg（CC0）。授權檔見 `public/assets/characters/LICENSE-KayKit-Adventurers.txt`。主角＝Knight（單手劍、徽章盾、頭盔、披風）、大劍戰士＝Barbarian（雙手大斧、角盔、披風）、盜賊＝Rogue_Hooded（雙小刀、兜帽、無披風）、巫師＝Mage（高尖帽、長法杖、展開魔法書、披風）、神官＝Mage（淺色長袍、短魔杖、閉合聖典、披風）、勇者＝Knight（金色、放大雙手大劍、披風）、護送商人＝Rogue（暖褐色、披風）、公主＝Mage（粉色調、披風＋金冠）。

@@ -263,7 +263,7 @@ export class Game {
     this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null, assets.wagon ?? null, assets.royalCarriage ?? null, assets.characters?.get(config.quests.royal.carriage.coachman.file) ?? null, assets.princess ?? null);
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
-    // 飛天船（秘技 crazyboat）與飛行海盜船（秘技 crazypirate）；this.airship＝目前（或最後）搭的那一艘
+    // 飛天船（秘技 crazyboat）與飛行海盜船（秘技 voyage）；this.airship＝目前（或最後）搭的那一艘
     this.ships = {
       ship: new Airship(this.scene, assets.airship ?? null, config.airship),
       pirate: new Airship(this.scene, assets.pirateShip ?? null, { ...config.airship, ...config.pirateShip }),
@@ -671,7 +671,7 @@ export class Game {
   }
 
   /**
-   * 飛天船／飛行海盜船：起飛或降落（秘技 crazyboat／crazypirate、降落按鈕）；回傳說明文字，不能用時回傳 null。
+   * 飛天船／飛行海盜船：起飛或降落（秘技 crazyboat／voyage、降落按鈕）；回傳說明文字，不能用時回傳 null。
    * 正在飛的是哪一艘，輸入哪一個秘技都是降落（換船要先降落）。
    * @param {'ship'|'pirate'} kind
    */
