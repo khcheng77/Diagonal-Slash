@@ -509,6 +509,20 @@ export const config = {
         includesHorse: true, // 模型裡已經有馬
         offsetZ: -0.4, // 模型往後挪，讓商隊位置（馬車中心）和方塊版差不多
         horseOffsetZ: 0.2, // includesHorse 為 false 時：內建的馬往前挪，站在模型的車轅之間
+        // 車輪轉動、馬腿擺動（模型是合併的一整塊：載入時依連通的零件分出車輪與馬腿，頂點 shader 旋轉，仍是 1 個 draw call）
+        animation: {
+          enabled: true,
+          wheelMinSize: 0.5, // 輪框：yz 兩邊都超過這個大小、x 很薄、底部貼地的零件
+          wheelJoin: 0.06, // 中心離輪框中心這麼近的零件（輻條、輪轂）跟著轉
+          legMaterials: ['horse_coat', 'horse_coatDark', 'horse_hoof'], // 馬腿零件的材質
+          legMaxTop: 1.4, // 零件頂端低於這個高度、
+          legMinAbsX: 0.06, // 而且不在身體中線上的，算馬腿
+          legSplitZ: 2.5, // 模型座標 z 大於這個是前腿
+          hipDrop: 0.08, // 擺動的支點：腿最上緣往下這麼多
+          stride: 1.9, // 走這麼多公尺，腿擺動一個循環
+          legSwing: 0.42, // 腿擺動角度（弧度）
+          swingSharpness: 6, // 起步／停下時擺幅漸變的快慢
+        },
       },
       flashColor: '#ff3020',
     },
