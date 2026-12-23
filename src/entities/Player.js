@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { heightAt } from '../game/terrain.js';
 import { AnimatedModel } from './AnimatedModel.js';
+import { RigidCharacter } from './RigidCharacter.js';
 import { characterModelOptions } from '../game/characterAssets.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -44,6 +45,14 @@ export class Player {
     this.anim.model.traverse((o) => {
       if (o.isMesh) o.castShadow = true; // 只有主角投影
     });
+    for (const child of [...this.object.children]) child.visible = false;
+    this.object.add(this.anim.root);
+  }
+
+  /** 換成 Q 版角色（沒有骨架，動作由 RigidCharacter 程式算；介面同 AnimatedModel） */
+  useRigid(geometry) {
+    this.anim = new RigidCharacter(geometry);
+    this.anim.mesh.castShadow = true; // 只有主角投影
     for (const child of [...this.object.children]) child.visible = false;
     this.object.add(this.anim.root);
   }

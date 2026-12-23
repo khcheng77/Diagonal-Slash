@@ -1660,6 +1660,39 @@ export const config = {
       },
     },
     clips: { idle: 'Idle', walk: 'Walk', run: 'Run', hit: 'Hit', death: 'Death' },
+    // Q 版角色（使用者以 Prisma Render 製作；scripts/prepare-chibi-assets.mjs 整理成 public/assets/characters/chibi/）：
+    // roles 列出的角色改用它（entities/RigidCharacter.js，1 個 draw call、程式算的動作），沒列的（大劍戰士）照用 KayKit；載入失敗也退回 KayKit
+    chibi: {
+      enabled: true,
+      path: 'assets/characters/chibi/',
+      scale: 1.1, // 原檔約 1.5 公尺高
+      roles: { player: 'knight', hero: 'hero', rogue: 'thief', wizard: 'mage', priest: 'cleric' },
+      // 手腳的支點（原檔座標，公尺）：髖部、肩膀（prepare-chibi-assets.mjs 會印出來；五個角色一樣）
+      pivots: { legRight: [0.114, 0.306, 0], legLeft: [-0.114, 0.306, 0], armRight: [0.178, 0.586, 0], armLeft: [-0.178, 0.586, 0] },
+      anim: {
+        walkCycle: 1.6, // 走路每秒幾步（乘上依速度算的播放速度）
+        runCycle: 1.4,
+        walkSwing: 0.5, // 腿擺動角度（弧度）
+        runSwing: 0.8,
+        armRatio: 0.7, // 手臂擺幅 ÷ 腿
+        walkBob: 0.035, // 身體上下起伏（公尺）
+        runBob: 0.07,
+        runLean: 0.14, // 跑步前傾（弧度）
+        idleCycle: 0.5,
+        idleSwing: 0.05,
+        idleBob: 0.012,
+        attackRaise: 0.4, // 攻擊：前 40% 舉起、之後往前下劈
+        attackHigh: 2.6, // 舉到多高（弧度，手往前上方）
+        attackLow: 0.5, // 劈到哪裡
+        attackOffhand: -0.4, // 另一隻手（盾、書）往前抬
+        attackLean: 0.12,
+        hitLean: 0.3,
+        hitArms: 0.6,
+        deathTime: 0.55,
+        deathArms: 1.4,
+        leanSharpness: 10,
+      },
+    },
     walkReferenceSpeed: 2.2, // 動作「正常速度」對應的移動速度（公尺／秒），用來調整播放速度
     runReferenceSpeed: 5.5,
     runThreshold: 3.4, // 移動速度超過此值改播跑步

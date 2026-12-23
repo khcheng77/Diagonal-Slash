@@ -86,8 +86,11 @@ export class Game {
     this.chunks = new ChunkManager(this.scene);
     this.waterways = new WaterwaySystem(this.scene); // 河流、道路、橋
     this.player = new Player();
+    const chibi = config.characterModels.chibi;
+    const playerChibi = assets.chibi?.get(chibi.roles.player);
     const playerModel = assets.characters?.get(config.characterModels.player.file);
-    if (playerModel) this.player.useModel(playerModel);
+    if (playerChibi) this.player.useRigid(playerChibi); // Q 版騎士
+    else if (playerModel) this.player.useModel(playerModel);
     this.scene.add(this.player.object);
 
     this.cameraFollow = new CameraFollow(this.camera);
@@ -185,6 +188,7 @@ export class Game {
       sfx: this.sfx,
       onDowned: (m) => this.banner.show(`${m.def.name} 倒下了！`, ['到教堂可以付費復活'], 'red'),
       models: assets.characters ?? null,
+      chibi: assets.chibi ?? null,
     });
     this.companions.wallBlocks = (ax, az, bx, bz, who) => this.walls.blocks(ax, az, bx, bz, who);
     this.projectiles.blocked = (a, b) => this.walls.blocks(a.x, a.z, b.x, b.z, 'attack'); // 箭射不進牆內

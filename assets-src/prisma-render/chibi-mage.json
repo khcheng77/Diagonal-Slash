@@ -1,0 +1,1079 @@
+{
+  "version": 1,
+  "camera": {
+    "eye": [
+      1750,
+      1280,
+      2720
+    ],
+    "target": [
+      0,
+      650,
+      0
+    ],
+    "fov": 36
+  },
+  "background": [
+    0.055,
+    0.065,
+    0.075
+  ],
+  "materials": {
+    "skin": {
+      "color": [
+        0.91,
+        0.68,
+        0.52
+      ],
+      "metal": 0,
+      "rough": 0.72
+    },
+    "skinShade": {
+      "color": [
+        0.82,
+        0.55,
+        0.42
+      ],
+      "metal": 0,
+      "rough": 0.76
+    },
+    "eye": {
+      "color": [
+        0.025,
+        0.02,
+        0.025
+      ],
+      "metal": 0,
+      "rough": 0.38
+    },
+    "white": {
+      "color": [
+        0.98,
+        0.98,
+        0.96
+      ],
+      "metal": 0,
+      "rough": 0.55
+    },
+    "blush": {
+      "color": [
+        0.94,
+        0.48,
+        0.46
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "lip": {
+      "color": [
+        0.72,
+        0.24,
+        0.28
+      ],
+      "metal": 0,
+      "rough": 0.78
+    },
+    "cream": {
+      "color": [
+        0.94,
+        0.88,
+        0.72
+      ],
+      "metal": 0,
+      "rough": 0.94
+    },
+    "brown": {
+      "color": [
+        0.32,
+        0.17,
+        0.09
+      ],
+      "metal": 0,
+      "rough": 0.86
+    },
+    "darkBrown": {
+      "color": [
+        0.18,
+        0.09,
+        0.05
+      ],
+      "metal": 0,
+      "rough": 0.88
+    },
+    "gold": {
+      "color": [
+        0.95,
+        0.68,
+        0.18
+      ],
+      "metal": 0.68,
+      "rough": 0.34
+    },
+    "silver": {
+      "color": [
+        0.72,
+        0.76,
+        0.82
+      ],
+      "metal": 0.78,
+      "rough": 0.32
+    },
+    "steelDark": {
+      "color": [
+        0.34,
+        0.38,
+        0.44
+      ],
+      "metal": 0.72,
+      "rough": 0.42
+    },
+    "red": {
+      "color": [
+        0.78,
+        0.18,
+        0.2
+      ],
+      "metal": 0,
+      "rough": 0.84
+    },
+    "blue": {
+      "color": [
+        0.16,
+        0.34,
+        0.78
+      ],
+      "metal": 0,
+      "rough": 0.86
+    },
+    "teal": {
+      "color": [
+        0.08,
+        0.42,
+        0.42
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "purple": {
+      "color": [
+        0.42,
+        0.24,
+        0.68
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "lavender": {
+      "color": [
+        0.72,
+        0.62,
+        0.94
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "green": {
+      "color": [
+        0.24,
+        0.56,
+        0.3
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "grey": {
+      "color": [
+        0.36,
+        0.38,
+        0.42
+      ],
+      "metal": 0,
+      "rough": 0.92
+    },
+    "black": {
+      "color": [
+        0.08,
+        0.08,
+        0.1
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "hairBrown": {
+      "color": [
+        0.36,
+        0.19,
+        0.09
+      ],
+      "metal": 0,
+      "rough": 0.86
+    },
+    "hairBlonde": {
+      "color": [
+        0.88,
+        0.66,
+        0.3
+      ],
+      "metal": 0,
+      "rough": 0.84
+    },
+    "hairSilver": {
+      "color": [
+        0.78,
+        0.8,
+        0.86
+      ],
+      "metal": 0,
+      "rough": 0.82
+    },
+    "gemRed": {
+      "color": [
+        0.78,
+        0.08,
+        0.16
+      ],
+      "metal": 0.05,
+      "rough": 0.28
+    },
+    "gemBlue": {
+      "color": [
+        0.12,
+        0.32,
+        0.82
+      ],
+      "metal": 0.05,
+      "rough": 0.28
+    },
+    "gemGreen": {
+      "color": [
+        0.1,
+        0.72,
+        0.42
+      ],
+      "metal": 0.05,
+      "rough": 0.28
+    }
+  },
+  "parts": {
+    "head": {
+      "shape": "sphere",
+      "radius": 340,
+      "sides": 20,
+      "pos": [
+        0,
+        880,
+        0
+      ],
+      "material": "skin"
+    },
+    "earRight": {
+      "shape": "sphere",
+      "radius": 92,
+      "sides": 12,
+      "pos": [
+        332,
+        858,
+        0
+      ],
+      "material": "skin"
+    },
+    "earLeft": {
+      "shape": "sphere",
+      "radius": 92,
+      "sides": 12,
+      "pos": [
+        -332,
+        858,
+        0
+      ],
+      "material": "skin"
+    },
+    "eyeRight": {
+      "shape": "sphere",
+      "radius": 43,
+      "sides": 12,
+      "pos": [
+        122,
+        896,
+        318
+      ],
+      "material": "eye"
+    },
+    "eyeHighlightRight": {
+      "shape": "sphere",
+      "radius": 16,
+      "sides": 8,
+      "pos": [
+        108,
+        918,
+        354
+      ],
+      "material": "white"
+    },
+    "browRight": {
+      "shape": "box",
+      "size": [
+        94,
+        19,
+        25
+      ],
+      "pos": [
+        122,
+        988,
+        318
+      ],
+      "material": "hairSilver",
+      "rot": [
+        0,
+        0,
+        6
+      ]
+    },
+    "blushRight": {
+      "shape": "sphere",
+      "radius": 59,
+      "sides": 12,
+      "pos": [
+        205,
+        802,
+        286
+      ],
+      "material": "blush"
+    },
+    "eyeLeft": {
+      "shape": "sphere",
+      "radius": 43,
+      "sides": 12,
+      "pos": [
+        -122,
+        896,
+        318
+      ],
+      "material": "eye"
+    },
+    "eyeHighlightLeft": {
+      "shape": "sphere",
+      "radius": 16,
+      "sides": 8,
+      "pos": [
+        -108,
+        918,
+        354
+      ],
+      "material": "white"
+    },
+    "browLeft": {
+      "shape": "box",
+      "size": [
+        94,
+        19,
+        25
+      ],
+      "pos": [
+        -122,
+        988,
+        318
+      ],
+      "material": "hairSilver",
+      "rot": [
+        0,
+        0,
+        -6
+      ]
+    },
+    "blushLeft": {
+      "shape": "sphere",
+      "radius": 59,
+      "sides": 12,
+      "pos": [
+        -205,
+        802,
+        286
+      ],
+      "material": "blush"
+    },
+    "nose": {
+      "shape": "sphere",
+      "radius": 31,
+      "sides": 10,
+      "pos": [
+        0,
+        836,
+        342
+      ],
+      "material": "skinShade"
+    },
+    "mouth": {
+      "shape": "sphere",
+      "radius": 32,
+      "sides": 10,
+      "pos": [
+        0,
+        758,
+        330
+      ],
+      "material": "lip"
+    },
+    "hairBack": {
+      "shape": "sphere",
+      "radius": 362,
+      "sides": 20,
+      "pos": [
+        0,
+        952,
+        -96
+      ],
+      "material": "hairSilver"
+    },
+    "hairTop": {
+      "shape": "sphere",
+      "radius": 332,
+      "sides": 18,
+      "pos": [
+        0,
+        1018,
+        -38
+      ],
+      "material": "hairSilver"
+    },
+    "fringe0": {
+      "shape": "sphere",
+      "radius": 94,
+      "sides": 12,
+      "pos": [
+        -212,
+        1081,
+        232
+      ],
+      "material": "hairSilver"
+    },
+    "fringe1": {
+      "shape": "sphere",
+      "radius": 94,
+      "sides": 12,
+      "pos": [
+        -106,
+        1090,
+        232
+      ],
+      "material": "hairSilver"
+    },
+    "fringe2": {
+      "shape": "sphere",
+      "radius": 94,
+      "sides": 12,
+      "pos": [
+        0,
+        1098,
+        232
+      ],
+      "material": "hairSilver"
+    },
+    "fringe3": {
+      "shape": "sphere",
+      "radius": 94,
+      "sides": 12,
+      "pos": [
+        106,
+        1090,
+        232
+      ],
+      "material": "hairSilver"
+    },
+    "fringe4": {
+      "shape": "sphere",
+      "radius": 94,
+      "sides": 12,
+      "pos": [
+        212,
+        1081,
+        232
+      ],
+      "material": "hairSilver"
+    },
+    "sideLockRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          314,
+          1012,
+          58
+        ],
+        [
+          356,
+          812,
+          92
+        ],
+        [
+          338,
+          540,
+          66
+        ],
+        [
+          318,
+          420,
+          42
+        ]
+      ],
+      "radius": 78,
+      "sides": 10,
+      "smooth": false,
+      "material": "hairSilver"
+    },
+    "sideLockLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -314,
+          1012,
+          58
+        ],
+        [
+          -356,
+          812,
+          92
+        ],
+        [
+          -338,
+          540,
+          66
+        ],
+        [
+          -318,
+          420,
+          42
+        ]
+      ],
+      "radius": 78,
+      "sides": 10,
+      "smooth": false,
+      "material": "hairSilver"
+    },
+    "hatBrim": {
+      "shape": "cylinder",
+      "radius": 438,
+      "height": 48,
+      "sides": 20,
+      "pos": [
+        0,
+        1162,
+        0
+      ],
+      "material": "purple"
+    },
+    "hatCone": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -262
+        ],
+        [
+          302,
+          -252
+        ],
+        [
+          224,
+          -20
+        ],
+        [
+          132,
+          176
+        ],
+        [
+          54,
+          292
+        ],
+        [
+          0,
+          336
+        ]
+      ],
+      "sides": 18,
+      "pos": [
+        0,
+        1424,
+        -18
+      ],
+      "material": "purple",
+      "rot": [
+        0,
+        0,
+        -7
+      ]
+    },
+    "hatTip": {
+      "shape": "sphere",
+      "radius": 62,
+      "sides": 10,
+      "pos": [
+        132,
+        1748,
+        -18
+      ],
+      "material": "purple"
+    },
+    "hatBand": {
+      "shape": "torus",
+      "radius": 304,
+      "tube": 30,
+      "sides": 20,
+      "steps": 6,
+      "pos": [
+        0,
+        1196,
+        -8
+      ],
+      "material": "gold"
+    },
+    "hatGem": {
+      "shape": "sphere",
+      "radius": 48,
+      "sides": 12,
+      "pos": [
+        0,
+        1196,
+        304
+      ],
+      "material": "gemBlue"
+    },
+    "cape": {
+      "shape": "box",
+      "size": [
+        540,
+        642,
+        46
+      ],
+      "pos": [
+        0,
+        438,
+        -312
+      ],
+      "material": "purple",
+      "rot": [
+        7,
+        0,
+        0
+      ]
+    },
+    "neck": {
+      "shape": "cylinder",
+      "radius": 82,
+      "height": 154,
+      "sides": 12,
+      "pos": [
+        0,
+        592,
+        0
+      ],
+      "material": "skin"
+    },
+    "body": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -362
+        ],
+        [
+          352,
+          -352
+        ],
+        [
+          364,
+          -258
+        ],
+        [
+          288,
+          -38
+        ],
+        [
+          216,
+          122
+        ],
+        [
+          176,
+          212
+        ],
+        [
+          0,
+          228
+        ]
+      ],
+      "sides": 18,
+      "pos": [
+        0,
+        432,
+        0
+      ],
+      "material": "purple"
+    },
+    "frontPanel": {
+      "shape": "box",
+      "size": [
+        220,
+        430,
+        38
+      ],
+      "pos": [
+        0,
+        392,
+        286
+      ],
+      "material": "lavender",
+      "rot": [
+        -13,
+        0,
+        0
+      ]
+    },
+    "belt": {
+      "shape": "torus",
+      "radius": 202,
+      "tube": 30,
+      "sides": 18,
+      "steps": 6,
+      "pos": [
+        0,
+        586,
+        0
+      ],
+      "material": "gold"
+    },
+    "robeHem": {
+      "shape": "torus",
+      "radius": 354,
+      "tube": 25,
+      "sides": 20,
+      "steps": 5,
+      "pos": [
+        0,
+        104,
+        0
+      ],
+      "material": "gold"
+    },
+    "starPendant": {
+      "shape": "sphere",
+      "radius": 52,
+      "sides": 10,
+      "pos": [
+        0,
+        606,
+        252
+      ],
+      "material": "gemBlue"
+    },
+    "puffSleeveRight": {
+      "shape": "sphere",
+      "radius": 108,
+      "sides": 12,
+      "pos": [
+        226,
+        574,
+        8
+      ],
+      "material": "purple"
+    },
+    "sleeveRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          178,
+          586,
+          0
+        ],
+        [
+          318,
+          486,
+          28
+        ],
+        [
+          372,
+          420,
+          48
+        ]
+      ],
+      "radius": 79,
+      "sides": 10,
+      "smooth": false,
+      "material": "purple"
+    },
+    "forearmRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          372,
+          420,
+          48
+        ],
+        [
+          428,
+          344,
+          72
+        ]
+      ],
+      "radius": 53,
+      "sides": 10,
+      "smooth": false,
+      "material": "skin"
+    },
+    "handRight": {
+      "shape": "sphere",
+      "radius": 69,
+      "sides": 12,
+      "pos": [
+        442,
+        326,
+        78
+      ],
+      "material": "skin"
+    },
+    "puffSleeveLeft": {
+      "shape": "sphere",
+      "radius": 108,
+      "sides": 12,
+      "pos": [
+        -226,
+        574,
+        8
+      ],
+      "material": "purple"
+    },
+    "sleeveLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -178,
+          586,
+          0
+        ],
+        [
+          -318,
+          486,
+          28
+        ],
+        [
+          -372,
+          420,
+          48
+        ]
+      ],
+      "radius": 79,
+      "sides": 10,
+      "smooth": false,
+      "material": "purple"
+    },
+    "forearmLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -372,
+          420,
+          48
+        ],
+        [
+          -428,
+          344,
+          72
+        ]
+      ],
+      "radius": 53,
+      "sides": 10,
+      "smooth": false,
+      "material": "skin"
+    },
+    "handLeft": {
+      "shape": "sphere",
+      "radius": 69,
+      "sides": 12,
+      "pos": [
+        -442,
+        326,
+        78
+      ],
+      "material": "skin"
+    },
+    "legRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          114,
+          306,
+          0
+        ],
+        [
+          114,
+          112,
+          12
+        ]
+      ],
+      "radius": 59,
+      "sides": 10,
+      "smooth": false,
+      "material": "purple"
+    },
+    "bootTopRight": {
+      "shape": "cylinder",
+      "radius": 66,
+      "height": 108,
+      "sides": 12,
+      "pos": [
+        114,
+        108,
+        12
+      ],
+      "material": "darkBrown"
+    },
+    "shoeRight": {
+      "shape": "box",
+      "size": [
+        152,
+        94,
+        238
+      ],
+      "pos": [
+        114,
+        47,
+        58
+      ],
+      "material": "darkBrown"
+    },
+    "shoeToeRight": {
+      "shape": "sphere",
+      "radius": 72,
+      "sides": 12,
+      "pos": [
+        114,
+        72,
+        154
+      ],
+      "material": "darkBrown"
+    },
+    "legLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -114,
+          306,
+          0
+        ],
+        [
+          -114,
+          112,
+          12
+        ]
+      ],
+      "radius": 59,
+      "sides": 10,
+      "smooth": false,
+      "material": "purple"
+    },
+    "bootTopLeft": {
+      "shape": "cylinder",
+      "radius": 66,
+      "height": 108,
+      "sides": 12,
+      "pos": [
+        -114,
+        108,
+        12
+      ],
+      "material": "darkBrown"
+    },
+    "shoeLeft": {
+      "shape": "box",
+      "size": [
+        152,
+        94,
+        238
+      ],
+      "pos": [
+        -114,
+        47,
+        58
+      ],
+      "material": "darkBrown"
+    },
+    "shoeToeLeft": {
+      "shape": "sphere",
+      "radius": 72,
+      "sides": 12,
+      "pos": [
+        -114,
+        72,
+        154
+      ],
+      "material": "darkBrown"
+    },
+    "staff": {
+      "shape": "cylinder",
+      "radius": 34,
+      "height": 1180,
+      "sides": 10,
+      "pos": [
+        478,
+        590,
+        92
+      ],
+      "material": "brown"
+    },
+    "staffRing": {
+      "shape": "torus",
+      "radius": 104,
+      "tube": 24,
+      "sides": 16,
+      "steps": 5,
+      "pos": [
+        478,
+        1196,
+        92
+      ],
+      "material": "gold",
+      "rot": [
+        90,
+        0,
+        0
+      ]
+    },
+    "staffOrb": {
+      "shape": "sphere",
+      "radius": 96,
+      "sides": 14,
+      "pos": [
+        478,
+        1196,
+        112
+      ],
+      "material": "gemBlue"
+    },
+    "staffTop": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -75.0
+        ],
+        [
+          58,
+          -75.0
+        ],
+        [
+          41.76,
+          -12.0
+        ],
+        [
+          0,
+          75.0
+        ]
+      ],
+      "sides": 9,
+      "pos": [
+        478,
+        1338,
+        92
+      ],
+      "material": "gold"
+    }
+  }
+}

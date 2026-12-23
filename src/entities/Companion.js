@@ -4,6 +4,7 @@ import { heightAt } from '../game/terrain.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { createCompanionModel } from './companionModels.js';
 import { AnimatedModel } from './AnimatedModel.js';
+import { RigidCharacter } from './RigidCharacter.js';
 import { characterModelOptions } from '../game/characterAssets.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -22,7 +23,8 @@ export class Companion {
   /**
    * @param {object|null} modelEntry 動畫模型（characterAssets）；沒有就用方塊模型
    */
-  constructor(kind, level, slot, modelEntry = null) {
+  /** @param {THREE.BufferGeometry|null} [chibiGeometry] Q 版角色（有的話優先用） */
+  constructor(kind, level, slot, modelEntry = null, chibiGeometry = null) {
     this.kind = kind;
     this.def = config.companions.types[kind];
     this.level = level;
@@ -33,7 +35,12 @@ export class Companion {
     /** @type {AnimatedModel|null} */
     this.anim = null;
     this.attackAnim = 0;
-    if (modelEntry) {
+    if (chibiGeometry) {
+      this.anim = new RigidCharacter(chibiGeometry);
+      this.tint = new THREE.Color('#ffffff');
+      for (const child of [...this.object.children]) child.visible = false;
+      this.object.add(this.anim.root);
+    } else if (modelEntry) {
       const role = config.characterModels.companions[kind];
       this.anim = new AnimatedModel(modelEntry, characterModelOptions(modelEntry, role));
       this.tint = new THREE.Color(role.tint ?? '#ffffff');

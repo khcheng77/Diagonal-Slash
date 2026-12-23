@@ -34,7 +34,7 @@ export class CompanionSystem {
    * @param {import('./DustParticles.js').DustParticles} deps.dust
    * @param {import('./Audio.js').Sfx} deps.sfx
    */
-  constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned, models = null }) {
+  constructor({ scene, player, spawner, combat, progression, dust, sfx, onDowned, models = null, chibi = null }) {
     /** @type {(ax:number, az:number, bx:number, bz:number, who:string) => boolean} 村莊的牆是否擋住（Game 注入） */
     /** @type {import('./ShotEffects.js').ShotEffects | null} 火球特效（Game 注入） */
     this.vfx = null;
@@ -44,6 +44,7 @@ export class CompanionSystem {
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** 動畫模型（characterAssets）；沒有就用方塊模型 */
     this.models = models;
+    this.chibi = chibi; // Q 版角色幾何體（config.characterModels.chibi.roles 有列的職業）
     /** @type {Map<string, Companion>} */
     this.members = new Map();
     this.healTimer = 0;
@@ -194,7 +195,8 @@ export class CompanionSystem {
   _add(kind, level, effect = true) {
     const slot = Object.keys(config.companions.types).indexOf(kind);
     const role = config.characterModels.companions[kind];
-    const m = new Companion(kind, level, slot, this.models?.get(role.file) ?? null);
+    const chibiFile = config.characterModels.chibi.roles[kind];
+    const m = new Companion(kind, level, slot, this.models?.get(role.file) ?? null, (chibiFile && this.chibi?.get(chibiFile)) ?? null);
     const home = this._home(m);
     m.placeAt(home.x, home.z);
     this.members.set(kind, m);

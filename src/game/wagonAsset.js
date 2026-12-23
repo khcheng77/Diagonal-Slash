@@ -30,10 +30,11 @@ export async function loadVehicleAsset(def) {
     const scale = new THREE.Matrix4().makeScale(part.scale ?? 1, part.scale ?? 1, part.scale ?? 1);
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      const g = o.geometry.clone();
+      const g = deinterleave(o.geometry.clone());
       g.applyMatrix4(o.matrixWorld).applyMatrix4(scale);
       if (!g.attributes.normal) g.computeVertexNormals();
-      meshes.push({ geo: g, material: o.material, name: o.name, comps: part.named ? null : findComponents(g) });
+      // 多個 primitive 的節點：GLTFLoader 把 mesh 命名成「節點名_1、_2…」
+      meshes.push({ geo: g, material: o.material, name: o.name.replace(/_\d+$/, ''), comps: part.named ? null : findComponents(g) });
     });
     if (!meshes.length) throw new Error(`${part.file} 裡沒有 mesh`);
     if (a.enabled && part.named) markNamedParts(meshes, part.named, part.scale ?? 1);
@@ -67,6 +68,19 @@ export async function loadVehicleAsset(def) {
 
 /** 商隊的馬車（config.quests.escort.wagonModel） */
 export const loadWagonAsset = () => loadVehicleAsset(config.quests.escort.wagonModel);
+
+/** 交錯排列（interleaved）的頂點屬性換成一般的陣列，後面才能直接合併 */
+function deinterleave(geo) {
+  for (const [name, attr] of Object.entries(geo.attributes)) {
+    if (!attr.isInterleavedBufferAttribute) continue;
+    const n = attr.count;
+    const size = attr.itemSize;
+    const arr = new Float32Array(n * size);
+    for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) arr[i * size + k] = attr.getComponent(i, k);
+    geo.setAttribute(name, new THREE.BufferAttribute(arr, size, attr.normalized));
+  }
+  return geo;
+}
 
 /** 依節點名稱標出會動的零件：第 i 組 aPart＝2＋i，支點＝pivot × scale */
 function markNamedParts(meshes, named, scale) {
