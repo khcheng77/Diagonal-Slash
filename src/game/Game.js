@@ -24,6 +24,7 @@ import { Sfx } from '../systems/Audio.js';
 import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
+import { QualityManager } from '../systems/QualityManager.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
@@ -154,6 +155,7 @@ export class Game {
     });
 
     this.fps = new FpsCounter();
+    this.quality = new QualityManager(this); // 幀率偏低時自動降級畫質
     this.hud = new Hud();
     this.banner = new Banner();
     this.bossBar = new BossBar();
@@ -1168,6 +1170,7 @@ export class Game {
     this.questTracker.update(quest);
     this.minimap.update(frameDt, this.player.position, this.player.yaw, this._village, this.spawner.lairs, quest?.markers ?? [], this.spawner.king);
     this.fps.tick(frameDt, this.renderer);
+    this.quality.update(frameDt);
     const prog = this.progression;
     this.hud.update({
       hp: this.player.hp,

@@ -106,8 +106,24 @@ export const config = {
     fov: 55,
     near: 0.1,
     far: 400,
-    shadowMapSize: 1024, // 只有主角投影，解析度保守
-    shadowArea: 14, // 陰影相機涵蓋範圍（半邊長，公尺），會跟著玩家移動
+    shadowMapSize: 2048, // 以中高階手機為準（降級時 quality.low）
+    shadowArea: 20, // 陰影相機涵蓋範圍（半邊長，公尺），會跟著玩家移動
+    // 畫質：預設以中高階手機為準（上面與各系統的數值）。autoDowngrade：開始 warmup 秒後，連續 sustain 秒每秒不到 minFps 幀，
+    // 就換成 low（只降一次，不會再升回去；systems/QualityManager.js）
+    quality: {
+      autoDowngrade: { enabled: true, minFps: 40, sustain: 6, warmup: 10 },
+      low: {
+        maxPixelRatio: 1.5,
+        shadowMapSize: 1024,
+        shadowArea: 14,
+        pineMaxNear: 20, // props.pine.maxNear
+        fullDetailDistance: 100, // villageModels.lod.fullDetailDistance
+        monsterCap: 14, // monster.maxAliveCap
+        waterBolts: 4, // 水魔法彈完整特效同時幾顆
+        lightBolts: 6, // 光箭完整特效同時幾支
+        healFx: 2, // 教堂回血特效同時幾人
+      },
+    },
     // 樹木、石頭、建築離鏡頭太近時網點淡出（鏡頭到玩家約 13.5 公尺）
     cameraFade: { near: 5, far: 9 },
   },
@@ -301,7 +317,6 @@ export const config = {
       scale: 1.17, // 放大到與遠方的低模松樹一樣高（約 4.4 公尺，再乘每棵的 treeScale）
       nearRadius: 42, // 玩家這個距離內的松樹用精細模型（要大於 trees.cutRange）
       maxNear: 34, // 最多幾棵用精細模型（每棵約 6000 個三角形，含陰影再算一次）
-      maxNearTouch: 20, // 觸控裝置（手機、平板）上限
       lodStep: 3, // 玩家每走幾公尺重新分配一次
     },
     rock: {
@@ -366,7 +381,7 @@ export const config = {
     blobShadowOpacity: 0.35,
     // 難度隨玩家等級上升
     maxAlivePerLevel: 0.5,
-    maxAliveCap: 14,
+    maxAliveCap: 18, // 降級時 render.quality.low.monsterCap
     spawnIntervalPerLevel: -0.08,
     spawnIntervalMin: 0.8,
   },
@@ -842,7 +857,7 @@ export const config = {
     ringActiveOpacity: 0.55, // 玩家在範圍內時
     // 正在回血的人身上的森光治癒特效（00GameDevs Verdant Restoration，每個約 14 個 draw call）：
     // 同時最多幾個（玩家優先），觸控裝置較少；滿血或離開範圍就淡出
-    healFx: { size: 1, speed: 1, maxActive: 4, maxActiveTouch: 2, lift: 0, fadeTimeout: 1.2 }, // fadeTimeout：淡出最多幾秒（原本約 0.85 秒），超過就強制收起來
+    healFx: { size: 1, speed: 1, maxActive: 4, lift: 0, fadeTimeout: 1.2 }, // fadeTimeout：淡出最多幾秒（原本約 0.85 秒），超過就強制收起來
     markerColor: '#ffe9a8', // 屋頂上方的十字（不受霧影響，遠遠看得到）
     markerHeight: 12,
     markerSize: 1.1,
@@ -1245,7 +1260,6 @@ export const config = {
       // 每支飛行約 4 個 draw call、爆開約 7 個；ramp：暗 → 中 → 亮 → 最亮（線性 RGB，依亮度換色）
       bolt: {
         poolSize: 14,
-        poolSizeTouch: 6,
         size: 1,
         speed: 1,
         detail: 2,
@@ -1487,10 +1501,9 @@ export const config = {
     glowSize: 0.45,
     glowDimCount: 5, // 超過這麼多顆時每顆的光暈依 √(glowDimCount ÷ 顆數) 調暗
     // 射出的水球外觀：00GameDevs Flame Magic Bolt（systems/WaterBoltFx.js），顏色依亮度換成 ramp（線性 RGB：深 → 湛藍 → 青 → 白）。
-    // 每顆約 11～13 個 draw call：同時最多 poolSize 顆（觸控 poolSizeTouch），其他的用上面原本的水球外觀
+    // 每顆約 11～13 個 draw call：同時最多 poolSize 顆，其他的用上面原本的水球外觀
     bolt: {
       poolSize: 8,
-      poolSizeTouch: 4,
       scale: 0.7,
       castDuration: 0, // 原檔施法蓄力的時間（彈體停在原地、旁邊出現召喚法陣）：水球已經在身邊繞，直接飛出
       hiddenLayers: ['L05_DimensionalRiftRings', 'L17_HyperdimArcaneGlyphs'], // 召喚法陣、浮空符文（跟著水球移動時會留在旁邊）
@@ -1727,7 +1740,7 @@ export const config = {
     villages: VILLAGES,
     // 遠景投影（impostor）：離村莊中心超過 fullDetailDistance 就只畫一張預先拍好的投影圖（1 個 draw call）
     lod: {
-      fullDetailDistance: 100, // 公尺（從村莊中心算）
+      fullDetailDistance: 140, // 公尺（從村莊中心算；降級時 render.quality.low）
       hysteresis: 10, // 切換的緩衝，避免在邊界來回切換
       maxDistance: 380, // 超過這個距離連投影圖都不畫（鏡頭的 far 是 400）
       resolution: 1024, // 投影圖寬度（px），高度依村莊比例

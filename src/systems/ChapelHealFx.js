@@ -12,16 +12,16 @@ const noCull = (o) => {
 /**
  * 教堂回血中的人（玩家、同伴）身上的「森光治癒」：00GameDevs Verdant Restoration
  * （MIT，src/vendor/verdantRestoration.js，原封不動）。
- * 物件池：桌機 config.chapel.healFx.maxActive 個、觸控裝置 maxActiveTouch 個（每個約 14 個 draw call），
+ * 物件池：config.chapel.healFx.maxActive 個（同時最多 limit 個，QualityManager 降級時調低）（每個約 14 個 draw call），
  * 玩家優先。正在被教堂回血就掛上並跟著走；滿血或離開範圍就 stop()（約 0.85 秒淡出）。
  * 原模組的全畫面光暈後處理（fx.render）對手機太重，不使用；每幀用 prepareRender(鏡頭) 讓面向鏡頭的部分轉向。
  */
 export class ChapelHealFx {
   constructor(scene) {
     const c = config.chapel.healFx;
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    const n = touch ? c.maxActiveTouch : c.maxActive;
+    const n = c.maxActive;
     this.slots = [];
+    this.limit = n; // 同時使用的上限（QualityManager 降級時調低）
     for (let i = 0; i < n; i++) {
       const fx = createVerdant({ size: c.size, speed: c.speed });
       fx.stop();
@@ -49,7 +49,7 @@ export class ChapelHealFx {
     // 新開始回血的：找一個空的（已經淡出完的優先，其次正在淡出的）
     for (const t of targets) {
       if (this.slots.some((s) => s.target === t)) continue;
-      const slot = this.slots.find((s) => !s.target && s.fx.finished) ?? this.slots.find((s) => !s.target);
+      const slot = this.slots.find((s, i) => i < this.limit && !s.target && s.fx.finished) ?? this.slots.find((s, i) => i < this.limit && !s.target);
       if (!slot) break;
       slot.target = t;
       slot.fx.group.visible = true;

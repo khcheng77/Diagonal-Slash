@@ -11,7 +11,7 @@ const _q = new THREE.Quaternion();
 /**
  * 玩家水魔法射出的水球：00GameDevs Flame Magic Bolt（MIT，src/vendor/flameMagicBolt.js，原封不動），
  * 執行時把每個 shader 的輸出顏色依亮度換成水的色階（config.water.bolt.ramp：深藍 → 湛藍 → 青 → 白）。
- * - 物件池 config.water.bolt.poolSize（觸控 poolSizeTouch），每顆約 11～13 個 draw call；池子滿了那顆就用原本的水球外觀
+ * - 物件池 config.water.bolt.poolSize，每顆約 11～13 個 draw call；同時最多 limit 顆（QualityManager 降級時調低），滿了那顆就用原本的水球外觀
  * - 模組的彈道是直線（沿發射方向）：每幀把整組「以彈體為中心」轉到水球現在的飛行方向（slerp，`turnRate`），
  *   再平移讓彈體對到遊戲裡（會追蹤轉彎）的水球位置——拖尾與彈頭才會跟著轉彎，不會橫著滑過去
  * - 水球消失（命中或時間到）就 triggerImpact 在最後的位置爆開
@@ -19,11 +19,11 @@ const _q = new THREE.Quaternion();
 export class WaterBoltFx {
   constructor(scene) {
     const c = config.water.bolt;
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.scene = scene;
     this.slots = [];
-    for (let i = 0; i < (touch ? c.poolSizeTouch : c.poolSize); i++) {
-      const fx = new HyperdimensionalSoulFireballVFX({ seed: 20261121 + i * 7919, quality: touch ? 'medium' : 'high' });
+    this.limit = c.poolSize; // 同時使用的上限（QualityManager 降級時調低）
+    for (let i = 0; i < c.poolSize; i++) {
+      const fx = new HyperdimensionalSoulFireballVFX({ seed: 20261121 + i * 7919, quality: 'high' });
       fx.group.visible = false;
       fx.group.scale.setScalar(c.scale);
       recolorShaders(fx.group, c.ramp, { darkFloor: c.darkFloor });
@@ -36,7 +36,7 @@ export class WaterBoltFx {
   /** 射出時呼叫：有空的就掛上（回傳 true），沒有就回傳 false（用原本的外觀） */
   attach(shot) {
     const c = config.water.bolt;
-    const slot = this.slots.find((s) => !s.shot && (s.fx.state === 'done' || s.fx.state === 'idle'));
+    const slot = this.slots.find((s, i) => i < this.limit && !s.shot && (s.fx.state === 'done' || s.fx.state === 'idle'));
     if (!slot) return false;
     const fx = slot.fx;
     fx.group.position.copy(shot.pos);

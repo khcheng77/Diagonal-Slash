@@ -50,8 +50,7 @@ export class ChunkManager {
     // 附近的松樹：筆刷模型（砍樹的切片也用這個幾何體）
     const pc = config.props.pine;
     this.pineAssets = createPineAssets();
-    this.pinesNear = this._createInstanced(this.pineAssets.geometry, Math.max(pc.maxNear, pc.maxNearTouch), true, 'pinesNear', this.pineAssets.material);
-    this._touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    this.pinesNear = this._createInstanced(this.pineAssets.geometry, pc.maxNear, true, 'pinesNear', this.pineAssets.material);
     this._lodX = Infinity;
     this._lodZ = Infinity;
     this._pineSlicePool = [];
@@ -393,7 +392,7 @@ export class ChunkManager {
       }
     }
     near.sort((a, b) => a[0] - b[0]);
-    near.length = Math.min(near.length, this._touch ? pc.maxNearTouch : pc.maxNear, this.pinesNear.instanceMatrix.count);
+    near.length = Math.min(near.length, pc.maxNear, this.pinesNear.instanceMatrix.count); // maxNear：QualityManager 降級時調低
     const nearSet = new Set();
     near.forEach(([, it], i) => {
       nearSet.add(it);
