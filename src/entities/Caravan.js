@@ -3,12 +3,13 @@ import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { AnimatedModel } from './AnimatedModel.js';
 import { characterModelOptions } from '../game/characterAssets.js';
+import { mergeColored } from '../game/wagonAsset.js';
 
 const _p = new THREE.Vector3();
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 /**
- * 護送任務的商隊：一輛馬車（馬＋車廂＋帆布篷＋車輪，合併成一個有頂點色的 mesh）與走在旁邊的商人。
+ * 護送任務的商隊：一輛馬車（貨車模型或方塊貨車＋方塊馬，合併成一個有頂點色的 mesh）與走在旁邊的商人。
  * - 沿著 QuestSystem 給的路線（折線）前進；位置由 QuestSystem 推進（distance），這裡只負責外觀與插值
  * - 對怪物來說它是一個攻擊目標：position（馬車中心）、bodyRadius、alive、isCaravan
  * - 玩家與同伴的攻擊不會打到它（它不在怪物清單裡）
@@ -18,8 +19,9 @@ export class Caravan {
   /**
    * @param {THREE.Scene} scene
    * @param {object|null} merchantModel characterAssets 的模型；沒有就用方塊人
+   * @param {THREE.BufferGeometry|null} [wagonGeometry] wagonAsset 載入的貨車（頂點色）；沒有就用內建的方塊貨車
    */
-  constructor(scene, merchantModel) {
+  constructor(scene, merchantModel, wagonGeometry = null) {
     const c = config.quests.escort;
     this.isCaravan = true;
     this.alive = true;
@@ -38,7 +40,7 @@ export class Caravan {
     this.object = new THREE.Group();
     this.object.name = 'caravan';
     this.wagonMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: c.flashColor, emissiveIntensity: 0 });
-    this.wagon = new THREE.Mesh(buildWagon(c.colors), this.wagonMat);
+    this.wagon = new THREE.Mesh(buildWagon(c.colors, wagonGeometry), this.wagonMat);
     this.wagon.castShadow = true;
     this.object.add(this.wagon);
 
@@ -118,14 +120,25 @@ export class Caravan {
   }
 }
 
-/** 馬車：車廂、帆布篷、四個車輪、車轅與一匹馬（全部合併成一個幾何體） */
-function buildWagon(colors) {
+/**
+ * 馬車＋馬合併成一個頂點色幾何體。有貨車模型就用模型（馬往前挪 horseOffsetZ，站在模型的車轅之間），
+ * 否則用方塊拼出的貨車。
+ */
+function buildWagon(colors, model = null) {
   const parts = [];
   const box = (w, h, l, x, y, z, color, rx = 0) => {
     const g = new THREE.BoxGeometry(w, h, l);
     if (rx) g.rotateX(rx);
     parts.push(paint(g.translate(x, y, z), color));
   };
+  if (model) {
+    parts.push(model);
+    const before = parts.length;
+    addHorse(box, colors);
+    const dz = config.quests.escort.wagonModel.horseOffsetZ;
+    for (let i = before; i < parts.length; i++) parts[i].translate(0, 0, dz);
+    return mergeColored(parts);
+  }
   // 車廂（中心在原點附近，往後一點）
   box(1.6, 0.3, 2.6, 0, 0.8, -0.4, colors.wood);
   box(0.08, 0.35, 2.6, 0.78, 1.1, -0.4, colors.darkWood);
@@ -154,6 +167,12 @@ function buildWagon(colors) {
   // 車轅：從車廂前緣伸到馬的兩側
   box(0.07, 0.07, 1.6, 0.42, 0.85, 1.6, colors.darkWood);
   box(0.07, 0.07, 1.6, -0.42, 0.85, 1.6, colors.darkWood);
+  addHorse(box, colors);
+  return mergeColored(parts);
+}
+
+/** 內建的方塊馬（車頭 +z） */
+function addHorse(box, colors) {
   // 馬：身體、脖子、頭、四條腿、尾巴、鬃毛
   box(0.55, 0.65, 1.35, 0, 1.25, 2.3, colors.horse);
   box(0.32, 0.75, 0.38, 0, 1.75, 2.95, colors.horse, -0.5);
@@ -161,7 +180,6 @@ function buildWagon(colors) {
   box(0.1, 0.42, 0.3, 0, 1.95, 2.8, colors.mane, -0.5);
   for (const [x, z] of [[0.18, 2.8], [-0.18, 2.8], [0.18, 1.8], [-0.18, 1.8]]) box(0.14, 0.95, 0.16, x, 0.48, z, colors.horse);
   box(0.1, 0.55, 0.1, 0, 1.15, 1.55, colors.mane, 0.4);
-  return merge(parts);
 }
 
 function paint(geo, hex) {
@@ -174,22 +192,3 @@ function paint(geo, hex) {
   return g;
 }
 
-function merge(geos) {
-  const total = geos.reduce((n, g) => n + g.attributes.position.count, 0);
-  const pos = new Float32Array(total * 3);
-  const nor = new Float32Array(total * 3);
-  const col = new Float32Array(total * 3);
-  let o = 0;
-  for (const g of geos) {
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(g.attributes.normal.array, o * 3);
-    col.set(g.attributes.color.array, o * 3);
-    o += g.attributes.position.count;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.computeBoundingSphere();
-  return geo;
-}

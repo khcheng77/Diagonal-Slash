@@ -18,11 +18,11 @@ const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }
  * 任務怪物 monster.quest 指向目前的任務：不佔一般怪物名額、不會因為離玩家太遠被回收。
  */
 export class QuestSystem {
-  constructor(game, merchantModel, princessModel = null) {
+  constructor(game, merchantModel, princessModel = null, wagonGeometry = null) {
     this.game = game;
     /** @type {object|null} 進行中的任務 */
     this.active = null;
-    this.caravan = new Caravan(game.scene, merchantModel);
+    this.caravan = new Caravan(game.scene, merchantModel, wagonGeometry);
     this.princess = new Princess(game.scene, princessModel); // 王國之心任務護送的公主
     this.beacon = this._createBeacon(game.scene); // 王國之心的終點光柱
     this.kingKills = 0; // 擊倒中央大魔王的累積次數（存檔；達到 royal.unlockKingKills 解鎖王國之心）

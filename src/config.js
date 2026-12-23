@@ -501,6 +501,14 @@ export const config = {
       warnFractions: [0.5, 0.25], // 商隊血量低於這些比例時跳出警告
       merchant: { file: 'Rogue', height: 1.75, tint: '#e8cfa8', equip: ['Rogue_Cape'], side: -1.35, forward: 0.4 }, // 走在馬車左側的商人
       colors: { wood: '#8a5a32', darkWood: '#4a3020', canvas: '#efe3c4', horse: '#6b4a2e', mane: '#2e2016', crate: '#b08850' },
+      // 貨車模型（使用者以 Prisma Render 製作，單位公尺、車頭 +z、地面 y=0）：載入後合併成一個頂點色 mesh（1 個 draw call），
+      // 前面照樣接內建的方塊馬；載入失敗就用內建的方塊貨車
+      wagonModel: {
+        enabled: true,
+        file: 'assets/props/cargo-wagon.glb',
+        offsetZ: -0.4, // 模型往後挪，讓商隊位置（馬車中心）和方塊版差不多
+        horseOffsetZ: 0.2, // 內建的馬往前挪，站在模型的車轅之間
+      },
       flashColor: '#ff3020',
     },
     // 擊退怪物大軍：山邊的村莊（松林村、河谷村）的公會接；大軍從山路那一側分波殺過來
