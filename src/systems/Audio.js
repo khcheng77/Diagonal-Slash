@@ -230,6 +230,12 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
     s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
   },
+  // 艦炮：低沉的砲聲＋爆裂的雜音
+  cannon: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 140, f1: 38, dur: 0.38, gain: 0.32 });
+    s.hiss(t, { type: 'lowpass', f0: 2600, f1: 200, dur: 0.3, gain: 0.26 });
+    s.tone(t, { type: 'square', f0: 70, f1: 40, dur: 0.12, gain: 0.08 });
+  },
   // 飛天船護盾擋下箭：清脆的玻璃聲＋短促的嗡鳴
   shield: (s, t) => {
     s.tone(t, { type: 'sine', f0: 1900, f1: 1500, dur: 0.25, gain: 0.07 });

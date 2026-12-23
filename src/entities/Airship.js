@@ -5,7 +5,7 @@ import { shortestAngle } from '../utils/screenMath.js';
 
 /**
  * 飛天船（秘技 crazyboat）：玩家站在船尾樓上，整艘船跟著玩家飛（船＝玩家的移動，XZ 仍是 player.position）。
- * 模型是使用者以 Prisma Render 做的中世紀帆船（config.airship.model，loadVehicleAsset 合併成 1 個 draw call）；
+ * 模型是使用者以 Prisma Render 做的中世紀帆船（this.def.model，loadVehicleAsset 合併成 1 個 draw call）；
  * 載入失敗就用內建的方塊船。
  *
  * 狀態：off → rising（玩家跳上甲板、船從地面升到 altitude）→ flying → landing（降回地面）→ off（玩家落地）。
@@ -15,9 +15,14 @@ import { shortestAngle } from '../utils/screenMath.js';
 const _v = new THREE.Vector3();
 
 export class Airship {
-  /** @param {THREE.BufferGeometry|null} geometry */
-  constructor(scene, geometry) {
-    const c = config.airship;
+  /**
+   * @param {THREE.BufferGeometry|null} geometry
+   * @param {object} def 船的設定（config.airship，或 config.airship 再蓋上 config.pirateShip）
+   */
+  constructor(scene, geometry, def = config.airship) {
+    this.def = def;
+    this.kind = def.kind ?? 'ship';
+    const c = def;
     this.scale = geometry ? c.model.parts[0].scale ?? 1 : 1;
     this.stand = new THREE.Vector3(...c.stand).multiplyScalar(this.scale); // 船的區域座標（已乘縮放）
     this.object = new THREE.Group();
@@ -57,7 +62,7 @@ export class Airship {
    * 比玩家近鏡頭、而且在玩家周圍 seeThrough.radius 公尺（在玩家的深度量）內的部分依距離淡出，最少留 minAlpha
    */
   _addSeeThrough(material) {
-    const st = config.airship.seeThrough;
+    const st = this.def.seeThrough;
     this.seeUniforms ??= { uSeeCenter: { value: new THREE.Vector3(0, 0, -1e6) } };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uSeeCenter = this.seeUniforms.uSeeCenter;
@@ -92,12 +97,12 @@ void main() {
     box(3, 2.2, 11, 0, 1.1, 0);
     box(2.6, s.y - 2.2, 2.4, 0, (s.y + 2.2) / 2, s.z - 1.0);
     box(0.25, 7, 0.25, 0, 5.5, 0.5);
-    box(4, 3.2, 0.1, 0, 6.5, 0.7, config.airship.fallbackSail);
+    box(4, 3.2, 0.1, 0, 6.5, 0.7, this.def.fallbackSail);
   }
 
   /** 魔法護盾：橢球、加法混色、邊緣發光（fresnel）＋被打中的漣漪；1 個 draw call */
   _buildShield() {
-    const c = config.airship.shield;
+    const c = this.def.shield;
     const s = this.scale;
     const hits = [];
     for (let i = 0; i < c.maxHits; i++) hits.push(new THREE.Vector4(0, 0, 0, -1)); // xyz＝區域座標的命中點，w＝經過秒數（< 0 沒有）
@@ -160,7 +165,7 @@ void main() {
    */
   shieldBlocks(pos, player) {
     if (!this.active) return false;
-    const c = config.airship.shield;
+    const c = this.def.shield;
     const s = this.scale;
     // 世界 → 船的區域座標（原點在站立點，乘過縮放）
     const dx = pos.x - player.position.x;
@@ -184,7 +189,7 @@ void main() {
 
   /** 地圖上最高的建築有多高（離地）：船底要比它高 clearance */
   setCeiling(top) {
-    const c = config.airship;
+    const c = this.def;
     this.altitude = Math.max(c.altitude, top + c.clearance);
   }
 
@@ -204,7 +209,7 @@ void main() {
     this.state = 'rising';
     this.object.visible = true;
     player.riding = true;
-    player.speedFactor = config.airship.speedFactor;
+    player.speedFactor = this.def.speedFactor;
     player.flightY = this.y + this.stand.y;
   }
 
@@ -231,7 +236,7 @@ void main() {
     let h = -Infinity;
     const sx = Math.sin(player.yaw);
     const sz = Math.cos(player.yaw);
-    for (const d of config.airship.groundSamples) h = Math.max(h, heightAt(player.position.x + sx * d, player.position.z + sz * d));
+    for (const d of this.def.groundSamples) h = Math.max(h, heightAt(player.position.x + sx * d, player.position.z + sz * d));
     return h;
   }
 
@@ -241,7 +246,7 @@ void main() {
    */
   fixedUpdate(dt, player) {
     if (!this.active) return false;
-    const c = config.airship;
+    const c = this.def;
     this.time += dt;
     this.prevY = this.y;
     if (this.state === 'rising') {
@@ -283,7 +288,7 @@ void main() {
   /** 跟著玩家（插值後的 player.object）擺放；上下浮動、轉彎時側傾 */
   render(alpha, frameDt, player) {
     if (!this.active) return;
-    const c = config.airship;
+    const c = this.def;
     const o = player.object;
     const yaw = o.rotation.y;
     const turn = frameDt > 0 ? shortestAngle(this._prevYaw, yaw) / frameDt : 0;
@@ -300,7 +305,7 @@ void main() {
     this.hull.rotation.set(Math.sin(this.time * c.bobSpeed * Math.PI * 1.3) * c.pitch * flying, 0, this.bank * flying);
     player.object.position.y += bob; // 玩家跟著船上下
     // 護盾：起飛時淡入、降落時淡出；漣漪計時
-    const sc = config.airship.shield;
+    const sc = this.def.shield;
     this.shieldUniforms.uTime.value = this.time;
     this.shieldUniforms.uFade.value = flying;
     for (const h of this.shieldUniforms.uHits.value) if (h.w >= 0) h.w = h.w + frameDt > sc.hitLife ? -1 : h.w + frameDt;
@@ -327,6 +332,6 @@ void main() {
   updateSeeThrough(player, camera) {
     if (!this.active) return;
     camera.updateMatrixWorld();
-    this.seeUniforms.uSeeCenter.value.copy(player.object.position).setY(player.object.position.y + config.airship.seeThrough.height).applyMatrix4(camera.matrixWorldInverse);
+    this.seeUniforms.uSeeCenter.value.copy(player.object.position).setY(player.object.position.y + this.def.seeThrough.height).applyMatrix4(camera.matrixWorldInverse);
   }
 }

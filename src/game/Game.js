@@ -26,6 +26,7 @@ import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { QualityManager } from '../systems/QualityManager.js';
 import { Airship } from '../entities/Airship.js';
+import { ShipCannons } from '../systems/ShipCannons.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
@@ -238,7 +239,13 @@ export class Game {
       },
       onRing: () => this.useRing(),
       onShip: () => {
-        if (!this.paused && !this.death) this.toggleAirship();
+        if (!this.paused && !this.death) this.toggleAirship(this.airship.kind);
+      },
+      onCannonMode: () => {
+        if (this.paused || this.death) return;
+        const auto = this.cannons.toggleAuto();
+        this.sfx.play('buy');
+        this.banner.show(auto ? '艦炮：自動開火' : '艦炮：手動（點地面開砲）');
       },
     });
     this.party = new PartyPanel();
@@ -256,8 +263,23 @@ export class Game {
     this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null, assets.wagon ?? null, assets.royalCarriage ?? null, assets.characters?.get(config.quests.royal.carriage.coachman.file) ?? null, assets.princess ?? null);
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
-    this.airship = new Airship(this.scene, assets.airship ?? null); // 飛天船（秘技 crazyboat）
+    // 飛天船（秘技 crazyboat）與飛行海盜船（秘技 crazypirate）；this.airship＝目前（或最後）搭的那一艘
+    this.ships = {
+      ship: new Airship(this.scene, assets.airship ?? null, config.airship),
+      pirate: new Airship(this.scene, assets.pirateShip ?? null, { ...config.airship, ...config.pirateShip }),
+    };
+    this.airship = this.ships.ship;
     this.companions.ship = this.airship; // 玩家搭船時同伴也上船
+    this.cannons = new ShipCannons({
+      scene: this.scene,
+      spawner: this.spawner,
+      combat: this.combat,
+      vfx: this.vfx,
+      sfx: this.sfx,
+      dust: this.dust,
+      cameraFollow: this.cameraFollow,
+      groundPoint: (x, y) => this.abilities._groundPoint(x, y),
+    });
     this.projectiles.shield = (pos) => {
       if (!this.airship.shieldBlocks(pos, this.player)) return false;
       this.vfx.burst('shieldHit', pos);
@@ -619,7 +641,7 @@ export class Game {
       text = `傳送到${name}附近（繼續遊戲後就在那裡）`;
     }
     if (c.airship) {
-      text = this.toggleAirship();
+      text = this.toggleAirship(c.airship);
       if (!text) {
         this.sfx.play('denied');
         return null;
@@ -643,19 +665,37 @@ export class Game {
     return top;
   }
 
-  /** 飛天船：起飛或降落（秘技 crazyboat、降落按鈕）；回傳說明文字，不能用時回傳 null */
-  toggleAirship() {
-    const a = config.airship;
+  /** 正在海盜船上（原本的攻擊停用，改用艦炮） */
+  get onPirateShip() {
+    return this.airship.active && this.airship.kind === 'pirate';
+  }
+
+  /**
+   * 飛天船／飛行海盜船：起飛或降落（秘技 crazyboat／crazypirate、降落按鈕）；回傳說明文字，不能用時回傳 null。
+   * 正在飛的是哪一艘，輸入哪一個秘技都是降落（換船要先降落）。
+   * @param {'ship'|'pirate'} kind
+   */
+  toggleAirship(kind = 'ship') {
     if (this.player.dead || this.death) return null;
-    if (this.airship.active && this.airship.state !== 'landing') {
-      this.airship.land();
-      return `${a.name}降落`;
+    const cur = this.airship;
+    if (cur.active && cur.state !== 'landing') {
+      cur.land();
+      return `${cur.def.name}降落`;
     }
-    if (!this.airship.active) this.airship.setCeiling(this._tallestBuilding());
-    this.airship.start(this.player);
+    if (cur.active && cur.kind !== kind) return null; // 另一艘還在降落
+    const ship = this.ships[kind] ?? this.ships.ship;
+    const a = ship.def;
+    this.airship = ship;
+    this.companions.ship = ship;
+    if (!ship.active) ship.setCeiling(this._tallestBuilding());
+    ship.start(this.player);
     this.sfx.play('portal');
     this.vfx.burst('portalOpen', this.player.position, 1.4);
-    this.banner.show(`${a.icon} ${a.name}起飛！`, ['照樣可以用魔法與弓箭', '同伴一起上船，魔法護盾擋下弓箭', '按「降落」或再輸入一次秘技回到地面']);
+    const lines =
+      kind === 'pirate'
+        ? ['船上改用艦炮：自動開火，或點地面開砲（按住連發）', '同伴一起上船，魔法護盾擋下弓箭', '按「降落」或再輸入一次秘技回到地面']
+        : ['照樣可以用魔法與弓箭', '同伴一起上船，魔法護盾擋下弓箭', '按「降落」或再輸入一次秘技回到地面'];
+    this.banner.show(`${a.icon} ${a.name}起飛！`, lines);
     return `${a.icon} ${a.name}！（繼續遊戲後起飛）`;
   }
 
@@ -663,7 +703,7 @@ export class Game {
   _landFromAirship() {
     const p = this.player.position;
     const r = config.village.collisionRadius;
-    const { step, rings } = config.airship.landSearch;
+    const { step, rings } = this.airship.def.landSearch;
     const ok = (x, z) => !inWater(x, z, r); // 房子與樹石之後用 resolveCircle 推出去
     if (!ok(p.x, p.z)) {
       search: for (let k = 1; k <= rings; k++) {
@@ -867,7 +907,7 @@ export class Game {
       resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
       this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
     }
-    this.cameraFollow.zoom = this.player.riding ? config.airship.cameraZoom : 1;
+    this.cameraFollow.zoom = this.player.riding ? this.airship.def.cameraZoom : 1;
 
     const events = this.spawner.fixedUpdate(dt, this.player, [...this.companions.grounded, ...this.quests.targets]);
     for (const m of this.spawner.monsters) {
@@ -892,7 +932,9 @@ export class Game {
     while (this._portalQueue.length) this.portals.open(this._portalQueue.shift());
     this.portals.fixedUpdate(dt, this.player);
     this.stoneFall.fixedUpdate(dt);
+    this.abilities.suspended = this.onPirateShip; // 海盜船上：原本的攻擊停用
     this.abilities.fixedUpdate(dt);
+    this.cannons.fixedUpdate(dt, this.onPirateShip && this.airship.state === 'flying' && !this.player.dead ? this.airship : null, this.player);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
     if (!this.player.riding) {
@@ -1187,7 +1229,7 @@ export class Game {
     const boss = king ?? this.spawner.boss ?? leader ?? this.spawner.engagedAreaBoss(this.player);
     this.sfx.setMusic(boss ? 'boss' : 'main');
     this.player.render(alpha);
-    this.airship.render(alpha, frameDt, this.player);
+    for (const ship of Object.values(this.ships)) ship.render(alpha, frameDt, this.player);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.slices.render(alpha);
@@ -1195,6 +1237,7 @@ export class Game {
     this.projectiles.render(alpha);
     this.abilities.render(alpha, frameDt);
     this.companions.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
+    this.cannons.render(alpha);
     this.vfx.update(frameDt);
     this.healSigils.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.shops.render(frameDt);
@@ -1224,7 +1267,16 @@ export class Game {
       this.slashInput.consumeTaps();
       this.slashInput.consumePresses();
       this.abilities.handlePointer([], []); // 倒下中：放開水魔法
+      this.cannons.release();
+    } else if (this.onPirateShip) {
+      // 海盜船上：斬擊、魔法、弓箭都停用，點畫面＝艦炮
+      this.slashInput.slashEnabled = false;
+      this.slashInput.consumeSegments();
+      this.slashInput.consumeTaps();
+      this.abilities.handlePointer([], []);
+      this.cannons.handlePointer(this.slashInput.consumePresses(), this.slashInput.held());
     } else {
+      this.slashInput.slashEnabled = this.abilities.mode === 'slash'; // 下了海盜船：恢復斬擊
       this.combat.update();
       this.slashInput.consumeTaps();
       // 魔法／弓箭：按下就射、按住依冷卻連發（冷卻隨等級縮短）
@@ -1261,6 +1313,10 @@ export class Game {
       ringBusy: this.stoneFall.busy,
       ringAiming: this.stoneFall.aiming,
       ship: this.airship.active ? (this.airship.state === 'landing' ? 'landing' : 'flying') : null,
+      shipIcon: this.airship.def.icon,
+      pirate: this.onPirateShip,
+      cannonAuto: this.cannons.auto,
+      cannonCooldown: this.cannons.cooldown / config.cannon.interval,
     });
     const quest = this.quests.status();
     this.questTracker.update(quest);

@@ -153,7 +153,7 @@ export class CompanionSystem {
   }
 
   _seat(m) {
-    const seats = config.airship.companionSeats;
+    const seats = (this.ship?.def ?? config.airship).companionSeats;
     return seats[m.slot % seats.length];
   }
 

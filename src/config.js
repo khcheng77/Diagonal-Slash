@@ -1091,7 +1091,8 @@ export const config = {
       wrapping2: { warp: 2 },
       wrapping3: { warp: 3 },
       wrapping4: { warp: 4 },
-      crazyboat: { airship: true }, // 飛天船（config.airship）：再輸入一次＝降落
+      crazyboat: { airship: 'ship' }, // 飛天船（config.airship）：再輸入一次＝降落
+      crazypirate: { airship: 'pirate' }, // 飛行海盜船（config.pirateShip）：再輸入一次＝降落
     },
   },
 
@@ -1311,6 +1312,8 @@ export const config = {
     arrowTrail: { life: 0.16, width: 0.16, color: '#fff1c2', endColor: '#ffb648', intensity: 1.1 },
     // 箭發射時的閃光、命中時的火花
     arrowLaunch: { life: 0.15, flashSize: 0.9, flashColor: '#ffe7a8', intensity: 0.9 },
+    cannonFlash: { life: 0.22, flashSize: 1.6, flashColor: '#ffd890', sparks: 8, sparkSize: 1.1, sparkColor: '#ffb040', intensity: 1.3, embers: 6, emberSpeed: 5, emberLife: 0.3, emberSize: 0.1, emberColor: '#ffa030' },
+    cannonTrail: { life: 0.2, width: 0.35, color: '#fff0c8', endColor: '#5a4a3a', intensity: 0.7 },
     shieldHit: { life: 0.3, flashSize: 1.4, flashColor: '#c8f0ff', sparks: 10, sparkSize: 1.0, sparkColor: '#7fd8ff', intensity: 1.2, embers: 6, emberSpeed: 4, emberLife: 0.35, emberSize: 0.08, emberColor: '#a8e6ff' },
     arrowHit: {
       life: 0.28,
@@ -1782,6 +1785,46 @@ export const config = {
     boardRange: 7, // 王國之心：飛到公主這麼近就上船
     disembarkOffset: 2.2, // 降落後公主站在玩家旁邊多遠
     landSearch: { step: 1.5, rings: 16 }, // 降落點在河裡或房子上：一圈圈往外找空地
+  },
+
+  // 飛行海盜船（秘技 crazypirate）：其他設定沿用 airship（高度、護盾、浮動…），這裡只蓋掉不同的部分。
+  // 在船上不能用原本的攻擊（斬擊、魔法、弓箭、爆氣），改用船舷的艦炮（systems/ShipCannons.js）
+  pirateShip: {
+    kind: 'pirate',
+    name: '飛行海盜船',
+    icon: '🏴‍☠️',
+    // 使用者以 Prisma Render 做的海盜船（原始 JSON 在 assets-src/prisma-render/pirate-ship.json；船身尺寸和中世紀帆船相同，船尾樓上多一間船長室）
+    model: { parts: [{ file: 'assets/props/pirate-ship.glb', scale: 0.8 }], animation: { enabled: false } },
+    fallbackColor: '#3a2416',
+    fallbackSail: '#1a1a20',
+    // 原檔座標（公尺，乘 scale 前）
+    stand: [-0.45, 4.53, -4.45], // 船長室屋頂（船尾樓上），偏左舷
+    princessSeat: [0.45, 4.53, -4.45],
+    // 同伴：船首樓頂兩個、主桅兩側兩個、貨艙蓋上一個（主甲板有大砲、木桶、寶箱）
+    companionSeats: [[-0.5, 3.13, 4.2], [0.5, 3.13, 4.2], [-0.62, 2.18, -0.05], [0.62, 2.18, -0.05], [0, 2.36, 1.3]],
+  },
+
+  // 海盜船的艦炮：自動（附近有敵人就打最近的）或手動（點地面就往那裡打，按住連發）；兩邊船舷輪流開火
+  cannon: {
+    interval: 0.18, // 連續發射的間隔（和水魔法的 fireInterval 一樣）
+    range: 34, // 射程（水平距離，公尺）；手動點太遠拉回
+    autoRange: 30, // 自動模式：這個距離內有敵人才開火
+    muzzles: { x: 2.07, y: 2.62, z: [2.25, 0.25, -1.75] }, // 砲口（原檔座標，左右對稱）
+    speed: 38, // 砲彈平均水平速度（公尺／秒）→ 決定飛行時間
+    minFlight: 0.35,
+    maxFlight: 1.1,
+    gravity: 22, // 拋物線（往下拉的加速度）
+    lead: 1, // 自動瞄準：預判目標移動（乘飛行時間）
+    radius: 4.5, // 爆炸範圍（公尺，加上怪物體型）
+    bossFraction: 0.5, // Boss、區域魔王、大魔王、大軍統領：每發扣最大血量的一半
+    normalFraction: 1.0, // 一般怪物：一發打倒
+    ballSize: 0.32,
+    ballColor: '#1d1f24',
+    maxBalls: 24,
+    trauma: 0.18, // 爆炸的畫面震動（離玩家越遠越小）
+    traumaRange: 40,
+    explosionScale: 2.4, // vfx.explosion 的大小倍率
+    autoDefault: true, // 一上船就是自動開火
   },
 
   // 外部模型載入失敗時重試（手機網路不穩，單一檔案失敗就整批放棄改用方塊版太可惜）

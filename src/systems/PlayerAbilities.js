@@ -124,7 +124,7 @@ export class PlayerAbilities {
 
   /** 爆氣：範圍（rageRange）內的敵人依距離成反比受到傷害 */
   burst() {
-    if (!this.rageReady || this.player.dead) return false;
+    if (!this.rageReady || this.player.dead || this.suspended) return false;
     const r = config.rage;
     const power = this.progression.rageStats().power;
     const range = this.rageRange;
@@ -311,6 +311,10 @@ export class PlayerAbilities {
   _updateBurst(dt) {
     const b = this._burst;
     if (!b) return;
+    if (this.suspended) {
+      this._burst = null; // 上了海盜船：剩下的連發取消
+      return;
+    }
     b.timer -= dt;
     if (b.timer > 0) return;
     if (this.player.dead) {
@@ -560,7 +564,7 @@ export class PlayerAbilities {
     const stats = this.ringStats('water');
     this._orbAngle += w.orbitSpeed * dt;
     this._waterFireTimer = Math.max(0, this._waterFireTimer - dt);
-    const holding = ((this.mode === 'water' && this._waterHeld) || this.mode === 'auto') && !this.player.dead && this.owns('water');
+    const holding = ((this.mode === 'water' && this._waterHeld) || this.mode === 'auto') && !this.player.dead && !this.suspended && this.owns('water');
     if (!holding) {
       // 放開：水球化成水花散掉
       for (const orb of this.orbs) this.vfx?.burst('waterHit', this._orbPos(orb, this.player.position, _v), 0.5);
@@ -676,7 +680,7 @@ export class PlayerAbilities {
     this.rainCooldown = Math.max(0, this.rainCooldown - dt);
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this._updateFire(dt);
-    if (this.mode === 'auto' && !this.player.dead) this._updateAuto();
+    if (this.mode === 'auto' && !this.player.dead && !this.suspended) this._updateAuto(); // suspended：在海盜船上（改用艦炮）
     this._updateWater(dt);
     this.rain.fixedUpdate(dt);
     this.shots.fixedUpdate(dt, this.spawner.monsters, (m, shot) => {
