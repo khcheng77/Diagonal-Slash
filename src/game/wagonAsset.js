@@ -6,6 +6,7 @@ import { config } from '../config.js';
 export const PART = { static: 0, wheel: 1, leg: 2 };
 
 const _loader = new GLTFLoader();
+const ONES = [1, 1, 1, 1];
 
 /**
  * 載入一台車（商隊馬車、王國之心的皇家馬車）：def.parts 每個是一個 glb 檔（scale、rotY、offset 擺好位置），
@@ -13,7 +14,9 @@ const _loader = new GLTFLoader();
  * 材質顏色已經是線性色彩空間，直接當頂點色。
  * 模型是合併過的一整塊，所以每個檔案在自己的座標裡依「連通的零件」分出車輪與馬腿（part.legs），
  * 每個頂點多兩個屬性 aPart（零件種類）、aPivot（旋轉支點），由 VehicleParts 在頂點 shader 轉動。
- * @param {object} def config 的車輛設定：{ parts: [{ file, scale?, rotY?, offset?, legs? }], offsetZ?, animation }
+ * 也可以用 part.named 直接指定會動的零件（依 glTF 節點名稱，例如公主的手腳）：[{ nodes: [...], pivot: [x, y, z] }]，
+ * 第 i 組＝aPart 2＋i（和馬腿共用同一套 uniform），pivot 是原檔座標（乘 scale 前）。
+ * @param {object} def config 的車輛設定：{ parts: [{ file, scale?, rotY?, offset?, legs?, named? }], offsetZ?, animation }
  * @returns {Promise<THREE.BufferGeometry>}
  */
 export async function loadVehicleAsset(def) {
@@ -30,10 +33,11 @@ export async function loadVehicleAsset(def) {
       const g = o.geometry.clone();
       g.applyMatrix4(o.matrixWorld).applyMatrix4(scale);
       if (!g.attributes.normal) g.computeVertexNormals();
-      meshes.push({ geo: g, material: o.material, comps: findComponents(g) });
+      meshes.push({ geo: g, material: o.material, name: o.name, comps: part.named ? null : findComponents(g) });
     });
     if (!meshes.length) throw new Error(`${part.file} 裡沒有 mesh`);
-    if (a.enabled) classifyParts(meshes, a, part.legs);
+    if (a.enabled && part.named) markNamedParts(meshes, part.named, part.scale ?? 1);
+    else if (a.enabled) classifyParts(meshes, a, part.legs);
     // 擺到車上的位置：轉 rotY、平移 offset＋整台的 offsetZ（支點一起）
     const place = new THREE.Matrix4().makeRotationY(part.rotY ?? 0);
     const [ox, oy, oz] = part.offset ?? [0, 0, 0];
@@ -63,6 +67,22 @@ export async function loadVehicleAsset(def) {
 
 /** 商隊的馬車（config.quests.escort.wagonModel） */
 export const loadWagonAsset = () => loadVehicleAsset(config.quests.escort.wagonModel);
+
+/** 依節點名稱標出會動的零件：第 i 組 aPart＝2＋i，支點＝pivot × scale */
+function markNamedParts(meshes, named, scale) {
+  for (const m of meshes) {
+    const n = m.geo.attributes.position.count;
+    const part = new Float32Array(n);
+    const pivot = new Float32Array(n * 3);
+    const k = named.findIndex((g) => g.nodes.includes(m.name));
+    if (k >= 0) {
+      part.fill(PART.leg + k);
+      for (let i = 0; i < n; i++) named[k].pivot.forEach((v, a) => (pivot[i * 3 + a] = v * scale));
+    }
+    m.geo.setAttribute('aPart', new THREE.BufferAttribute(part, 1));
+    m.geo.setAttribute('aPivot', new THREE.BufferAttribute(pivot, 3));
+  }
+}
 
 /** 連通的零件：頂點位置相同就當成同一點（合併的模型沒有共用頂點），再沿三角形併在一起 */
 function findComponents(geo) {
@@ -238,7 +258,8 @@ export class VehicleParts {
     this.uniforms.uWheel.value = this.travel;
     this.swing += ((moving ? 1 : 0) - this.swing) * (1 - Math.exp(-a.swingSharpness * frameDt));
     const s = Math.sin((this.travel / a.stride) * Math.PI * 2) * a.legSwing * this.swing;
-    this.uniforms.uLegs.value.set(s, -s, -s, s);
+    const k = a.swingScale ?? ONES; // 每組的擺幅倍率（例如公主的手臂擺得比腿小）
+    this.uniforms.uLegs.value.set(s * k[0], -s * k[1], -s * k[2], s * k[3]);
   }
 
   reset() {

@@ -624,6 +624,26 @@ export const config = {
         fadeTime: 1.2,
         pitchSpan: 1.6, // 依前後這麼遠的地面高度差傾斜車身
       },
+      // 公主模型（使用者以 Prisma Render 製作的 Q 版公主，靜態模型、自帶王冠）：合併成 1 個 draw call，
+      // 走路時手腳依節點名稱繞肩膀／髖部擺動（named 第 0～3 組＝右腿、左腿、右手、左手；VehicleParts 讓右腿和左手同相位）。
+      // 載入失敗就用下面 princess 的 KayKit 模型＋王冠
+      princessModel: {
+        enabled: true,
+        parts: [
+          {
+            file: 'assets/props/chibi-princess.glb',
+            scale: 1.05,
+            named: [
+              { nodes: ['legRight', 'sockRight', 'shoeRight', 'shoeToeRight'], pivot: [0.114, 0.306, 0] },
+              { nodes: ['legLeft', 'sockLeft', 'shoeLeft', 'shoeToeLeft'], pivot: [-0.114, 0.306, 0] },
+              { nodes: ['puffSleeveRight', 'sleeveRight', 'forearmRight', 'handRight'], pivot: [0.19, 0.58, 0] },
+              { nodes: ['puffSleeveLeft', 'sleeveLeft', 'forearmLeft', 'handLeft'], pivot: [-0.19, 0.58, 0] },
+            ],
+          },
+        ],
+        animation: { enabled: true, stride: 1.1, legSwing: 0.55, swingScale: [1, 1, 0.6, 0.6], swingSharpness: 8 },
+        bob: 0.03, // 走路時身體上下起伏（公尺）
+      },
       princess: { file: 'Mage', height: 1.7, tint: '#ffc2e0', equip: ['Mage_Cape'], crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
       pursuers: {
         // 區域魔王級的怪物共 84 隻：1/3 從公主身後追來（chase），2/3 埋伏在河的南岸（ambush）：

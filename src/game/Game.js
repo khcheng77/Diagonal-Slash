@@ -244,7 +244,7 @@ export class Game {
     this.chapels = new ChapelSystem(this.scene, () => this.openChapel()); // 教堂周邊回血；有同伴倒下時門口打開復活選單
     // 冒險者公會：倒下後在最近村莊的公會門口醒來；走到門口打開任務選單
     this.guild = new GuildSystem(this.scene, (guild) => this.openGuild(guild));
-    this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null, assets.wagon ?? null, assets.royalCarriage ?? null, assets.characters?.get(config.quests.royal.carriage.coachman.file) ?? null);
+    this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null, assets.wagon ?? null, assets.royalCarriage ?? null, assets.characters?.get(config.quests.royal.carriage.coachman.file) ?? null, assets.princess ?? null);
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
     this.questMenu = new QuestMenu({

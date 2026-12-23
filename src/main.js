@@ -20,14 +20,15 @@ async function loadAssets() {
       return null;
     }
   };
-  const [village, monsters, characters, wagon, royalCarriage] = await Promise.all([
+  const [village, monsters, characters, wagon, royalCarriage, princess] = await Promise.all([
     tryLoad(config.villageModels.enabled, loadVillageAssets, '建築模型'),
     tryLoad(config.monsterModels.enabled, loadMonsterAssets, '怪物模型'),
     tryLoad(config.characterModels.enabled, loadCharacterAssets, '角色模型'),
     tryLoad(config.quests.escort.wagonModel.enabled, loadWagonAsset, '貨車模型'),
     tryLoad(config.quests.royal.carriage.enabled, () => loadVehicleAsset(config.quests.royal.carriage), '皇家馬車模型'),
+    tryLoad(config.quests.royal.princessModel.enabled, () => loadVehicleAsset(config.quests.royal.princessModel), '公主模型'),
   ]);
-  return { village, monsters, characters, wagon, royalCarriage };
+  return { village, monsters, characters, wagon, royalCarriage, princess };
 }
 
 const loading = document.createElement('div');
