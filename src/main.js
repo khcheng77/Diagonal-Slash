@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { loadVillageAssets } from './game/villageAssets.js';
 import { loadMonsterAssets } from './game/monsterAssets.js';
 import { loadCharacterAssets } from './game/characterAssets.js';
-import { loadWagonAsset } from './game/wagonAsset.js';
+import { loadWagonAsset, loadVehicleAsset } from './game/wagonAsset.js';
 import { installMobileGuards } from './input/preventZoom.js';
 
 installMobileGuards(); // iOS Safari：擋掉點兩下／捏合放大、轉向後重新排版
@@ -20,13 +20,14 @@ async function loadAssets() {
       return null;
     }
   };
-  const [village, monsters, characters, wagon] = await Promise.all([
+  const [village, monsters, characters, wagon, royalCarriage] = await Promise.all([
     tryLoad(config.villageModels.enabled, loadVillageAssets, '建築模型'),
     tryLoad(config.monsterModels.enabled, loadMonsterAssets, '怪物模型'),
     tryLoad(config.characterModels.enabled, loadCharacterAssets, '角色模型'),
     tryLoad(config.quests.escort.wagonModel.enabled, loadWagonAsset, '貨車模型'),
+    tryLoad(config.quests.royal.carriage.enabled, () => loadVehicleAsset(config.quests.royal.carriage), '皇家馬車模型'),
   ]);
-  return { village, monsters, characters, wagon };
+  return { village, monsters, characters, wagon, royalCarriage };
 }
 
 const loading = document.createElement('div');

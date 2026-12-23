@@ -510,19 +510,19 @@ export const config = {
       // 模型沒有馬（includesHorse: false）時前面接內建的方塊馬；載入失敗就用內建的方塊貨車
       wagonModel: {
         enabled: true,
-        file: 'assets/props/horse-wagon.glb',
+        // 模型檔：scale／rotY／offset 擺到車上（單位公尺、車頭 +z、地面 y=0）；legs：這個檔案裡的馬腿（材質名稱、前後分界的 z）
+        parts: [{ file: 'assets/props/horse-wagon.glb', legs: { materials: ['horse_coat', 'horse_coatDark', 'horse_hoof'], splitZ: 2.5 } }],
         includesHorse: true, // 模型裡已經有馬
         offsetZ: -0.4, // 模型往後挪，讓商隊位置（馬車中心）和方塊版差不多
         horseOffsetZ: 0.2, // includesHorse 為 false 時：內建的馬往前挪，站在模型的車轅之間
         // 車輪轉動、馬腿擺動（模型是合併的一整塊：載入時依連通的零件分出車輪與馬腿，頂點 shader 旋轉，仍是 1 個 draw call）
         animation: {
           enabled: true,
-          wheelMinSize: 0.5, // 輪框：yz 兩邊都超過這個大小、x 很薄、底部貼地的零件
+          wheelMinSize: 0.5, // 輪框：高度與水平其中一邊都超過這個大小、另一邊很薄、
+          wheelGround: 0.05, // 底部離地面不到這麼高的零件
           wheelJoin: 0.06, // 中心離輪框中心這麼近的零件（輻條、輪轂）跟著轉
-          legMaterials: ['horse_coat', 'horse_coatDark', 'horse_hoof'], // 馬腿零件的材質
-          legMaxTop: 1.4, // 零件頂端低於這個高度、
-          legMinAbsX: 0.06, // 而且不在身體中線上的，算馬腿
-          legSplitZ: 2.5, // 模型座標 z 大於這個是前腿
+          legMaxTop: 1.4, // 馬腿：零件頂端低於這個高度、
+          legMinAbsX: 0.06, // 而且不在身體中線上
           hipDrop: 0.08, // 擺動的支點：腿最上緣往下這麼多
           stride: 1.9, // 走這麼多公尺，腿擺動一個循環
           legSwing: 0.42, // 腿擺動角度（弧度）
@@ -578,6 +578,37 @@ export const config = {
       rewardPerLevel: 200,
       rewardXp: 2500, // 完成時額外的經驗
       warnFractions: [0.6, 0.3, 0.12],
+      // 皇家馬車（使用者以 Prisma Render 製作）：接任務時停在終點光柱旁（goal＋park.offset，車頭朝 park.heading），
+      // 公主抵達後上車（boardDelay 秒），往前加速奔馳 departDistance 公尺，最後 fadeTime 秒淡出。模型載入失敗就沒有這段演出。
+      // 預設停在光柱西北邊、車頭朝東：鏡頭在南方時，馬車從畫面左邊往右邊跑出去（往南跑會直接衝到鏡頭後面看不到）
+      carriage: {
+        enabled: true,
+        parts: [
+          { file: 'assets/props/royal-carriage.glb', scale: 10, rotY: -Math.PI / 2 }, // 原檔很小、車頭朝 +x
+          { file: 'assets/props/draft-horse.glb', offset: [0, 0, 2.6], legs: { materials: ['coat', 'coatDark', 'hoof'], splitZ: 0.05 } },
+        ],
+        animation: {
+          enabled: true,
+          wheelMinSize: 0.5,
+          wheelGround: 0.08,
+          wheelJoin: 0.08,
+          legMaxTop: 1.4,
+          legMinAbsX: 0.06,
+          hipDrop: 0.08,
+          stride: 2.8, // 奔馳的步幅比商隊大
+          legSwing: 0.6,
+          swingSharpness: 4,
+        },
+        park: { offset: [-8, -10], heading: Math.PI / 2 }, // heading：yaw，0＝朝 +z（南）、π/2＝朝 +x（東）
+        door: { x: -0.9, y: 0, z: -0.25 }, // 車門（馬車座標：−x 是車頭朝東時的南側，朝向光柱），公主在這裡上車
+        coachman: { file: 'Rogue', height: 1.75, tint: '#9fb0e8', equip: [], seat: { x: 0, y: 1.5, z: 1.04 }, sitClip: 'Sit_Chair_Idle' },
+        boardDelay: 0.9,
+        accel: 5, // 公尺／秒²
+        speed: 12, // 最高速度（公尺／秒）
+        departDistance: 45,
+        fadeTime: 1.2,
+        pitchSpan: 1.6, // 依前後這麼遠的地面高度差傾斜車身
+      },
       princess: { file: 'Mage', height: 1.7, tint: '#ffc2e0', equip: ['Mage_Cape'], crownColor: '#ffd34d', ringColor: '#ff7ac8', bodyRadius: 0.7 },
       pursuers: {
         // 區域魔王級的怪物共 84 隻：1/3 從公主身後追來（chase），2/3 埋伏在河的南岸（ambush）：

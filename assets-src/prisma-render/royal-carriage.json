@@ -1,0 +1,3658 @@
+{
+  "version": 1,
+  "camera": {
+    "eye": [
+      526,
+      338,
+      632
+    ],
+    "target": [
+      46,
+      118,
+      0
+    ],
+    "fov": 35
+  },
+  "background": [
+    0.055,
+    0.065,
+    0.075
+  ],
+  "materials": {
+    "woodDark": {
+      "preset": "walnut",
+      "rough": 0.46
+    },
+    "woodMid": {
+      "color": [
+        0.3,
+        0.135,
+        0.045
+      ],
+      "metal": 0,
+      "rough": 0.52,
+      "grain": 0.85
+    },
+    "woodLight": {
+      "color": [
+        0.48,
+        0.27,
+        0.1
+      ],
+      "metal": 0,
+      "rough": 0.56,
+      "grain": 0.7
+    },
+    "burgundy": {
+      "color": [
+        0.165,
+        0.018,
+        0.032
+      ],
+      "metal": 0.04,
+      "rough": 0.34,
+      "coat": 0.72
+    },
+    "burgundyLight": {
+      "color": [
+        0.23,
+        0.028,
+        0.045
+      ],
+      "metal": 0.04,
+      "rough": 0.36,
+      "coat": 0.65
+    },
+    "cream": {
+      "color": [
+        0.72,
+        0.57,
+        0.36
+      ],
+      "metal": 0,
+      "rough": 0.5
+    },
+    "roof": {
+      "color": [
+        0.052,
+        0.038,
+        0.028
+      ],
+      "metal": 0,
+      "rough": 0.68,
+      "grain": 0.45
+    },
+    "iron": {
+      "color": [
+        0.035,
+        0.04,
+        0.047
+      ],
+      "metal": 0.86,
+      "rough": 0.42
+    },
+    "brass": {
+      "preset": "polishedBrass",
+      "rough": 0.3
+    },
+    "glassDark": {
+      "color": [
+        0.018,
+        0.055,
+        0.075
+      ],
+      "metal": 0.12,
+      "rough": 0.08,
+      "coat": 1
+    },
+    "leather": {
+      "color": [
+        0.13,
+        0.05,
+        0.022
+      ],
+      "metal": 0,
+      "rough": 0.64
+    },
+    "amber": {
+      "color": [
+        0.9,
+        0.38,
+        0.055
+      ],
+      "metal": 0,
+      "rough": 0.24,
+      "coat": 1
+    }
+  },
+  "parts": {
+    "rearWheelRight": {
+      "pos": [
+        -108,
+        63,
+        79
+      ]
+    },
+    "rearWheelRightTire": {
+      "shape": "torus",
+      "radius": 59.6,
+      "tube": 3.4,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelRight"
+    },
+    "rearWheelRightRim": {
+      "shape": "torus",
+      "radius": 55,
+      "tube": 5.2,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodMid",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelRight"
+    },
+    "rearWheelRightSpokes": {
+      "shape": "cylinder",
+      "radius": 2.7,
+      "height": 106,
+      "sides": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodLight",
+      "parent": "rearWheelRight",
+      "repeat": {
+        "count": 6,
+        "spin": [
+          0,
+          0,
+          30
+        ]
+      }
+    },
+    "rearWheelRightHub": {
+      "shape": "cylinder",
+      "radius": 11,
+      "height": 17,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 1.2,
+      "parent": "rearWheelRight"
+    },
+    "rearWheelRightHubBand": {
+      "shape": "cylinder",
+      "radius": 11.7,
+      "height": 4,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelRight"
+    },
+    "rearWheelRightCap": {
+      "shape": "cylinder",
+      "radius": 5.2,
+      "height": 3.2,
+      "sides": 24,
+      "pos": [
+        0,
+        0,
+        9.2
+      ],
+      "material": "brass",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 0.7,
+      "parent": "rearWheelRight"
+    },
+    "rearWheelLeft": {
+      "pos": [
+        -108,
+        63,
+        -79
+      ]
+    },
+    "rearWheelLeftTire": {
+      "shape": "torus",
+      "radius": 59.6,
+      "tube": 3.4,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelLeft"
+    },
+    "rearWheelLeftRim": {
+      "shape": "torus",
+      "radius": 55,
+      "tube": 5.2,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodMid",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelLeft"
+    },
+    "rearWheelLeftSpokes": {
+      "shape": "cylinder",
+      "radius": 2.7,
+      "height": 106,
+      "sides": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodLight",
+      "parent": "rearWheelLeft",
+      "repeat": {
+        "count": 6,
+        "spin": [
+          0,
+          0,
+          30
+        ]
+      }
+    },
+    "rearWheelLeftHub": {
+      "shape": "cylinder",
+      "radius": 11,
+      "height": 17,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 1.2,
+      "parent": "rearWheelLeft"
+    },
+    "rearWheelLeftHubBand": {
+      "shape": "cylinder",
+      "radius": 11.7,
+      "height": 4,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "rearWheelLeft"
+    },
+    "rearWheelLeftCap": {
+      "shape": "cylinder",
+      "radius": 5.2,
+      "height": 3.2,
+      "sides": 24,
+      "pos": [
+        0,
+        0,
+        -9.2
+      ],
+      "material": "brass",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 0.7,
+      "parent": "rearWheelLeft"
+    },
+    "frontWheelRight": {
+      "pos": [
+        116,
+        43,
+        74
+      ]
+    },
+    "frontWheelRightTire": {
+      "shape": "torus",
+      "radius": 39.6,
+      "tube": 3.4,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelRight"
+    },
+    "frontWheelRightRim": {
+      "shape": "torus",
+      "radius": 35,
+      "tube": 5.2,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodMid",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelRight"
+    },
+    "frontWheelRightSpokes": {
+      "shape": "cylinder",
+      "radius": 2.3,
+      "height": 66,
+      "sides": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodLight",
+      "parent": "frontWheelRight",
+      "repeat": {
+        "count": 6,
+        "spin": [
+          0,
+          0,
+          30
+        ]
+      }
+    },
+    "frontWheelRightHub": {
+      "shape": "cylinder",
+      "radius": 9,
+      "height": 17,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 1.2,
+      "parent": "frontWheelRight"
+    },
+    "frontWheelRightHubBand": {
+      "shape": "cylinder",
+      "radius": 9.7,
+      "height": 4,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelRight"
+    },
+    "frontWheelRightCap": {
+      "shape": "cylinder",
+      "radius": 5.2,
+      "height": 3.2,
+      "sides": 24,
+      "pos": [
+        0,
+        0,
+        9.2
+      ],
+      "material": "brass",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 0.7,
+      "parent": "frontWheelRight"
+    },
+    "frontWheelLeft": {
+      "pos": [
+        116,
+        43,
+        -74
+      ]
+    },
+    "frontWheelLeftTire": {
+      "shape": "torus",
+      "radius": 39.6,
+      "tube": 3.4,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelLeft"
+    },
+    "frontWheelLeftRim": {
+      "shape": "torus",
+      "radius": 35,
+      "tube": 5.2,
+      "sides": 96,
+      "steps": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodMid",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelLeft"
+    },
+    "frontWheelLeftSpokes": {
+      "shape": "cylinder",
+      "radius": 2.3,
+      "height": 66,
+      "sides": 12,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodLight",
+      "parent": "frontWheelLeft",
+      "repeat": {
+        "count": 6,
+        "spin": [
+          0,
+          0,
+          30
+        ]
+      }
+    },
+    "frontWheelLeftHub": {
+      "shape": "cylinder",
+      "radius": 9,
+      "height": 17,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 1.2,
+      "parent": "frontWheelLeft"
+    },
+    "frontWheelLeftHubBand": {
+      "shape": "cylinder",
+      "radius": 9.7,
+      "height": 4,
+      "sides": 32,
+      "pos": [
+        0,
+        0,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "parent": "frontWheelLeft"
+    },
+    "frontWheelLeftCap": {
+      "shape": "cylinder",
+      "radius": 5.2,
+      "height": 3.2,
+      "sides": 24,
+      "pos": [
+        0,
+        0,
+        -9.2
+      ],
+      "material": "brass",
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "bevel": 0.7,
+      "parent": "frontWheelLeft"
+    },
+    "rearAxle": {
+      "shape": "cylinder",
+      "radius": 5.5,
+      "height": 166,
+      "sides": 24,
+      "pos": [
+        -108,
+        63,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ]
+    },
+    "frontAxle": {
+      "shape": "cylinder",
+      "radius": 4.8,
+      "height": 156,
+      "sides": 24,
+      "pos": [
+        116,
+        43,
+        0
+      ],
+      "material": "iron",
+      "rot": [
+        90,
+        0,
+        0
+      ]
+    },
+    "chassisBeamRight": {
+      "shape": "box",
+      "size": [
+        286,
+        10,
+        11
+      ],
+      "pos": [
+        2,
+        91,
+        49
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "chassisBeamLeft": {
+      "shape": "box",
+      "size": [
+        286,
+        10,
+        11
+      ],
+      "pos": [
+        2,
+        91,
+        -49
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "chassisCrossRear": {
+      "shape": "box",
+      "size": [
+        12,
+        10,
+        112
+      ],
+      "pos": [
+        -108,
+        91,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "chassisCrossFront": {
+      "shape": "box",
+      "size": [
+        12,
+        10,
+        106
+      ],
+      "pos": [
+        116,
+        82,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "chassisCrossMiddle": {
+      "shape": "box",
+      "size": [
+        12,
+        9,
+        108
+      ],
+      "pos": [
+        0,
+        94,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "rearSpringRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          -150,
+          76,
+          58
+        ],
+        [
+          -130,
+          88,
+          58
+        ],
+        [
+          -108,
+          94,
+          58
+        ],
+        [
+          -86,
+          88,
+          58
+        ],
+        [
+          -66,
+          76,
+          58
+        ]
+      ],
+      "radius": 3.2,
+      "sides": 16,
+      "smooth": true,
+      "material": "iron"
+    },
+    "frontSpringRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          82,
+          61,
+          58
+        ],
+        [
+          99,
+          73,
+          58
+        ],
+        [
+          116,
+          78,
+          58
+        ],
+        [
+          133,
+          73,
+          58
+        ],
+        [
+          150,
+          61,
+          58
+        ]
+      ],
+      "radius": 2.8,
+      "sides": 16,
+      "smooth": true,
+      "material": "iron"
+    },
+    "rearSupportRight": {
+      "shape": "cylinder",
+      "radius": 4,
+      "height": 34,
+      "sides": 16,
+      "pos": [
+        -108,
+        78,
+        58
+      ],
+      "material": "iron"
+    },
+    "frontSupportRight": {
+      "shape": "cylinder",
+      "radius": 3.6,
+      "height": 42,
+      "sides": 16,
+      "pos": [
+        116,
+        62,
+        58
+      ],
+      "material": "iron"
+    },
+    "rearSpringLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -150,
+          76,
+          -58
+        ],
+        [
+          -130,
+          88,
+          -58
+        ],
+        [
+          -108,
+          94,
+          -58
+        ],
+        [
+          -86,
+          88,
+          -58
+        ],
+        [
+          -66,
+          76,
+          -58
+        ]
+      ],
+      "radius": 3.2,
+      "sides": 16,
+      "smooth": true,
+      "material": "iron"
+    },
+    "frontSpringLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          82,
+          61,
+          -58
+        ],
+        [
+          99,
+          73,
+          -58
+        ],
+        [
+          116,
+          78,
+          -58
+        ],
+        [
+          133,
+          73,
+          -58
+        ],
+        [
+          150,
+          61,
+          -58
+        ]
+      ],
+      "radius": 2.8,
+      "sides": 16,
+      "smooth": true,
+      "material": "iron"
+    },
+    "rearSupportLeft": {
+      "shape": "cylinder",
+      "radius": 4,
+      "height": 34,
+      "sides": 16,
+      "pos": [
+        -108,
+        78,
+        -58
+      ],
+      "material": "iron"
+    },
+    "frontSupportLeft": {
+      "shape": "cylinder",
+      "radius": 3.6,
+      "height": 42,
+      "sides": 16,
+      "pos": [
+        116,
+        62,
+        -58
+      ],
+      "material": "iron"
+    },
+    "mudguardRearRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          -38.5728743104538,
+          85.55824058937117,
+          88
+        ],
+        [
+          -44.780145523735975,
+          99.5,
+          88
+        ],
+        [
+          -53.75042774015022,
+          111.84653426419665,
+          88
+        ],
+        [
+          -65.09167658264946,
+          122.05824058937117,
+          88
+        ],
+        [
+          -78.30822505546658,
+          129.68881840790988,
+          88
+        ],
+        [
+          -92.82244657030355,
+          134.4047748535678,
+          88
+        ],
+        [
+          -108.0,
+          136.0,
+          88
+        ],
+        [
+          -123.17755342969643,
+          134.4047748535678,
+          88
+        ],
+        [
+          -137.69177494453342,
+          129.68881840790988,
+          88
+        ],
+        [
+          -150.90832341735052,
+          122.05824058937117,
+          88
+        ],
+        [
+          -162.24957225984977,
+          111.84653426419666,
+          88
+        ],
+        [
+          -171.21985447626403,
+          99.5,
+          88
+        ],
+        [
+          -177.4271256895462,
+          85.55824058937117,
+          88
+        ]
+      ],
+      "radius": 3.6,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "mudguardRearLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -38.5728743104538,
+          85.55824058937117,
+          -88
+        ],
+        [
+          -44.780145523735975,
+          99.5,
+          -88
+        ],
+        [
+          -53.75042774015022,
+          111.84653426419665,
+          -88
+        ],
+        [
+          -65.09167658264946,
+          122.05824058937117,
+          -88
+        ],
+        [
+          -78.30822505546658,
+          129.68881840790988,
+          -88
+        ],
+        [
+          -92.82244657030355,
+          134.4047748535678,
+          -88
+        ],
+        [
+          -108.0,
+          136.0,
+          -88
+        ],
+        [
+          -123.17755342969643,
+          134.4047748535678,
+          -88
+        ],
+        [
+          -137.69177494453342,
+          129.68881840790988,
+          -88
+        ],
+        [
+          -150.90832341735052,
+          122.05824058937117,
+          -88
+        ],
+        [
+          -162.24957225984977,
+          111.84653426419666,
+          -88
+        ],
+        [
+          -171.21985447626403,
+          99.5,
+          -88
+        ],
+        [
+          -177.4271256895462,
+          85.55824058937117,
+          -88
+        ]
+      ],
+      "radius": 3.6,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "mudguardFrontRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          165.454938847348,
+          59.068883707497264,
+          83
+        ],
+        [
+          161.03332099679082,
+          69.0,
+          83
+        ],
+        [
+          154.64353092482452,
+          77.79479153066063,
+          83
+        ],
+        [
+          146.5648331192086,
+          85.06888370749726,
+          83
+        ],
+        [
+          137.1503054399416,
+          90.50436379741524,
+          83
+        ],
+        [
+          126.81140792252349,
+          93.8636752381579,
+          83
+        ],
+        [
+          116.0,
+          95.0,
+          83
+        ],
+        [
+          105.18859207747651,
+          93.8636752381579,
+          83
+        ],
+        [
+          94.84969456005838,
+          90.50436379741524,
+          83
+        ],
+        [
+          85.4351668807914,
+          85.06888370749726,
+          83
+        ],
+        [
+          77.35646907517551,
+          77.79479153066063,
+          83
+        ],
+        [
+          70.96667900320918,
+          69.0,
+          83
+        ],
+        [
+          66.54506115265201,
+          59.06888370749727,
+          83
+        ]
+      ],
+      "radius": 3.6,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "mudguardFrontLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          165.454938847348,
+          59.068883707497264,
+          -83
+        ],
+        [
+          161.03332099679082,
+          69.0,
+          -83
+        ],
+        [
+          154.64353092482452,
+          77.79479153066063,
+          -83
+        ],
+        [
+          146.5648331192086,
+          85.06888370749726,
+          -83
+        ],
+        [
+          137.1503054399416,
+          90.50436379741524,
+          -83
+        ],
+        [
+          126.81140792252349,
+          93.8636752381579,
+          -83
+        ],
+        [
+          116.0,
+          95.0,
+          -83
+        ],
+        [
+          105.18859207747651,
+          93.8636752381579,
+          -83
+        ],
+        [
+          94.84969456005838,
+          90.50436379741524,
+          -83
+        ],
+        [
+          85.4351668807914,
+          85.06888370749726,
+          -83
+        ],
+        [
+          77.35646907517551,
+          77.79479153066063,
+          -83
+        ],
+        [
+          70.96667900320918,
+          69.0,
+          -83
+        ],
+        [
+          66.54506115265201,
+          59.06888370749727,
+          -83
+        ]
+      ],
+      "radius": 3.6,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "cabinFloor": {
+      "shape": "box",
+      "size": [
+        212,
+        11,
+        146
+      ],
+      "pos": [
+        -25,
+        105,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 10,
+      "bevel": 1.5
+    },
+    "cabinLower": {
+      "shape": "box",
+      "size": [
+        194,
+        50,
+        134
+      ],
+      "pos": [
+        -25,
+        134,
+        0
+      ],
+      "material": "burgundy",
+      "corner": 13,
+      "bevel": 3
+    },
+    "cabinUpper": {
+      "shape": "box",
+      "size": [
+        186,
+        58,
+        128
+      ],
+      "pos": [
+        -25,
+        184,
+        0
+      ],
+      "material": "burgundy",
+      "corner": 11,
+      "bevel": 2.5
+    },
+    "waistTrim": {
+      "shape": "box",
+      "size": [
+        198,
+        6,
+        138
+      ],
+      "pos": [
+        -25,
+        158,
+        0
+      ],
+      "material": "brass",
+      "corner": 12,
+      "bevel": 0.8
+    },
+    "lowerTrim": {
+      "shape": "box",
+      "size": [
+        198,
+        5,
+        138
+      ],
+      "pos": [
+        -25,
+        112,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 12,
+      "bevel": 0.8
+    },
+    "roofEaveRight": {
+      "shape": "box",
+      "size": [
+        208,
+        11,
+        9
+      ],
+      "pos": [
+        -25,
+        215,
+        66
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "roofEaveLeft": {
+      "shape": "box",
+      "size": [
+        208,
+        11,
+        9
+      ],
+      "pos": [
+        -25,
+        215,
+        -66
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "gableFront": {
+      "shape": "box",
+      "size": [
+        6,
+        42,
+        120
+      ],
+      "pos": [
+        68,
+        226,
+        0
+      ],
+      "material": "burgundy",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "gableRear": {
+      "shape": "box",
+      "size": [
+        6,
+        42,
+        120
+      ],
+      "pos": [
+        -118,
+        226,
+        0
+      ],
+      "material": "burgundy",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "roofPlank0": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        228.43,
+        -65.25
+      ],
+      "material": "roof",
+      "rot": [
+        -65,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank1": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        242.33,
+        -56.74
+      ],
+      "material": "roof",
+      "rot": [
+        -52,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank2": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        253.95,
+        -45.31
+      ],
+      "material": "roof",
+      "rot": [
+        -39,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank3": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        262.71,
+        -31.56
+      ],
+      "material": "roof",
+      "rot": [
+        -26,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank4": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        268.15,
+        -16.2
+      ],
+      "material": "roof",
+      "rot": [
+        -13,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank5": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        270.0,
+        0.0
+      ],
+      "material": "roof",
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank6": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        268.15,
+        16.2
+      ],
+      "material": "roof",
+      "rot": [
+        13,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank7": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        262.71,
+        31.56
+      ],
+      "material": "roof",
+      "rot": [
+        26,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank8": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        253.95,
+        45.31
+      ],
+      "material": "roof",
+      "rot": [
+        39,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank9": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        242.33,
+        56.74
+      ],
+      "material": "roof",
+      "rot": [
+        52,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofPlank10": {
+      "shape": "box",
+      "size": [
+        212,
+        6.5,
+        20
+      ],
+      "pos": [
+        -25,
+        228.43,
+        65.25
+      ],
+      "material": "roof",
+      "rot": [
+        65,
+        0,
+        0
+      ],
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "roofArchFront": {
+      "shape": "sweep",
+      "path": [
+        [
+          74,
+          221.485291572496,
+          -72.28029523843166
+        ],
+        [
+          74,
+          236.0,
+          -65.81793068761733
+        ],
+        [
+          74,
+          248.85392608327322,
+          -56.47900673628196
+        ],
+        [
+          74,
+          259.485291572496,
+          -44.67167917422796
+        ],
+        [
+          74,
+          267.42945478083766,
+          -30.911984873760815
+        ],
+        [
+          74,
+          272.33921765576923,
+          -15.80128850214971
+        ],
+        [
+          74,
+          274.0,
+          0.0
+        ],
+        [
+          74,
+          272.33921765576923,
+          15.80128850214971
+        ],
+        [
+          74,
+          267.42945478083766,
+          30.911984873760815
+        ],
+        [
+          74,
+          259.485291572496,
+          44.67167917422796
+        ],
+        [
+          74,
+          248.85392608327322,
+          56.47900673628196
+        ],
+        [
+          74,
+          236.0,
+          65.81793068761733
+        ],
+        [
+          74,
+          221.485291572496,
+          72.28029523843166
+        ]
+      ],
+      "radius": 3.4,
+      "sides": 16,
+      "smooth": true,
+      "material": "brass"
+    },
+    "roofArchRear": {
+      "shape": "sweep",
+      "path": [
+        [
+          -124,
+          221.485291572496,
+          -72.28029523843166
+        ],
+        [
+          -124,
+          236.0,
+          -65.81793068761733
+        ],
+        [
+          -124,
+          248.85392608327322,
+          -56.47900673628196
+        ],
+        [
+          -124,
+          259.485291572496,
+          -44.67167917422796
+        ],
+        [
+          -124,
+          267.42945478083766,
+          -30.911984873760815
+        ],
+        [
+          -124,
+          272.33921765576923,
+          -15.80128850214971
+        ],
+        [
+          -124,
+          274.0,
+          0.0
+        ],
+        [
+          -124,
+          272.33921765576923,
+          15.80128850214971
+        ],
+        [
+          -124,
+          267.42945478083766,
+          30.911984873760815
+        ],
+        [
+          -124,
+          259.485291572496,
+          44.67167917422796
+        ],
+        [
+          -124,
+          248.85392608327322,
+          56.47900673628196
+        ],
+        [
+          -124,
+          236.0,
+          65.81793068761733
+        ],
+        [
+          -124,
+          221.485291572496,
+          72.28029523843166
+        ]
+      ],
+      "radius": 3.4,
+      "sides": 16,
+      "smooth": true,
+      "material": "brass"
+    },
+    "cornerPostFrontRight": {
+      "shape": "box",
+      "size": [
+        9,
+        112,
+        9
+      ],
+      "pos": [
+        66,
+        162,
+        62
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "cornerPostFrontLeft": {
+      "shape": "box",
+      "size": [
+        9,
+        112,
+        9
+      ],
+      "pos": [
+        66,
+        162,
+        -62
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "cornerPostRearRight": {
+      "shape": "box",
+      "size": [
+        9,
+        112,
+        9
+      ],
+      "pos": [
+        -116,
+        162,
+        62
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "cornerPostRearLeft": {
+      "shape": "box",
+      "size": [
+        9,
+        112,
+        9
+      ],
+      "pos": [
+        -116,
+        162,
+        -62
+      ],
+      "material": "woodDark",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "doorRight": {
+      "shape": "box",
+      "size": [
+        64,
+        104,
+        4
+      ],
+      "pos": [
+        -25,
+        160,
+        68
+      ],
+      "material": "burgundyLight",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "doorFrameTopRight": {
+      "shape": "box",
+      "size": [
+        68,
+        4,
+        3
+      ],
+      "pos": [
+        -25,
+        213,
+        70
+      ],
+      "material": "brass"
+    },
+    "doorFrameBottomRight": {
+      "shape": "box",
+      "size": [
+        68,
+        4,
+        3
+      ],
+      "pos": [
+        -25,
+        108,
+        70
+      ],
+      "material": "brass"
+    },
+    "doorFrameFrontRight": {
+      "shape": "box",
+      "size": [
+        4,
+        108,
+        3
+      ],
+      "pos": [
+        8,
+        160,
+        70
+      ],
+      "material": "brass"
+    },
+    "doorFrameRearRight": {
+      "shape": "box",
+      "size": [
+        4,
+        108,
+        3
+      ],
+      "pos": [
+        -58,
+        160,
+        70
+      ],
+      "material": "brass"
+    },
+    "doorWindowFrameRight": {
+      "shape": "box",
+      "size": [
+        46,
+        42,
+        3
+      ],
+      "pos": [
+        -25,
+        190,
+        70.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "doorWindowRight": {
+      "shape": "box",
+      "size": [
+        39,
+        35,
+        3
+      ],
+      "pos": [
+        -25,
+        190,
+        72.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "doorWindowBarVRight": {
+      "shape": "box",
+      "size": [
+        2.2,
+        35,
+        2
+      ],
+      "pos": [
+        -25,
+        190,
+        74
+      ],
+      "material": "brass"
+    },
+    "doorWindowBarHRight": {
+      "shape": "box",
+      "size": [
+        39,
+        2.2,
+        2
+      ],
+      "pos": [
+        -25,
+        190,
+        74
+      ],
+      "material": "brass"
+    },
+    "doorCrestRight": {
+      "shape": "torus",
+      "radius": 13,
+      "tube": 1.8,
+      "sides": 64,
+      "steps": 10,
+      "pos": [
+        -25,
+        136,
+        72
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "material": "brass"
+    },
+    "doorCrestCenterRight": {
+      "shape": "sphere",
+      "radius": 6.5,
+      "sides": 32,
+      "pos": [
+        -25,
+        136,
+        72
+      ],
+      "material": "cream"
+    },
+    "doorHandleRight": {
+      "shape": "cylinder",
+      "radius": 2,
+      "height": 13,
+      "sides": 16,
+      "pos": [
+        2,
+        158,
+        74
+      ],
+      "material": "brass",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "sideWindowFrameFrontRight": {
+      "shape": "box",
+      "size": [
+        38,
+        42,
+        3
+      ],
+      "pos": [
+        38,
+        190,
+        69.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "sideWindowFrontRight": {
+      "shape": "box",
+      "size": [
+        31,
+        35,
+        3
+      ],
+      "pos": [
+        38,
+        190,
+        71.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "sideWindowBarFrontRight": {
+      "shape": "box",
+      "size": [
+        2,
+        35,
+        2
+      ],
+      "pos": [
+        38,
+        190,
+        73
+      ],
+      "material": "brass"
+    },
+    "sideWindowFrameRearRight": {
+      "shape": "box",
+      "size": [
+        38,
+        42,
+        3
+      ],
+      "pos": [
+        -88,
+        190,
+        69.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "sideWindowRearRight": {
+      "shape": "box",
+      "size": [
+        31,
+        35,
+        3
+      ],
+      "pos": [
+        -88,
+        190,
+        71.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "sideWindowBarRearRight": {
+      "shape": "box",
+      "size": [
+        2,
+        35,
+        2
+      ],
+      "pos": [
+        -88,
+        190,
+        73
+      ],
+      "material": "brass"
+    },
+    "coachPanelFrontRight": {
+      "shape": "box",
+      "size": [
+        42,
+        30,
+        3
+      ],
+      "pos": [
+        38,
+        134,
+        68.5
+      ],
+      "material": "cream",
+      "corner": 1.45,
+      "bevel": 1.4
+    },
+    "coachPanelTrimFrontRight": {
+      "shape": "box",
+      "size": [
+        46,
+        3,
+        2
+      ],
+      "pos": [
+        38,
+        151,
+        70
+      ],
+      "material": "brass"
+    },
+    "coachPanelRearRight": {
+      "shape": "box",
+      "size": [
+        42,
+        30,
+        3
+      ],
+      "pos": [
+        -88,
+        134,
+        68.5
+      ],
+      "material": "cream",
+      "corner": 1.45,
+      "bevel": 1.4
+    },
+    "coachPanelTrimRearRight": {
+      "shape": "box",
+      "size": [
+        46,
+        3,
+        2
+      ],
+      "pos": [
+        -88,
+        151,
+        70
+      ],
+      "material": "brass"
+    },
+    "doorLeft": {
+      "shape": "box",
+      "size": [
+        64,
+        104,
+        4
+      ],
+      "pos": [
+        -25,
+        160,
+        -68
+      ],
+      "material": "burgundyLight",
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "doorFrameTopLeft": {
+      "shape": "box",
+      "size": [
+        68,
+        4,
+        3
+      ],
+      "pos": [
+        -25,
+        213,
+        -70
+      ],
+      "material": "brass"
+    },
+    "doorFrameBottomLeft": {
+      "shape": "box",
+      "size": [
+        68,
+        4,
+        3
+      ],
+      "pos": [
+        -25,
+        108,
+        -70
+      ],
+      "material": "brass"
+    },
+    "doorFrameFrontLeft": {
+      "shape": "box",
+      "size": [
+        4,
+        108,
+        3
+      ],
+      "pos": [
+        8,
+        160,
+        -70
+      ],
+      "material": "brass"
+    },
+    "doorFrameRearLeft": {
+      "shape": "box",
+      "size": [
+        4,
+        108,
+        3
+      ],
+      "pos": [
+        -58,
+        160,
+        -70
+      ],
+      "material": "brass"
+    },
+    "doorWindowFrameLeft": {
+      "shape": "box",
+      "size": [
+        46,
+        42,
+        3
+      ],
+      "pos": [
+        -25,
+        190,
+        -70.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "doorWindowLeft": {
+      "shape": "box",
+      "size": [
+        39,
+        35,
+        3
+      ],
+      "pos": [
+        -25,
+        190,
+        -72.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "doorWindowBarVLeft": {
+      "shape": "box",
+      "size": [
+        2.2,
+        35,
+        2
+      ],
+      "pos": [
+        -25,
+        190,
+        -74
+      ],
+      "material": "brass"
+    },
+    "doorWindowBarHLeft": {
+      "shape": "box",
+      "size": [
+        39,
+        2.2,
+        2
+      ],
+      "pos": [
+        -25,
+        190,
+        -74
+      ],
+      "material": "brass"
+    },
+    "doorCrestLeft": {
+      "shape": "torus",
+      "radius": 13,
+      "tube": 1.8,
+      "sides": 64,
+      "steps": 10,
+      "pos": [
+        -25,
+        136,
+        -72
+      ],
+      "rot": [
+        90,
+        0,
+        0
+      ],
+      "material": "brass"
+    },
+    "doorCrestCenterLeft": {
+      "shape": "sphere",
+      "radius": 6.5,
+      "sides": 32,
+      "pos": [
+        -25,
+        136,
+        -72
+      ],
+      "material": "cream"
+    },
+    "doorHandleLeft": {
+      "shape": "cylinder",
+      "radius": 2,
+      "height": 13,
+      "sides": 16,
+      "pos": [
+        2,
+        158,
+        -74
+      ],
+      "material": "brass",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "sideWindowFrameFrontLeft": {
+      "shape": "box",
+      "size": [
+        38,
+        42,
+        3
+      ],
+      "pos": [
+        38,
+        190,
+        -69.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "sideWindowFrontLeft": {
+      "shape": "box",
+      "size": [
+        31,
+        35,
+        3
+      ],
+      "pos": [
+        38,
+        190,
+        -71.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "sideWindowBarFrontLeft": {
+      "shape": "box",
+      "size": [
+        2,
+        35,
+        2
+      ],
+      "pos": [
+        38,
+        190,
+        -73
+      ],
+      "material": "brass"
+    },
+    "sideWindowFrameRearLeft": {
+      "shape": "box",
+      "size": [
+        38,
+        42,
+        3
+      ],
+      "pos": [
+        -88,
+        190,
+        -69.5
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "sideWindowRearLeft": {
+      "shape": "box",
+      "size": [
+        31,
+        35,
+        3
+      ],
+      "pos": [
+        -88,
+        190,
+        -71.2
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "sideWindowBarRearLeft": {
+      "shape": "box",
+      "size": [
+        2,
+        35,
+        2
+      ],
+      "pos": [
+        -88,
+        190,
+        -73
+      ],
+      "material": "brass"
+    },
+    "coachPanelFrontLeft": {
+      "shape": "box",
+      "size": [
+        42,
+        30,
+        3
+      ],
+      "pos": [
+        38,
+        134,
+        -68.5
+      ],
+      "material": "cream",
+      "corner": 1.45,
+      "bevel": 1.4
+    },
+    "coachPanelTrimFrontLeft": {
+      "shape": "box",
+      "size": [
+        46,
+        3,
+        2
+      ],
+      "pos": [
+        38,
+        151,
+        -70
+      ],
+      "material": "brass"
+    },
+    "coachPanelRearLeft": {
+      "shape": "box",
+      "size": [
+        42,
+        30,
+        3
+      ],
+      "pos": [
+        -88,
+        134,
+        -68.5
+      ],
+      "material": "cream",
+      "corner": 1.45,
+      "bevel": 1.4
+    },
+    "coachPanelTrimRearLeft": {
+      "shape": "box",
+      "size": [
+        46,
+        3,
+        2
+      ],
+      "pos": [
+        -88,
+        151,
+        -70
+      ],
+      "material": "brass"
+    },
+    "endWindowFrameFront": {
+      "shape": "box",
+      "size": [
+        4,
+        44,
+        62
+      ],
+      "pos": [
+        70,
+        190,
+        0
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "endWindowFront": {
+      "shape": "box",
+      "size": [
+        4,
+        37,
+        55
+      ],
+      "pos": [
+        72,
+        190,
+        0
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "endWindowBarFront": {
+      "shape": "box",
+      "size": [
+        3,
+        37,
+        2.4
+      ],
+      "pos": [
+        74.5,
+        190,
+        0
+      ],
+      "material": "brass"
+    },
+    "endWindowFrameRear": {
+      "shape": "box",
+      "size": [
+        4,
+        44,
+        62
+      ],
+      "pos": [
+        -120,
+        190,
+        0
+      ],
+      "material": "cream",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "endWindowRear": {
+      "shape": "box",
+      "size": [
+        4,
+        37,
+        55
+      ],
+      "pos": [
+        -122,
+        190,
+        0
+      ],
+      "material": "glassDark",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "endWindowBarRear": {
+      "shape": "box",
+      "size": [
+        3,
+        37,
+        2.4
+      ],
+      "pos": [
+        -124.5,
+        190,
+        0
+      ],
+      "material": "brass"
+    },
+    "gableWindowFrameFront": {
+      "shape": "torus",
+      "radius": 17,
+      "tube": 2.4,
+      "sides": 64,
+      "steps": 10,
+      "pos": [
+        74,
+        233,
+        0
+      ],
+      "material": "brass",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "gableWindowFront": {
+      "shape": "cylinder",
+      "radius": 15.5,
+      "height": 3,
+      "sides": 48,
+      "pos": [
+        73,
+        233,
+        0
+      ],
+      "material": "glassDark",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "gableWindowFrameRear": {
+      "shape": "torus",
+      "radius": 17,
+      "tube": 2.4,
+      "sides": 64,
+      "steps": 10,
+      "pos": [
+        -124,
+        233,
+        0
+      ],
+      "material": "brass",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "gableWindowRear": {
+      "shape": "cylinder",
+      "radius": 15.5,
+      "height": 3,
+      "sides": 48,
+      "pos": [
+        -123,
+        233,
+        0
+      ],
+      "material": "glassDark",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "roofRidge": {
+      "shape": "cylinder",
+      "radius": 4.2,
+      "height": 216,
+      "sides": 24,
+      "pos": [
+        -25,
+        273,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "driverBackCushion0": {
+      "shape": "box",
+      "size": [
+        4,
+        42,
+        32
+      ],
+      "pos": [
+        86,
+        174,
+        -38
+      ],
+      "material": "burgundyLight",
+      "rot": [
+        0,
+        0,
+        -7
+      ],
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "driverBackCushion1": {
+      "shape": "box",
+      "size": [
+        4,
+        42,
+        32
+      ],
+      "pos": [
+        86,
+        174,
+        0
+      ],
+      "material": "burgundyLight",
+      "rot": [
+        0,
+        0,
+        -7
+      ],
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "driverBackCushion2": {
+      "shape": "box",
+      "size": [
+        4,
+        42,
+        32
+      ],
+      "pos": [
+        86,
+        174,
+        38
+      ],
+      "material": "burgundyLight",
+      "rot": [
+        0,
+        0,
+        -7
+      ],
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "driverSeatBase": {
+      "shape": "box",
+      "size": [
+        46,
+        12,
+        118
+      ],
+      "pos": [
+        104,
+        132,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 6,
+      "bevel": 1.5
+    },
+    "driverSeatCushion": {
+      "shape": "box",
+      "size": [
+        48,
+        13,
+        120
+      ],
+      "pos": [
+        104,
+        144,
+        0
+      ],
+      "material": "leather",
+      "corner": 7,
+      "bevel": 2
+    },
+    "driverBackrest": {
+      "shape": "box",
+      "size": [
+        11,
+        54,
+        118
+      ],
+      "pos": [
+        79,
+        174,
+        0
+      ],
+      "material": "leather",
+      "rot": [
+        0,
+        0,
+        -7
+      ],
+      "corner": 5,
+      "bevel": 2
+    },
+    "driverBackFrame": {
+      "shape": "box",
+      "size": [
+        7,
+        60,
+        124
+      ],
+      "pos": [
+        73,
+        172,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -7
+      ],
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "driverSupportRight": {
+      "shape": "box",
+      "size": [
+        10,
+        48,
+        10
+      ],
+      "pos": [
+        104,
+        108,
+        50
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "driverArmRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          82,
+          178,
+          58
+        ],
+        [
+          104,
+          174,
+          58
+        ],
+        [
+          126,
+          166,
+          58
+        ]
+      ],
+      "radius": 3.2,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "driverSupportLeft": {
+      "shape": "box",
+      "size": [
+        10,
+        48,
+        10
+      ],
+      "pos": [
+        104,
+        108,
+        -50
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "driverArmLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          82,
+          178,
+          -58
+        ],
+        [
+          104,
+          174,
+          -58
+        ],
+        [
+          126,
+          166,
+          -58
+        ]
+      ],
+      "radius": 3.2,
+      "sides": 16,
+      "smooth": true,
+      "material": "woodDark"
+    },
+    "dashboard": {
+      "shape": "box",
+      "size": [
+        9,
+        58,
+        126
+      ],
+      "pos": [
+        143,
+        137,
+        0
+      ],
+      "material": "burgundy",
+      "rot": [
+        0,
+        0,
+        -14
+      ],
+      "corner": 4,
+      "bevel": 1.5
+    },
+    "dashboardTrim": {
+      "shape": "box",
+      "size": [
+        5,
+        6,
+        130
+      ],
+      "pos": [
+        150,
+        165,
+        0
+      ],
+      "material": "brass",
+      "rot": [
+        0,
+        0,
+        -14
+      ]
+    },
+    "footboard": {
+      "shape": "box",
+      "size": [
+        58,
+        7,
+        118
+      ],
+      "pos": [
+        145,
+        91,
+        0
+      ],
+      "material": "woodMid",
+      "rot": [
+        0,
+        0,
+        -18
+      ],
+      "corner": 1.5,
+      "bevel": 1.2
+    },
+    "footboardSlat0": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        -48
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat1": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        -32
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat2": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        -16
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat3": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat4": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        16
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat5": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        32
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "footboardSlat6": {
+      "shape": "box",
+      "size": [
+        54,
+        3,
+        5
+      ],
+      "pos": [
+        146,
+        96,
+        48
+      ],
+      "material": "woodDark",
+      "rot": [
+        0,
+        0,
+        -18
+      ]
+    },
+    "shaftRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          126,
+          82,
+          49
+        ],
+        [
+          190,
+          84,
+          47.04
+        ],
+        [
+          255,
+          90,
+          44.1
+        ],
+        [
+          308,
+          98,
+          42.14
+        ]
+      ],
+      "radius": 4.2,
+      "sides": 18,
+      "smooth": true,
+      "material": "woodMid"
+    },
+    "hitchRingRight": {
+      "shape": "torus",
+      "radius": 8,
+      "tube": 1.8,
+      "sides": 40,
+      "steps": 10,
+      "pos": [
+        313,
+        99,
+        42.14
+      ],
+      "material": "iron",
+      "rot": [
+        0,
+        90,
+        0
+      ]
+    },
+    "shaftLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          126,
+          82,
+          -49
+        ],
+        [
+          190,
+          84,
+          -47.04
+        ],
+        [
+          255,
+          90,
+          -44.1
+        ],
+        [
+          308,
+          98,
+          -42.14
+        ]
+      ],
+      "radius": 4.2,
+      "sides": 18,
+      "smooth": true,
+      "material": "woodMid"
+    },
+    "hitchRingLeft": {
+      "shape": "torus",
+      "radius": 8,
+      "tube": 1.8,
+      "sides": 40,
+      "steps": 10,
+      "pos": [
+        313,
+        99,
+        -42.14
+      ],
+      "material": "iron",
+      "rot": [
+        0,
+        90,
+        0
+      ]
+    },
+    "shaftCrossbar": {
+      "shape": "cylinder",
+      "radius": 3.4,
+      "height": 96,
+      "sides": 18,
+      "pos": [
+        262,
+        91,
+        0
+      ],
+      "material": "woodDark",
+      "rot": [
+        90,
+        0,
+        0
+      ]
+    },
+    "lanternBracketRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          68,
+          205,
+          60.84
+        ],
+        [
+          82,
+          207,
+          78
+        ],
+        [
+          88,
+          199,
+          78
+        ]
+      ],
+      "radius": 2.4,
+      "sides": 14,
+      "smooth": true,
+      "material": "iron"
+    },
+    "lanternTopRight": {
+      "shape": "cylinder",
+      "radius": 13,
+      "height": 6,
+      "sides": 24,
+      "pos": [
+        88,
+        196,
+        78
+      ],
+      "material": "brass",
+      "bevel": 1
+    },
+    "lanternGlassRight": {
+      "shape": "box",
+      "size": [
+        18,
+        27,
+        18
+      ],
+      "pos": [
+        88,
+        180,
+        78
+      ],
+      "material": "amber",
+      "corner": 3,
+      "bevel": 1
+    },
+    "lanternBottomRight": {
+      "shape": "cylinder",
+      "radius": 11,
+      "height": 5,
+      "sides": 24,
+      "pos": [
+        88,
+        164,
+        78
+      ],
+      "material": "brass",
+      "bevel": 1
+    },
+    "lanternPostRight0": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        97,
+        180,
+        87
+      ],
+      "material": "iron"
+    },
+    "lanternPostRight1": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        97,
+        180,
+        69
+      ],
+      "material": "iron"
+    },
+    "lanternPostRight2": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        79,
+        180,
+        87
+      ],
+      "material": "iron"
+    },
+    "lanternPostRight3": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        79,
+        180,
+        69
+      ],
+      "material": "iron"
+    },
+    "lanternBracketLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          68,
+          205,
+          -60.84
+        ],
+        [
+          82,
+          207,
+          -78
+        ],
+        [
+          88,
+          199,
+          -78
+        ]
+      ],
+      "radius": 2.4,
+      "sides": 14,
+      "smooth": true,
+      "material": "iron"
+    },
+    "lanternTopLeft": {
+      "shape": "cylinder",
+      "radius": 13,
+      "height": 6,
+      "sides": 24,
+      "pos": [
+        88,
+        196,
+        -78
+      ],
+      "material": "brass",
+      "bevel": 1
+    },
+    "lanternGlassLeft": {
+      "shape": "box",
+      "size": [
+        18,
+        27,
+        18
+      ],
+      "pos": [
+        88,
+        180,
+        -78
+      ],
+      "material": "amber",
+      "corner": 3,
+      "bevel": 1
+    },
+    "lanternBottomLeft": {
+      "shape": "cylinder",
+      "radius": 11,
+      "height": 5,
+      "sides": 24,
+      "pos": [
+        88,
+        164,
+        -78
+      ],
+      "material": "brass",
+      "bevel": 1
+    },
+    "lanternPostLeft0": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        97,
+        180,
+        -69
+      ],
+      "material": "iron"
+    },
+    "lanternPostLeft1": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        97,
+        180,
+        -87
+      ],
+      "material": "iron"
+    },
+    "lanternPostLeft2": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        79,
+        180,
+        -69
+      ],
+      "material": "iron"
+    },
+    "lanternPostLeft3": {
+      "shape": "cylinder",
+      "radius": 1.5,
+      "height": 31,
+      "sides": 10,
+      "pos": [
+        79,
+        180,
+        -87
+      ],
+      "material": "iron"
+    },
+    "rearRack": {
+      "shape": "box",
+      "size": [
+        48,
+        7,
+        118
+      ],
+      "pos": [
+        -146,
+        104,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "trunk": {
+      "shape": "box",
+      "size": [
+        42,
+        48,
+        104
+      ],
+      "pos": [
+        -148,
+        132,
+        0
+      ],
+      "material": "woodMid",
+      "corner": 8,
+      "bevel": 2
+    },
+    "trunkLid": {
+      "shape": "box",
+      "size": [
+        46,
+        10,
+        108
+      ],
+      "pos": [
+        -148,
+        159,
+        0
+      ],
+      "material": "woodDark",
+      "corner": 8,
+      "bevel": 1.5
+    },
+    "trunkStrap0": {
+      "shape": "box",
+      "size": [
+        45,
+        52,
+        6
+      ],
+      "pos": [
+        -148,
+        133,
+        -34
+      ],
+      "material": "leather",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "trunkBuckle0": {
+      "shape": "box",
+      "size": [
+        4,
+        10,
+        10
+      ],
+      "pos": [
+        -171,
+        136,
+        -34
+      ],
+      "material": "brass"
+    },
+    "trunkStrap1": {
+      "shape": "box",
+      "size": [
+        45,
+        52,
+        6
+      ],
+      "pos": [
+        -148,
+        133,
+        0
+      ],
+      "material": "leather",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "trunkBuckle1": {
+      "shape": "box",
+      "size": [
+        4,
+        10,
+        10
+      ],
+      "pos": [
+        -171,
+        136,
+        0
+      ],
+      "material": "brass"
+    },
+    "trunkStrap2": {
+      "shape": "box",
+      "size": [
+        45,
+        52,
+        6
+      ],
+      "pos": [
+        -148,
+        133,
+        34
+      ],
+      "material": "leather",
+      "corner": 1.1,
+      "bevel": 0.8
+    },
+    "trunkBuckle2": {
+      "shape": "box",
+      "size": [
+        4,
+        10,
+        10
+      ],
+      "pos": [
+        -171,
+        136,
+        34
+      ],
+      "material": "brass"
+    },
+    "upperStepRight": {
+      "shape": "box",
+      "size": [
+        58,
+        6,
+        24
+      ],
+      "pos": [
+        -25,
+        82,
+        82
+      ],
+      "material": "iron",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "lowerStepRight": {
+      "shape": "box",
+      "size": [
+        52,
+        6,
+        22
+      ],
+      "pos": [
+        -25,
+        55,
+        94
+      ],
+      "material": "iron",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "stepSupportFrontRight": {
+      "shape": "cylinder",
+      "radius": 2.4,
+      "height": 34,
+      "sides": 12,
+      "pos": [
+        0,
+        68,
+        89
+      ],
+      "material": "iron",
+      "rot": [
+        24,
+        0,
+        0
+      ]
+    },
+    "stepSupportRearRight": {
+      "shape": "cylinder",
+      "radius": 2.4,
+      "height": 34,
+      "sides": 12,
+      "pos": [
+        -50,
+        68,
+        89
+      ],
+      "material": "iron",
+      "rot": [
+        24,
+        0,
+        0
+      ]
+    },
+    "upperStepLeft": {
+      "shape": "box",
+      "size": [
+        58,
+        6,
+        24
+      ],
+      "pos": [
+        -25,
+        82,
+        -82
+      ],
+      "material": "iron",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "lowerStepLeft": {
+      "shape": "box",
+      "size": [
+        52,
+        6,
+        22
+      ],
+      "pos": [
+        -25,
+        55,
+        -94
+      ],
+      "material": "iron",
+      "corner": 1.3,
+      "bevel": 1
+    },
+    "stepSupportFrontLeft": {
+      "shape": "cylinder",
+      "radius": 2.4,
+      "height": 34,
+      "sides": 12,
+      "pos": [
+        0,
+        68,
+        -89
+      ],
+      "material": "iron",
+      "rot": [
+        -24,
+        0,
+        0
+      ]
+    },
+    "stepSupportRearLeft": {
+      "shape": "cylinder",
+      "radius": 2.4,
+      "height": 34,
+      "sides": 12,
+      "pos": [
+        -50,
+        68,
+        -89
+      ],
+      "material": "iron",
+      "rot": [
+        -24,
+        0,
+        0
+      ]
+    }
+  }
+}

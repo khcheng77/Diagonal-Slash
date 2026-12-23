@@ -4,6 +4,7 @@ import { roads, crossesWater, resolveWater } from '../game/waterways.js';
 import { heightAt } from '../game/terrain.js';
 import { Caravan } from '../entities/Caravan.js';
 import { Princess } from '../entities/Princess.js';
+import { RoyalCarriage } from '../entities/RoyalCarriage.js';
 
 const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
 
@@ -18,13 +19,14 @@ const GATE_DIRS = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }
  * 任務怪物 monster.quest 指向目前的任務：不佔一般怪物名額、不會因為離玩家太遠被回收。
  */
 export class QuestSystem {
-  constructor(game, merchantModel, princessModel = null, wagonGeometry = null) {
+  constructor(game, merchantModel, princessModel = null, wagonGeometry = null, royalCarriageGeometry = null, coachmanModel = null) {
     this.game = game;
     /** @type {object|null} 進行中的任務 */
     this.active = null;
     this.caravan = new Caravan(game.scene, merchantModel, wagonGeometry);
     this.princess = new Princess(game.scene, princessModel); // 王國之心任務護送的公主
     this.beacon = this._createBeacon(game.scene); // 王國之心的終點光柱
+    this.carriage = royalCarriageGeometry ? new RoyalCarriage(game.scene, royalCarriageGeometry, coachmanModel) : null; // 終點等公主的皇家馬車
     this.kingKills = 0; // 擊倒中央大魔王的累積次數（存檔；達到 royal.unlockKingKills 解鎖王國之心）
     this.routes = new Map(config.quests.escort.list.map((q) => [q.id, this._buildRoute(q)]));
     this.defenseWins = 0; // 「擊退怪物大軍」累積完成次數（存檔；每 revenge.triggerWins 次觸發一次報復，觸發後歸零重算）
@@ -97,6 +99,7 @@ export class QuestSystem {
       this.princess.start(sx, sz, Math.atan2(R.goal[0] - sx, R.goal[1] - sz), R.hp + R.hpPerLevel * (g.progression.level - 1));
       this.beacon.position.set(R.goal[0], heightAt(R.goal[0], R.goal[1]), R.goal[1]);
       this.beacon.visible = true;
+      this.carriage?.park(R.goal[0], R.goal[1]);
       this.active = q;
       g.banner.show(`接下任務：${R.title}`, [`公主被關在${config.demonKing.name}的戰場（小地圖金色方塊）`, `報酬 ${offer.reward} 金幣・失敗賠 ${offer.penalty}`]);
     } else if (offer.kind === 'escort') {
@@ -179,6 +182,7 @@ export class QuestSystem {
   }
 
   fixedUpdate(dt) {
+    this.carriage?.fixedUpdate(dt);
     if (this.revenge) this._updateRevenge(dt);
     const q = this.active;
     if (!q) return;
@@ -443,6 +447,11 @@ export class QuestSystem {
       g.spawner.remove(m);
     }
     g.fireworks.start();
+    // 公主坐上皇家馬車離開
+    if (this.carriage) {
+      g.vfx.burst('portalOpen', this.carriage.doorPosition().setY(this.princess.position.y + 1.2), 0.6);
+      this.carriage.depart();
+    }
     const gained = g.progression.addXp(R.rewardXp);
     if (gained > 0) g.onLevelUp(gained);
     g.stoneFall.add(1); // 額外獎勵：蒼石墜落戒指一枚（可以累積）
@@ -716,6 +725,7 @@ export class QuestSystem {
     this.caravan.hide();
     this.princess.hide();
     this.beacon.visible = false;
+    if (!this.carriage?.departing) this.carriage?.hide();
   }
 
   /** 存檔：進行中的任務記成「待賠償」（重新載入＝任務中斷＝失敗） */
@@ -863,6 +873,7 @@ export class QuestSystem {
 
   render(alpha, frameDt) {
     this.caravan.render(alpha, frameDt);
+    this.carriage?.render(alpha, frameDt);
     this.princess.render(alpha, frameDt);
     if (this.beacon.visible) {
       this._beaconT = (this._beaconT ?? 0) + frameDt;

@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { AnimatedModel } from './AnimatedModel.js';
 import { characterModelOptions } from '../game/characterAssets.js';
-import { mergeColored, patchWagonMaterial } from '../game/wagonAsset.js';
+import { mergeColored, VehicleParts } from '../game/wagonAsset.js';
 
 const _p = new THREE.Vector3();
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -43,15 +43,8 @@ export class Caravan {
     this.wagon = new THREE.Mesh(buildWagon(c.colors, wagonGeometry), this.wagonMat);
     this.wagon.castShadow = true;
     this.object.add(this.wagon);
-    // 車輪與馬腿（模型有 aPart 屬性時）：頂點 shader 依這兩個 uniform 轉動，陰影用同樣變形的深度材質
-    this.wheelRadius = wagonGeometry?.userData.wheelRadius ?? 0;
-    this.partUniforms = this.wagon.geometry.attributes.aPart ? { uWheel: { value: 0 }, uLegs: { value: new THREE.Vector4() } } : null;
-    if (this.partUniforms) {
-      patchWagonMaterial(this.wagonMat, this.partUniforms);
-      this.wagon.customDepthMaterial = patchWagonMaterial(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.partUniforms);
-    }
-    this._travel = 0; // 累積走過的距離（公尺）：車輪角度與步伐的相位
-    this._swing = 0; // 腿的擺幅（0～1，起步／停下時漸變）
+    // 車輪與馬腿（模型有 aPart 屬性時）：頂點 shader 轉動，陰影用同樣變形的深度材質
+    this.parts = new VehicleParts(this.wagon, this.wagonMat, c.wagonModel.animation);
     this._lastPos = new THREE.Vector3();
 
     // 商人：有馬車模型就坐在車頭（掛在車身上，跟著起伏與坡度），否則走在馬車旁邊；有動畫模型就用模型
@@ -93,7 +86,7 @@ export class Caravan {
     this.flashTimer = 0;
     this.object.visible = true;
     this._lastPos.copy(this.position);
-    this._swing = 0;
+    this.parts.reset();
   }
 
   hide() {
@@ -142,19 +135,11 @@ export class Caravan {
 
   /** 車輪依走過的距離轉、馬腿以斜對角兩兩一組擺動（快步） */
   _animateParts(frameDt) {
-    if (!this.partUniforms) return;
-    const a = config.quests.escort.wagonModel.animation;
     const step = Math.hypot(_p.x - this._lastPos.x, _p.z - this._lastPos.z);
     this._lastPos.copy(_p);
-    if (step < 2) this._travel += step; // 傳送或重新出發時不要一口氣轉很多圈
-    if (this.wheelRadius > 0) this.partUniforms.uWheel.value = (this._travel / this.wheelRadius) % (Math.PI * 2);
-    const target = this.moving ? 1 : 0;
-    this._swing += (target - this._swing) * (1 - Math.exp(-a.swingSharpness * frameDt));
-    const phase = (this._travel / a.stride) * Math.PI * 2;
-    const swing = Math.sin(phase) * a.legSwing * this._swing;
-    // 前 +x 與後 −x 一組、前 −x 與後 +x 一組
-    this.partUniforms.uLegs.value.set(swing, -swing, -swing, swing);
+    this.parts.update(step, this.moving, frameDt);
   }
+
 }
 
 /**
