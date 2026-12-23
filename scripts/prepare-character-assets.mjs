@@ -20,7 +20,7 @@ const MODELS = {
   Knight: ['1H_Melee_Attack_Slice_Diagonal', '2H_Melee_Attack_Slice'],
   Barbarian: ['2H_Melee_Attack_Chop'],
   Mage: ['Spellcast_Shoot', 'Spellcast_Raise'],
-  Rogue: ['1H_Melee_Attack_Slice_Diagonal'],
+  Rogue: ['1H_Melee_Attack_Slice_Diagonal', 'Sit_Chair_Idle'], // Sit_Chair_Idle：商人坐在馬車上
   Rogue_Hooded: ['Dualwield_Melee_Attack_Slice'],
 };
 

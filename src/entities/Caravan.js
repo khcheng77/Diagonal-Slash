@@ -54,10 +54,16 @@ export class Caravan {
     this._swing = 0; // 腿的擺幅（0～1，起步／停下時漸變）
     this._lastPos = new THREE.Vector3();
 
-    // 商人：走在馬車旁邊（有動畫模型就用模型）
+    // 商人：有馬車模型就坐在車頭（掛在車身上，跟著起伏與坡度），否則走在馬車旁邊；有動畫模型就用模型
     this.merchant = new THREE.Group();
-    this.merchant.position.set(c.merchant.side, 0, c.merchant.forward);
-    this.object.add(this.merchant);
+    this.seated = !!(wagonGeometry && c.merchant.seat.enabled && merchantModel);
+    if (this.seated) {
+      this.merchant.position.set(c.merchant.seat.x, c.merchant.seat.y, c.merchant.seat.z);
+      this.wagon.add(this.merchant);
+    } else {
+      this.merchant.position.set(c.merchant.side, 0, c.merchant.forward);
+      this.object.add(this.merchant);
+    }
     this.anim = null;
     if (merchantModel) {
       this.anim = new AnimatedModel(merchantModel, characterModelOptions(merchantModel, c.merchant));
@@ -66,7 +72,7 @@ export class Caravan {
         if (o.isMesh) o.castShadow = true;
       });
       this.merchant.add(this.anim.root);
-      this.anim.play('Idle');
+      this.anim.play(this.seated && this.anim.has(c.merchant.sitClip) ? c.merchant.sitClip : 'Idle');
     } else {
       const body = new THREE.Mesh(UNIT_BOX, new THREE.MeshLambertMaterial({ color: c.merchant.tint }));
       body.scale.set(0.55, 1.5, 0.4);
@@ -113,14 +119,16 @@ export class Caravan {
     this.wagon.position.y = this.moving ? Math.abs(Math.sin(this._bob)) * 0.04 : 0;
     this.flashTimer = Math.max(0, this.flashTimer - frameDt);
     this.wagonMat.emissiveIntensity = this.flashTimer > 0 ? 0.6 : 0;
-    // 商人站在地面上（地形起伏時不要浮空或陷進去）
-    const s = Math.sin(this.object.rotation.y);
-    const co = Math.cos(this.object.rotation.y);
-    const mx = _p.x + this.merchant.position.x * co + this.merchant.position.z * s;
-    const mz = _p.z - this.merchant.position.x * s + this.merchant.position.z * co;
-    this.merchant.position.y = heightAt(mx, mz) - _p.y;
+    // 走路的商人站在地面上（地形起伏時不要浮空或陷進去）
+    if (!this.seated) {
+      const s = Math.sin(this.object.rotation.y);
+      const co = Math.cos(this.object.rotation.y);
+      const mx = _p.x + this.merchant.position.x * co + this.merchant.position.z * s;
+      const mz = _p.z - this.merchant.position.x * s + this.merchant.position.z * co;
+      this.merchant.position.y = heightAt(mx, mz) - _p.y;
+    }
     if (this.anim) {
-      const want = this.moving ? 'Walk' : 'Idle';
+      const want = this.seated ? config.quests.escort.merchant.sitClip : this.moving ? 'Walk' : 'Idle';
       if (this._clip !== want && this.anim.has(want)) {
         this.anim.play(want);
         this._clip = want;

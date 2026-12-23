@@ -499,7 +499,12 @@ export const config = {
       ambushDistance: 24, // 從商隊前方側邊多遠的地方出現
       ambushTypes: ['goblin', 'goblin', 'runner', 'archer', 'brute'],
       warnFractions: [0.5, 0.25], // 商隊血量低於這些比例時跳出警告
-      merchant: { file: 'Rogue', height: 1.75, tint: '#e8cfa8', equip: ['Rogue_Cape'], side: -1.35, forward: 0.4 }, // 走在馬車左側的商人
+      // 商人：有馬車模型時坐在車頭前板上（seat，馬車座標、跟著車身起伏；動作 sitClip），否則走在馬車左側（side／forward）
+      merchant: {
+        file: 'Rogue', height: 1.75, tint: '#e8cfa8', equip: ['Rogue_Cape'], side: -1.35, forward: 0.4,
+        seat: { enabled: true, x: 0, y: 0.72, z: 1.0 },
+        sitClip: 'Sit_Chair_Idle',
+      },
       colors: { wood: '#8a5a32', darkWood: '#4a3020', canvas: '#efe3c4', horse: '#6b4a2e', mane: '#2e2016', crate: '#b08850' },
       // 馬車模型（使用者以 Prisma Render 製作，單位公尺、車頭 +z、地面 y=0）：載入後合併成一個頂點色 mesh（1 個 draw call）；
       // 模型沒有馬（includesHorse: false）時前面接內建的方塊馬；載入失敗就用內建的方塊貨車
