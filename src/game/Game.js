@@ -25,6 +25,7 @@ import { InputManager } from '../input/InputManager.js';
 import { SlashInput } from '../input/SlashInput.js';
 import { FpsCounter } from '../ui/FpsCounter.js';
 import { QualityManager } from '../systems/QualityManager.js';
+import { Airship } from '../entities/Airship.js';
 import { SlashTrail } from '../ui/SlashTrail.js';
 import { Hud } from '../ui/Hud.js';
 import { Banner } from '../ui/Banner.js';
@@ -55,6 +56,7 @@ import { ScreenFade } from '../ui/ScreenFade.js';
 import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
 import { resolveWater, inWater, crossesWater } from './waterways.js';
+import { heightAt } from './terrain.js';
 import { WallSystem } from '../systems/WallSystem.js';
 import { StoneFall } from '../systems/StoneFall.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
@@ -235,6 +237,9 @@ export class Game {
         if (!this.abilities.burst()) this.sfx.play('denied');
       },
       onRing: () => this.useRing(),
+      onShip: () => {
+        if (!this.paused && !this.death) this.toggleAirship();
+      },
     });
     this.party = new PartyPanel();
     // 小地圖跟著視角轉；拖曳小地圖轉動視角、點 N 回到朝北
@@ -251,6 +256,7 @@ export class Game {
     this.quests = new QuestSystem(this, assets.characters?.get(config.quests.escort.merchant.file) ?? null, assets.characters?.get(config.quests.royal.princess.file) ?? null, assets.wagon ?? null, assets.royalCarriage ?? null, assets.characters?.get(config.quests.royal.carriage.coachman.file) ?? null, assets.princess ?? null);
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
+    this.airship = new Airship(this.scene, assets.airship ?? null); // 飛天船（秘技 crazyboat）
     this.questMenu = new QuestMenu({
       onAccept: (id) => this.acceptQuest(id),
       onAbandon: () => this.abandonQuest(),
@@ -605,11 +611,63 @@ export class Game {
       }
       text = `傳送到${name}附近（繼續遊戲後就在那裡）`;
     }
+    if (c.airship) {
+      text = this.toggleAirship();
+      if (!text) {
+        this.sfx.play('denied');
+        return null;
+      }
+    }
     if (c.gold) this.economy.add(c.gold);
     if (c.rings) this.stoneFall.add(c.rings);
     if (!c.warp) this.sfx.play('buy');
     this.saveNow();
     return text;
+  }
+
+  /** 飛天船：起飛或降落（秘技 crazyboat、降落按鈕）；回傳說明文字，不能用時回傳 null */
+  toggleAirship() {
+    const a = config.airship;
+    if (this.player.dead || this.death) return null;
+    if (this.airship.active && this.airship.state !== 'landing') {
+      this.airship.land();
+      return `${a.name}降落`;
+    }
+    this.airship.start(this.player);
+    this.sfx.play('portal');
+    this.vfx.burst('portalOpen', this.player.position, 1.4);
+    this.banner.show(`${a.icon} ${a.name}起飛！`, ['照樣可以用魔法與弓箭', '地面的怪物打不到你', '按「降落」或再輸入一次秘技回到地面']);
+    return `${a.icon} ${a.name}！（繼續遊戲後起飛）`;
+  }
+
+  /** 飛天船降落：在河裡就一圈圈往外找岸上，公主一起下船 */
+  _landFromAirship() {
+    const p = this.player.position;
+    const r = config.village.collisionRadius;
+    const { step, rings } = config.airship.landSearch;
+    const ok = (x, z) => !inWater(x, z, r); // 房子與樹石之後用 resolveCircle 推出去
+    if (!ok(p.x, p.z)) {
+      search: for (let k = 1; k <= rings; k++) {
+        const n = 6 * k;
+        for (let i = 0; i < n; i++) {
+          const ang = (i / n) * Math.PI * 2;
+          const x = p.x + Math.sin(ang) * k * step;
+          const z = p.z + Math.cos(ang) * k * step;
+          if (ok(x, z)) {
+            p.x = x;
+            p.z = z;
+            break search;
+          }
+        }
+      }
+    }
+    this.buildings.resolveCircle(p, r);
+    this.chunks.resolveCircle(p, r);
+    p.y = heightAt(p.x, p.z);
+    this.player.prevPosition.copy(p);
+    this.player.velocity.set(0, 0, 0);
+    this.dust.burst(p.x, p.y + 0.2, p.z, 1.2, 24, 0.8);
+    this.quests.onAirshipLanded();
   }
 
   /** 公會選單的同伴清單 */
@@ -781,11 +839,16 @@ export class Game {
     this._tooLowTimer = Math.max(0, this._tooLowTimer - dt);
     const dying = this._updateDeath(dt);
     const move = dying ? NO_MOVE : this.cameraFollow.screenToWorldDir(this.input.getMove(), this._moveWorld);
+    if (this.airship.fixedUpdate(dt, this.player)) this._landFromAirship();
     this.player.fixedUpdate(dt, move);
-    this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
-    this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
-    resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
-    this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
+    if (!this.player.riding) {
+      // 在飛天船上不受碰撞
+      this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
+      this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
+      resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
+      this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
+    }
+    this.cameraFollow.zoom = this.player.riding ? config.airship.cameraZoom : 1;
 
     const events = this.spawner.fixedUpdate(dt, this.player, [...this.companions.alive, ...this.quests.targets]);
     for (const m of this.spawner.monsters) {
@@ -813,8 +876,11 @@ export class Game {
     this.abilities.fixedUpdate(dt);
     if (this.player.hp <= 0 && !this.death) this.onPlayerDeath();
 
-    this.shops.fixedUpdate(dt, this.player);
-    this.guild.fixedUpdate(this.player);
+    if (!this.player.riding) {
+      // 飛過村莊上空不會打開商店／公會
+      this.shops.fixedUpdate(dt, this.player);
+      this.guild.fixedUpdate(this.player);
+    }
     // 走進村莊時顯示村名
     const village = this.buildings.villageAt?.(this.player.position) ?? null;
     if (village !== this._village) {
@@ -1025,6 +1091,10 @@ export class Game {
     this.death = { phase: 'out', t: 0, hadBoss: !!this.spawner.boss, respawn: this._nearestRespawn(this.player.position) };
     this.player.dead = true;
     this.stoneFall.cancelAim();
+    if (this.airship.active) {
+      this.airship.stopNow(this.player);
+      this.quests.onAirshipLanded();
+    }
     this.player.velocity.set(0, 0, 0);
     this.quests.onPlayerDeath(); // 進行中的任務失敗
     this.sfx.play('down');
@@ -1098,6 +1168,7 @@ export class Game {
     const boss = king ?? this.spawner.boss ?? leader ?? this.spawner.engagedAreaBoss(this.player);
     this.sfx.setMusic(boss ? 'boss' : 'main');
     this.player.render(alpha);
+    this.airship.render(alpha, frameDt, this.player);
     this.player.animate(this.hitStop.remaining > 0 ? 0 : frameDt);
     this.spawner.render(alpha, this.hitStop.remaining > 0 ? 0 : frameDt);
     this.slices.render(alpha);
@@ -1121,6 +1192,7 @@ export class Game {
     this.dust.update(this.hitStop.remaining > 0 ? 0 : frameDt);
     this._rotateView(frameDt);
     this.cameraFollow.update(this._focus, frameDt);
+    this.airship.updateSeeThrough(this.player, this.camera);
     this.world.follow(this.camera, this._focus);
     this.buildings.updateView?.(this._focus, this.cameraFollow.viewYaw, frameDt);
     this.stoneFall.render(frameDt); // 巨劍的煙與火花轉向這一幀的鏡頭
@@ -1169,6 +1241,7 @@ export class Game {
       rings: this.stoneFall.rings,
       ringBusy: this.stoneFall.busy,
       ringAiming: this.stoneFall.aiming,
+      ship: this.airship.active ? (this.airship.state === 'landing' ? 'landing' : 'flying') : null,
     });
     const quest = this.quests.status();
     this.questTracker.update(quest);

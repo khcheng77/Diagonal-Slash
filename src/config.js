@@ -1091,6 +1091,7 @@ export const config = {
       wrapping2: { warp: 2 },
       wrapping3: { warp: 3 },
       wrapping4: { warp: 4 },
+      crazyboat: { airship: true }, // 飛天船（config.airship）：再輸入一次＝降落
     },
   },
 
@@ -1733,6 +1734,38 @@ export const config = {
   },
 
   // Quaternius Medieval Village MegaKit 模型建築（載入失敗時改用 village 的方塊建築）
+  // 飛天船（秘技 crazyboat；entities/Airship.js）：玩家站在船尾樓上飛，地面的怪物打不到，照樣能用魔法與弓箭；
+  // 王國之心任務中飛到公主旁邊 boardRange 內，公主就會上船（之後飛到光柱上方就算護送成功）
+  airship: {
+    name: '飛天船',
+    icon: '⛵',
+    // 使用者以 Prisma Render 做的中世紀帆船（原始 JSON 在 assets-src/prisma-render/medieval-ship.json；原檔船頭 +z，約 13.5 公尺長、10.4 公尺高）
+    model: { parts: [{ file: 'assets/props/medieval-ship.glb', scale: 0.8 }], animation: { enabled: false } },
+    fallbackColor: '#7a4a28', // 模型載入失敗時的方塊船
+    fallbackSail: '#efe3c2',
+    // 原檔座標（公尺，乘 scale 前）
+    stand: [-0.45, 3.57, -3.5], // 玩家站的地方：船尾樓頂、後桅後面偏左舷
+    princessSeat: [0.5, 3.57, -3.5], // 公主站在玩家右邊（主甲板會被船尾樓擋住）
+    altitude: 9, // 船底離地面幾公尺
+    groundSamples: [-4, 0, 4, 9], // 沿船頭方向取這些距離的地面，取最高的（翻山時提早爬升）
+    climbSpeed: 5, // 起飛／降落的速度（公尺／秒）
+    riseSharpness: 4, // 地面變高時跟上的速度
+    sinkSharpness: 1.2, // 地面變低時慢慢下降
+    speedFactor: 1.8, // 移動速度倍率
+    bob: 0.22, // 上下浮動（公尺）
+    bobSpeed: 0.35, // 每秒幾次
+    pitch: 0.025, // 前後搖晃（弧度）
+    bankPerTurn: 0.12, // 轉彎側傾：每（弧度／秒）的轉速傾斜多少
+    maxBank: 0.22,
+    bankSharpness: 4,
+    cameraZoom: 1.7, // 鏡頭距離倍率
+    // 擋在玩家前面的帆與桅杆網點透明（以玩家胸口為中心，在玩家的深度量半徑）
+    seeThrough: { height: 1.0, radius: 3.2, inner: 0.55, minAlpha: 0.18, depthMargin: 0.6 },
+    boardRange: 7, // 王國之心：飛到公主這麼近就上船
+    disembarkOffset: 2.2, // 降落後公主站在玩家旁邊多遠
+    landSearch: { step: 1.5, rings: 16 }, // 降落點在河裡或房子上：一圈圈往外找空地
+  },
+
   // 外部模型載入失敗時重試（手機網路不穩，單一檔案失敗就整批放棄改用方塊版太可惜）
   assets: {
     retries: 3, // 失敗後再試幾次
@@ -1897,6 +1930,7 @@ export const config = {
     offset: [0, 6.5, 12],
     lookAtHeight: 1.5,
     followSharpness: 8, // 越大跟得越緊
+    zoomSharpness: 2.5, // 鏡頭拉遠／拉近（飛天船）的速度
     // 手動旋轉視角：拖曳小地圖（地圖跟著轉，畫面上方＝鏡頭前方）、Q／E 鍵；點小地圖的 N 回到朝北
     rotate: {
       keyLeft: 'KeyQ',

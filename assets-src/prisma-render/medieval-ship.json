@@ -1,0 +1,1900 @@
+{
+  "version": 1,
+  "camera": {
+    "eye": [
+      15800,
+      9200,
+      17800
+    ],
+    "target": [
+      0,
+      4300,
+      0
+    ],
+    "fov": 36
+  },
+  "background": [
+    0.055,
+    0.065,
+    0.075
+  ],
+  "materials": {
+    "hull": {
+      "color": [
+        0.42,
+        0.24,
+        0.12
+      ],
+      "metal": 0,
+      "rough": 0.88
+    },
+    "hullDark": {
+      "color": [
+        0.25,
+        0.14,
+        0.075
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "deck": {
+      "color": [
+        0.68,
+        0.48,
+        0.28
+      ],
+      "metal": 0,
+      "rough": 0.92
+    },
+    "darkWood": {
+      "color": [
+        0.3,
+        0.17,
+        0.09
+      ],
+      "metal": 0,
+      "rough": 0.88
+    },
+    "mast": {
+      "color": [
+        0.48,
+        0.3,
+        0.16
+      ],
+      "metal": 0,
+      "rough": 0.88
+    },
+    "barrel": {
+      "color": [
+        0.55,
+        0.34,
+        0.18
+      ],
+      "metal": 0,
+      "rough": 0.9
+    },
+    "crate": {
+      "color": [
+        0.62,
+        0.42,
+        0.24
+      ],
+      "metal": 0,
+      "rough": 0.92
+    },
+    "sail": {
+      "color": [
+        0.94,
+        0.88,
+        0.72
+      ],
+      "metal": 0,
+      "rough": 0.96
+    },
+    "red": {
+      "color": [
+        0.72,
+        0.16,
+        0.18
+      ],
+      "metal": 0,
+      "rough": 0.86
+    },
+    "blue": {
+      "color": [
+        0.16,
+        0.34,
+        0.72
+      ],
+      "metal": 0,
+      "rough": 0.86
+    },
+    "cream": {
+      "color": [
+        0.94,
+        0.88,
+        0.72
+      ],
+      "metal": 0,
+      "rough": 0.92
+    },
+    "gold": {
+      "color": [
+        0.95,
+        0.68,
+        0.18
+      ],
+      "metal": 0.62,
+      "rough": 0.38
+    },
+    "iron": {
+      "color": [
+        0.22,
+        0.24,
+        0.28
+      ],
+      "metal": 0.68,
+      "rough": 0.46
+    },
+    "rope": {
+      "color": [
+        0.16,
+        0.12,
+        0.08
+      ],
+      "metal": 0,
+      "rough": 0.96
+    }
+  },
+  "parts": {
+    "hull": {
+      "shape": "loft",
+      "profile": [
+        [
+          0,
+          0,
+          -250,
+          420,
+          4250
+        ],
+        [
+          520,
+          0,
+          -180,
+          1180,
+          5050
+        ],
+        [
+          1180,
+          0,
+          -80,
+          1560,
+          5520
+        ],
+        [
+          1780,
+          0,
+          -40,
+          1620,
+          5660
+        ],
+        [
+          2080,
+          0,
+          -60,
+          1490,
+          5480
+        ]
+      ],
+      "sides": 18,
+      "material": "hull"
+    },
+    "deck": {
+      "shape": "loft",
+      "profile": [
+        [
+          2040,
+          0,
+          -60,
+          1460,
+          5400
+        ],
+        [
+          2180,
+          0,
+          -60,
+          1430,
+          5320
+        ]
+      ],
+      "sides": 18,
+      "material": "deck"
+    },
+    "keel": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          210,
+          5000
+        ],
+        [
+          0,
+          130,
+          1800
+        ],
+        [
+          0,
+          130,
+          -2600
+        ],
+        [
+          0,
+          260,
+          -5200
+        ]
+      ],
+      "radius": 130,
+      "sides": 8,
+      "smooth": false,
+      "material": "darkWood"
+    },
+    "stem": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          500,
+          5350
+        ],
+        [
+          0,
+          1500,
+          5750
+        ],
+        [
+          0,
+          2550,
+          5900
+        ]
+      ],
+      "radius": 150,
+      "sides": 8,
+      "smooth": false,
+      "material": "darkWood"
+    },
+    "rudder": {
+      "shape": "box",
+      "size": [
+        150,
+        1500,
+        620
+      ],
+      "pos": [
+        0,
+        900,
+        -5650
+      ],
+      "material": "darkWood",
+      "rot": [
+        8,
+        0,
+        0
+      ]
+    },
+    "bulwarkRail": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          2380,
+          5520
+        ],
+        [
+          960,
+          2380,
+          4480
+        ],
+        [
+          1420,
+          2380,
+          2380
+        ],
+        [
+          1490,
+          2380,
+          -500
+        ],
+        [
+          1340,
+          2380,
+          -3180
+        ],
+        [
+          980,
+          2380,
+          -5180
+        ],
+        [
+          -980,
+          2380,
+          -5180
+        ],
+        [
+          -1340,
+          2380,
+          -3180
+        ],
+        [
+          -1490,
+          2380,
+          -500
+        ],
+        [
+          -1420,
+          2380,
+          2380
+        ],
+        [
+          -960,
+          2380,
+          4480
+        ],
+        [
+          0,
+          2380,
+          5520
+        ]
+      ],
+      "radius": 105,
+      "sides": 8,
+      "smooth": false,
+      "material": "darkWood"
+    },
+    "railPost0": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        1320,
+        2180,
+        3300
+      ],
+      "material": "darkWood"
+    },
+    "railPost1": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        1510,
+        2180,
+        900
+      ],
+      "material": "darkWood"
+    },
+    "railPost2": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        1480,
+        2180,
+        -1500
+      ],
+      "material": "darkWood"
+    },
+    "railPost3": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        1280,
+        2180,
+        -3900
+      ],
+      "material": "darkWood"
+    },
+    "railPost4": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        -1320,
+        2180,
+        3300
+      ],
+      "material": "darkWood"
+    },
+    "railPost5": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        -1510,
+        2180,
+        900
+      ],
+      "material": "darkWood"
+    },
+    "railPost6": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        -1480,
+        2180,
+        -1500
+      ],
+      "material": "darkWood"
+    },
+    "railPost7": {
+      "shape": "cylinder",
+      "radius": 72,
+      "height": 520,
+      "sides": 8,
+      "pos": [
+        -1280,
+        2180,
+        -3900
+      ],
+      "material": "darkWood"
+    },
+    "hullStripeRight": {
+      "shape": "sweep",
+      "path": [
+        [
+          900,
+          1660,
+          4700
+        ],
+        [
+          1560,
+          1660,
+          2400
+        ],
+        [
+          1640,
+          1660,
+          -500
+        ],
+        [
+          1480,
+          1660,
+          -3300
+        ],
+        [
+          1100,
+          1660,
+          -5350
+        ]
+      ],
+      "radius": 72,
+      "sides": 8,
+      "smooth": false,
+      "material": "red"
+    },
+    "shieldRight0": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        1660,
+        1900,
+        2600
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossRight0": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        1715,
+        1900,
+        2600
+      ],
+      "material": "gold"
+    },
+    "shieldRight1": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        1660,
+        1900,
+        700
+      ],
+      "material": "cream",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossRight1": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        1715,
+        1900,
+        700
+      ],
+      "material": "gold"
+    },
+    "shieldRight2": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        1660,
+        1900,
+        -1200
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossRight2": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        1715,
+        1900,
+        -1200
+      ],
+      "material": "gold"
+    },
+    "shieldRight3": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        1660,
+        1900,
+        -3000
+      ],
+      "material": "cream",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossRight3": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        1715,
+        1900,
+        -3000
+      ],
+      "material": "gold"
+    },
+    "hullStripeLeft": {
+      "shape": "sweep",
+      "path": [
+        [
+          -900,
+          1660,
+          4700
+        ],
+        [
+          -1560,
+          1660,
+          2400
+        ],
+        [
+          -1640,
+          1660,
+          -500
+        ],
+        [
+          -1480,
+          1660,
+          -3300
+        ],
+        [
+          -1100,
+          1660,
+          -5350
+        ]
+      ],
+      "radius": 72,
+      "sides": 8,
+      "smooth": false,
+      "material": "red"
+    },
+    "shieldLeft0": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        -1660,
+        1900,
+        2600
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossLeft0": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        -1715,
+        1900,
+        2600
+      ],
+      "material": "gold"
+    },
+    "shieldLeft1": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        -1660,
+        1900,
+        700
+      ],
+      "material": "cream",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossLeft1": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        -1715,
+        1900,
+        700
+      ],
+      "material": "gold"
+    },
+    "shieldLeft2": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        -1660,
+        1900,
+        -1200
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossLeft2": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        -1715,
+        1900,
+        -1200
+      ],
+      "material": "gold"
+    },
+    "shieldLeft3": {
+      "shape": "cylinder",
+      "radius": 300,
+      "height": 70,
+      "sides": 14,
+      "pos": [
+        -1660,
+        1900,
+        -3000
+      ],
+      "material": "cream",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "shieldBossLeft3": {
+      "shape": "sphere",
+      "radius": 82,
+      "sides": 10,
+      "pos": [
+        -1715,
+        1900,
+        -3000
+      ],
+      "material": "gold"
+    },
+    "sternCastle": {
+      "shape": "box",
+      "size": [
+        2380,
+        1180,
+        1900
+      ],
+      "pos": [
+        0,
+        2760,
+        -4300
+      ],
+      "material": "hull"
+    },
+    "sternCastleRoof": {
+      "shape": "box",
+      "size": [
+        2580,
+        220,
+        2080
+      ],
+      "pos": [
+        0,
+        3460,
+        -4300
+      ],
+      "material": "darkWood"
+    },
+    "sternCabin": {
+      "shape": "box",
+      "size": [
+        1760,
+        760,
+        1180
+      ],
+      "pos": [
+        0,
+        3940,
+        -4520
+      ],
+      "material": "deck"
+    },
+    "sternCabinRoof": {
+      "shape": "box",
+      "size": [
+        1980,
+        210,
+        1380
+      ],
+      "pos": [
+        0,
+        4420,
+        -4520
+      ],
+      "material": "red"
+    },
+    "sternWindow0": {
+      "shape": "box",
+      "size": [
+        330,
+        430,
+        70
+      ],
+      "pos": [
+        -620,
+        2920,
+        -5285
+      ],
+      "material": "gold"
+    },
+    "sternWindow1": {
+      "shape": "box",
+      "size": [
+        330,
+        430,
+        70
+      ],
+      "pos": [
+        0,
+        2920,
+        -5285
+      ],
+      "material": "gold"
+    },
+    "sternWindow2": {
+      "shape": "box",
+      "size": [
+        330,
+        430,
+        70
+      ],
+      "pos": [
+        620,
+        2920,
+        -5285
+      ],
+      "material": "gold"
+    },
+    "forecastle": {
+      "shape": "box",
+      "size": [
+        2050,
+        760,
+        1450
+      ],
+      "pos": [
+        0,
+        2550,
+        4300
+      ],
+      "material": "hull"
+    },
+    "forecastleRoof": {
+      "shape": "box",
+      "size": [
+        2240,
+        200,
+        1620
+      ],
+      "pos": [
+        0,
+        3030,
+        4300
+      ],
+      "material": "darkWood"
+    },
+    "barrel0": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -360
+        ],
+        [
+          270,
+          -330
+        ],
+        [
+          330,
+          0
+        ],
+        [
+          270,
+          330
+        ],
+        [
+          0,
+          360
+        ]
+      ],
+      "sides": 12,
+      "pos": [
+        -760,
+        2540,
+        1500
+      ],
+      "material": "barrel"
+    },
+    "barrelBand0": {
+      "shape": "torus",
+      "radius": 322,
+      "tube": 34,
+      "sides": 14,
+      "steps": 5,
+      "pos": [
+        -760,
+        2540,
+        1500
+      ],
+      "material": "iron"
+    },
+    "barrel1": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -360
+        ],
+        [
+          270,
+          -330
+        ],
+        [
+          330,
+          0
+        ],
+        [
+          270,
+          330
+        ],
+        [
+          0,
+          360
+        ]
+      ],
+      "sides": 12,
+      "pos": [
+        -760,
+        2540,
+        820
+      ],
+      "material": "barrel"
+    },
+    "barrelBand1": {
+      "shape": "torus",
+      "radius": 322,
+      "tube": 34,
+      "sides": 14,
+      "steps": 5,
+      "pos": [
+        -760,
+        2540,
+        820
+      ],
+      "material": "iron"
+    },
+    "barrel2": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -360
+        ],
+        [
+          270,
+          -330
+        ],
+        [
+          330,
+          0
+        ],
+        [
+          270,
+          330
+        ],
+        [
+          0,
+          360
+        ]
+      ],
+      "sides": 12,
+      "pos": [
+        780,
+        2540,
+        -1900
+      ],
+      "material": "barrel"
+    },
+    "barrelBand2": {
+      "shape": "torus",
+      "radius": 322,
+      "tube": 34,
+      "sides": 14,
+      "steps": 5,
+      "pos": [
+        780,
+        2540,
+        -1900
+      ],
+      "material": "iron"
+    },
+    "barrel3": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -360
+        ],
+        [
+          270,
+          -330
+        ],
+        [
+          330,
+          0
+        ],
+        [
+          270,
+          330
+        ],
+        [
+          0,
+          360
+        ]
+      ],
+      "sides": 12,
+      "pos": [
+        780,
+        2540,
+        -2580
+      ],
+      "material": "barrel"
+    },
+    "barrelBand3": {
+      "shape": "torus",
+      "radius": 322,
+      "tube": 34,
+      "sides": 14,
+      "steps": 5,
+      "pos": [
+        780,
+        2540,
+        -2580
+      ],
+      "material": "iron"
+    },
+    "crate0": {
+      "shape": "box",
+      "size": [
+        720,
+        620,
+        720
+      ],
+      "pos": [
+        760,
+        2490,
+        1500
+      ],
+      "material": "crate",
+      "rot": [
+        0,
+        12,
+        0
+      ]
+    },
+    "crate1": {
+      "shape": "box",
+      "size": [
+        720,
+        620,
+        720
+      ],
+      "pos": [
+        -780,
+        2490,
+        -2100
+      ],
+      "material": "crate",
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    "crate2": {
+      "shape": "box",
+      "size": [
+        720,
+        620,
+        720
+      ],
+      "pos": [
+        0,
+        2490,
+        -900
+      ],
+      "material": "crate",
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "hatch": {
+      "shape": "box",
+      "size": [
+        1320,
+        180,
+        1500
+      ],
+      "pos": [
+        0,
+        2270,
+        1150
+      ],
+      "material": "darkWood"
+    },
+    "bowsprit": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          2500,
+          5200
+        ],
+        [
+          0,
+          3300,
+          6600
+        ],
+        [
+          0,
+          3820,
+          7420
+        ]
+      ],
+      "radius": 105,
+      "sides": 8,
+      "smooth": false,
+      "material": "darkWood"
+    },
+    "foreMast": {
+      "shape": "cylinder",
+      "radius": 118,
+      "height": 6500,
+      "sides": 10,
+      "pos": [
+        0,
+        5350,
+        3450
+      ],
+      "material": "mast"
+    },
+    "mainMast": {
+      "shape": "cylinder",
+      "radius": 145,
+      "height": 8200,
+      "sides": 10,
+      "pos": [
+        0,
+        6180,
+        250
+      ],
+      "material": "mast"
+    },
+    "mizzenMast": {
+      "shape": "cylinder",
+      "radius": 105,
+      "height": 6000,
+      "sides": 10,
+      "pos": [
+        0,
+        5120,
+        -3300
+      ],
+      "material": "mast"
+    },
+    "crowsNest": {
+      "shape": "cylinder",
+      "radius": 430,
+      "height": 520,
+      "sides": 12,
+      "pos": [
+        0,
+        8420,
+        250
+      ],
+      "material": "darkWood"
+    },
+    "crowsNestRim": {
+      "shape": "torus",
+      "radius": 430,
+      "tube": 58,
+      "sides": 14,
+      "steps": 5,
+      "pos": [
+        0,
+        8680,
+        250
+      ],
+      "material": "red"
+    },
+    "foreYard": {
+      "shape": "cylinder",
+      "radius": 82,
+      "height": 3600,
+      "sides": 8,
+      "pos": [
+        0,
+        7420,
+        3450
+      ],
+      "material": "darkWood",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "mainYard": {
+      "shape": "cylinder",
+      "radius": 96,
+      "height": 5000,
+      "sides": 8,
+      "pos": [
+        0,
+        8840,
+        250
+      ],
+      "material": "darkWood",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "mainLowerYard": {
+      "shape": "cylinder",
+      "radius": 78,
+      "height": 4300,
+      "sides": 8,
+      "pos": [
+        0,
+        5480,
+        250
+      ],
+      "material": "darkWood",
+      "rot": [
+        0,
+        0,
+        90
+      ]
+    },
+    "lateenYard": {
+      "shape": "sweep",
+      "path": [
+        [
+          -1550,
+          4380,
+          -3560
+        ],
+        [
+          0,
+          6460,
+          -3380
+        ],
+        [
+          1650,
+          8420,
+          -3220
+        ]
+      ],
+      "radius": 78,
+      "sides": 8,
+      "smooth": false,
+      "material": "darkWood"
+    },
+    "mainSailPanel0": {
+      "shape": "box",
+      "size": [
+        1580.0,
+        3260,
+        62
+      ],
+      "pos": [
+        -1540,
+        7150,
+        130
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        -13,
+        0
+      ]
+    },
+    "mainSailPanel1": {
+      "shape": "box",
+      "size": [
+        1580.0,
+        3260,
+        62
+      ],
+      "pos": [
+        0,
+        7150,
+        340
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "mainSailPanel2": {
+      "shape": "box",
+      "size": [
+        1580.0,
+        3260,
+        62
+      ],
+      "pos": [
+        1540,
+        7150,
+        130
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        13,
+        0
+      ]
+    },
+    "foreSailPanel0": {
+      "shape": "box",
+      "size": [
+        1126.6666666666667,
+        2380,
+        62
+      ],
+      "pos": [
+        -1087,
+        6170,
+        3330
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        -13,
+        0
+      ]
+    },
+    "foreSailPanel1": {
+      "shape": "box",
+      "size": [
+        1126.6666666666667,
+        2380,
+        62
+      ],
+      "pos": [
+        0,
+        6170,
+        3540
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "foreSailPanel2": {
+      "shape": "box",
+      "size": [
+        1126.6666666666667,
+        2380,
+        62
+      ],
+      "pos": [
+        1087,
+        6170,
+        3330
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        13,
+        0
+      ]
+    },
+    "mainSailCrossV": {
+      "shape": "box",
+      "size": [
+        430,
+        2920,
+        70
+      ],
+      "pos": [
+        0,
+        7140,
+        430
+      ],
+      "material": "red"
+    },
+    "mainSailCrossH": {
+      "shape": "box",
+      "size": [
+        2500,
+        430,
+        70
+      ],
+      "pos": [
+        0,
+        7580,
+        432
+      ],
+      "material": "red"
+    },
+    "foreSailStripe0": {
+      "shape": "box",
+      "size": [
+        430,
+        2240,
+        70
+      ],
+      "pos": [
+        -820,
+        6170,
+        3560
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    "foreSailStripe1": {
+      "shape": "box",
+      "size": [
+        430,
+        2240,
+        70
+      ],
+      "pos": [
+        0,
+        6170,
+        3560
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    "foreSailStripe2": {
+      "shape": "box",
+      "size": [
+        430,
+        2240,
+        70
+      ],
+      "pos": [
+        820,
+        6170,
+        3560
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        10,
+        0
+      ]
+    },
+    "lateenSail": {
+      "shape": "box",
+      "size": [
+        2500,
+        3300,
+        62
+      ],
+      "pos": [
+        180,
+        6120,
+        -3420
+      ],
+      "material": "sail",
+      "rot": [
+        0,
+        0,
+        38
+      ]
+    },
+    "lateenStripe": {
+      "shape": "box",
+      "size": [
+        2500,
+        430,
+        70
+      ],
+      "pos": [
+        180,
+        6120,
+        -3350
+      ],
+      "material": "red",
+      "rot": [
+        0,
+        0,
+        38
+      ]
+    },
+    "mainFlag": {
+      "shape": "box",
+      "size": [
+        980,
+        430,
+        55
+      ],
+      "pos": [
+        540,
+        10080,
+        250
+      ],
+      "material": "red",
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    "foreFlag": {
+      "shape": "box",
+      "size": [
+        760,
+        340,
+        55
+      ],
+      "pos": [
+        420,
+        8420,
+        3450
+      ],
+      "material": "blue",
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    "mizzenFlag": {
+      "shape": "box",
+      "size": [
+        680,
+        320,
+        55
+      ],
+      "pos": [
+        380,
+        7920,
+        -3300
+      ],
+      "material": "cream",
+      "rot": [
+        0,
+        -10,
+        0
+      ]
+    },
+    "mainMastTop": {
+      "shape": "sphere",
+      "radius": 150,
+      "sides": 10,
+      "pos": [
+        0,
+        10300,
+        250
+      ],
+      "material": "gold"
+    },
+    "forestay": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          10180,
+          250
+        ],
+        [
+          0,
+          3820,
+          7420
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "foreStay": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          8550,
+          3450
+        ],
+        [
+          0,
+          3820,
+          7420
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "backstay": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          10180,
+          250
+        ],
+        [
+          0,
+          3600,
+          -5250
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "mizzenStay": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          8050,
+          -3300
+        ],
+        [
+          0,
+          8840,
+          250
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "mainShroudR": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          9400,
+          250
+        ],
+        [
+          1540,
+          2380,
+          900
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "mainShroudL": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          9400,
+          250
+        ],
+        [
+          -1540,
+          2380,
+          900
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "foreShroudR": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          8000,
+          3450
+        ],
+        [
+          1400,
+          2380,
+          3900
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "foreShroudL": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          8000,
+          3450
+        ],
+        [
+          -1400,
+          2380,
+          3900
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "mizzenShroudR": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          7600,
+          -3300
+        ],
+        [
+          1320,
+          2380,
+          -3000
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "mizzenShroudL": {
+      "shape": "sweep",
+      "path": [
+        [
+          0,
+          7600,
+          -3300
+        ],
+        [
+          -1320,
+          2380,
+          -3000
+        ]
+      ],
+      "radius": 26,
+      "sides": 6,
+      "smooth": false,
+      "material": "rope"
+    },
+    "lanternPost": {
+      "shape": "cylinder",
+      "radius": 55,
+      "height": 760,
+      "sides": 8,
+      "pos": [
+        0,
+        4860,
+        -5000
+      ],
+      "material": "iron"
+    },
+    "lantern": {
+      "shape": "box",
+      "size": [
+        360,
+        460,
+        360
+      ],
+      "pos": [
+        0,
+        5380,
+        -5000
+      ],
+      "material": "gold"
+    },
+    "lanternRoof": {
+      "shape": "lathe",
+      "profile": [
+        [
+          0,
+          -160
+        ],
+        [
+          300,
+          -140
+        ],
+        [
+          0,
+          220
+        ]
+      ],
+      "sides": 10,
+      "pos": [
+        0,
+        5740,
+        -5000
+      ],
+      "material": "red"
+    },
+    "anchorShank": {
+      "shape": "sweep",
+      "path": [
+        [
+          1420,
+          2050,
+          3900
+        ],
+        [
+          1540,
+          1180,
+          4100
+        ]
+      ],
+      "radius": 62,
+      "sides": 8,
+      "smooth": false,
+      "material": "iron"
+    },
+    "anchorRing": {
+      "shape": "torus",
+      "radius": 180,
+      "tube": 42,
+      "sides": 12,
+      "steps": 5,
+      "pos": [
+        1410,
+        2180,
+        3880
+      ],
+      "material": "iron",
+      "rot": [
+        0,
+        90,
+        0
+      ]
+    },
+    "anchorFlukeR": {
+      "shape": "box",
+      "size": [
+        520,
+        110,
+        110
+      ],
+      "pos": [
+        1660,
+        1040,
+        4140
+      ],
+      "material": "iron",
+      "rot": [
+        0,
+        0,
+        38
+      ]
+    },
+    "anchorFlukeL": {
+      "shape": "box",
+      "size": [
+        520,
+        110,
+        110
+      ],
+      "pos": [
+        1420,
+        1040,
+        4140
+      ],
+      "material": "iron",
+      "rot": [
+        0,
+        0,
+        -38
+      ]
+    }
+  }
+}

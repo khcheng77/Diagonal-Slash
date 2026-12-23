@@ -978,6 +978,18 @@ body {
   box-shadow: 0 0 12px 2px rgba(80, 170, 255, 0.6);
 }
 
+.action-btn.ship {
+  border-color: #ffe2a0;
+  background: radial-gradient(circle at 50% 40%, rgba(210, 160, 80, 0.75), rgba(60, 35, 15, 0.8));
+  box-shadow: 0 0 12px 2px rgba(255, 210, 120, 0.55);
+}
+
+.action-btn.ship.busy {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.action-btn.ship[hidden],
 .action-btn.ring[hidden] {
   display: none;
 }

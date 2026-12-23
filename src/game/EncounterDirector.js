@@ -19,6 +19,7 @@ export class EncounterDirector {
   /** 玩家受傷（含音效與震動）；回傳是否真的扣血 */
   hurtPlayer(damage, fromX, fromZ, extraKnockback = 0) {
     const { player, cameraFollow, sfx } = this.game;
+    if (player.riding) return false; // 在飛天船上：地面的怪物打不到
     if (!player.takeDamage(damage, fromX, fromZ)) return false;
     if (extraKnockback > 0) {
       const dx = player.position.x - fromX;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { roads, crossesWater, resolveWater } from '../game/waterways.js';
+import { roads, crossesWater, resolveWater, inWater } from '../game/waterways.js';
 import { heightAt } from '../game/terrain.js';
 import { Caravan } from '../entities/Caravan.js';
 import { Princess } from '../entities/Princess.js';
@@ -144,7 +144,7 @@ export class QuestSystem {
   hurtCaravan(damage) {
     const q = this.active;
     const c = this._escortee(q);
-    if (!c?.alive) return false;
+    if (!c?.alive || c.boarded) return false; // 在飛天船上的公主打不到
     const royal = q.kind === 'royal';
     c.hp = Math.max(0, c.hp - damage);
     c.flash();
@@ -288,6 +288,23 @@ export class QuestSystem {
       g.banner.show('救出公主了！', ['帶公主往南走到地圖的南方邊境（金色光柱）', '中途要過河——只能走橋，追兵就要來了！'], 'red');
     }
     pr.moving = false;
+    // 飛天船：飛到公主旁邊就上船，之後跟著船走（飛到光柱上方就算抵達）
+    const ship = g.airship;
+    if (q.met && !pr.boarded && g.player.riding && ship.state !== 'landing' && dPlayer < config.airship.boardRange) {
+      pr.boarded = true;
+      g.sfx.play('portal');
+      g.vfx.burst('portalOpen', pr.position.clone().setY(pr.position.y + 1), 0.6);
+      g.banner.show('公主搭上飛天船！', ['飛到南方邊境的金色光柱上方就完成護送'], 'gold');
+    }
+    if (pr.boarded) {
+      ship.localToWorld(config.airship.princessSeat, g.player, pr.position);
+      pr.yaw = g.player.yaw;
+      q.waiting = false;
+      q.crumbs.length = 0;
+      this._updatePursuers(q, dt);
+      if (Math.hypot(pr.position.x - q.goal.x, pr.position.z - q.goal.z) < R.goalRadius) this._royalVictory();
+      return;
+    }
     if (q.met) {
       // 記下玩家的腳印
       const last = q.crumbs[q.crumbs.length - 1];
@@ -437,10 +454,29 @@ export class QuestSystem {
   }
 
   /** 王國之心完成：追兵全部消失、滿天七彩煙火 */
+  /** 飛天船降落（或玩家倒下時收起）：船上的公主下船，站在玩家旁邊 */
+  onAirshipLanded() {
+    const pr = this.princess;
+    if (!pr?.boarded) return;
+    pr.boarded = false;
+    const g = this.game;
+    const p = g.player.position;
+    const d = config.airship.disembarkOffset;
+    const R = config.quests.royal;
+    pr.position.set(p.x + Math.cos(g.player.yaw) * d, 0, p.z - Math.sin(g.player.yaw) * d);
+    if (inWater(pr.position.x, pr.position.z, R.radius) || crossesWater(p.x, p.z, pr.position.x, pr.position.z)) pr.position.set(p.x, 0, p.z);
+    g.buildings.resolveCircle(pr.position, R.radius);
+    g.chunks.resolveCircle(pr.position, R.radius);
+    pr.position.y = heightAt(pr.position.x, pr.position.z);
+    pr.prevPosition.copy(pr.position);
+    if (this.active?.kind === 'royal') this.active.crumbs.length = 0;
+  }
+
   _royalVictory() {
     const R = config.quests.royal;
     const g = this.game;
     const q = this.active;
+    this.princess.boarded = false;
     for (const m of [...g.spawner.monsters]) {
       if (m.quest !== q) continue;
       g.vfx.burst('portalOpen', m.position.clone().setY(m.position.y + 1.5), 0.8);

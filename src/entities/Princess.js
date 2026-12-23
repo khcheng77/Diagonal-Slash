@@ -99,6 +99,7 @@ export class Princess {
     this.yaw = this.prevYaw = yaw;
     this.hp = this.maxHp = hp;
     this.alive = true;
+    this.boarded = false; // 搭上飛天船（QuestSystem 依船的座位擺放；地面的怪物打不到）
     this.flashTimer = 0;
     this.object.visible = true;
     this._lastPos?.copy(this.position);

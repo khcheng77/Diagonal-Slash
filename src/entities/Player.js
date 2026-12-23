@@ -36,6 +36,10 @@ export class Player {
     this.attackAnim = 0; // 揮劍動作剩餘時間
     this.hitAnim = 0;
     this.dead = false; // 倒下中（畫面漸暗、等待在公會醒來）
+    // 飛天船（entities/Airship.js）：riding 時腳底高度用 flightY（不貼地）、移動速度 × speedFactor、站著不動（播待機）
+    this.riding = false;
+    this.flightY = null;
+    this.speedFactor = 1;
   }
 
   /** 換成動畫模型（隱藏方塊人） */
@@ -68,7 +72,7 @@ export class Player {
     const c = config.characterModels;
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.hitAnim = Math.max(0, this.hitAnim - dt);
-    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const speed = this.riding ? 0 : Math.hypot(this.velocity.x, this.velocity.z); // 站在飛天船上：待機
     if (this.dead) this.anim.play(c.clips.death, 1, true);
     else if (this.hitAnim > 0) this.anim.play(c.clips.hit);
     else if (this.attackAnim > 0) this.anim.play(c.player.attack, 1.4);
@@ -167,8 +171,8 @@ export class Player {
     this.flashTimer = Math.max(0, this.flashTimer - dt);
 
     // 速度朝目標速度逼近（有加速度、減速度）
-    const targetX = move.x * p.moveSpeed;
-    const targetZ = move.z * p.moveSpeed;
+    const targetX = move.x * p.moveSpeed * this.speedFactor;
+    const targetZ = move.z * p.moveSpeed * this.speedFactor;
     const hasInput = move.x !== 0 || move.z !== 0;
     const maxDelta = (hasInput ? p.acceleration : p.deceleration) * dt;
     const dx = targetX - this.velocity.x;
@@ -189,7 +193,7 @@ export class Player {
     const b = config.world.playBounds;
     this.position.x = THREE.MathUtils.clamp(this.position.x, -b, b);
     this.position.z = THREE.MathUtils.clamp(this.position.z, -b, b);
-    this.position.y = heightAt(this.position.x, this.position.z);
+    this.position.y = this.flightY ?? heightAt(this.position.x, this.position.z);
 
     // 面向移動方向
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
@@ -199,7 +203,7 @@ export class Player {
     }
 
     // 走路擺動
-    this.walkAmount = Math.min(speed / p.moveSpeed, 1);
+    this.walkAmount = this.riding ? 0 : Math.min(speed / p.moveSpeed, 1);
     this.walkPhase += speed * dt * p.walkCycleSpeed * Math.PI;
   }
 

@@ -13,13 +13,16 @@ const COUNT_IDS = ['bow', 'water', 'auto'];
 
 export class ActionButtons {
   /** @param {{onMode: (id: string) => void, onRage: () => void, onRing: () => void}} handlers */
-  constructor({ onMode, onRage, onRing }) {
+  constructor({ onMode, onRage, onRing, onShip }) {
     this.el = document.createElement('div');
     this.el.className = 'action-buttons';
     const keyHint = (code) => code.replace('Key', '').replace('Digit', '');
     const sf = config.stoneFall;
     this.el.innerHTML = `
       <div class="special-row">
+        <button type="button" class="action-btn ship" aria-label="降落" hidden>
+          <span class="action-icon">${config.airship.icon}</span><span class="action-label">降落</span>
+        </button>
         <button type="button" class="action-btn ring" aria-label="${sf.name}" hidden>
           <span class="action-icon">${sf.icon}</span><span class="action-label">${sf.name}</span><span class="action-count"></span><kbd>${keyHint(sf.key)}</kbd>
         </button>
@@ -49,6 +52,7 @@ export class ActionButtons {
     this.rageFill = this.el.querySelector('.action-fill');
     this.ringBtn = this.el.querySelector('.ring');
     this.ringCount = this.ringBtn.querySelector('.action-count');
+    this.shipBtn = this.el.querySelector('.ship');
     this.countEls = new Map([...this.el.querySelectorAll('.weapon-btn')].filter((b) => b.querySelector('.action-count')).map((b) => [b.dataset.mode, b.querySelector('.action-count')]));
     this.modeBtns = new Map([...this.el.querySelectorAll('.weapon-btn')].map((b) => [b.dataset.mode, b]));
     // pointerdown 就觸發（手機上比 click 反應快），並擋下事件不讓斬擊／搖桿收到
@@ -60,6 +64,7 @@ export class ActionButtons {
       });
     press(this.rageBtn, onRage);
     press(this.ringBtn, onRing);
+    if (onShip) press(this.shipBtn, onShip);
     for (const [id, btn] of this.modeBtns) press(btn, () => onMode(id));
     this._cache = {};
   }
@@ -94,6 +99,11 @@ export class ActionButtons {
     this._set('rings', s.rings ?? 0, (v) => {
       this.ringBtn.hidden = v <= 0;
       this.ringCount.textContent = `×${v}`;
+    });
+    // 飛天船：飛行中顯示「降落」按鈕（降落中變暗）
+    this._set('ship', s.ship ?? null, (v) => {
+      this.shipBtn.hidden = !v;
+      this.shipBtn.classList.toggle('busy', v === 'landing');
     });
     this._set('ringBusy', !!s.ringBusy, (v) => this.ringBtn.classList.toggle('busy', v));
     this._set('ringAiming', !!s.ringAiming, (v) => {

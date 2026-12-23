@@ -18,7 +18,7 @@
   - `src/ui/`：HUD、FPS、提示、刀光疊層
   - `src/utils/`：與遊戲無關的小工具（螢幕空間幾何、角度插值等）
 - **數值集中**：移動速度、斬擊半徑、經驗曲線、怪物血量等一律放在 `src/config.js`，程式碼中不要寫魔術數字。
-- **美術**：CC0 低多邊形素材。建築用 Quaternius Medieval Village MegaKit、怪物用 Quaternius Ultimate Monsters、主角與同伴用 KayKit Adventurers（Kay Lousberg，CC0）、商隊與皇家的馬車、公主由使用者以 Prisma Render 製作。外部模型載入失敗時一律退回內建的基本幾何體版本。
+- **美術**：CC0 低多邊形素材。建築用 Quaternius Medieval Village MegaKit、怪物用 Quaternius Ultimate Monsters、主角與同伴用 KayKit Adventurers（Kay Lousberg，CC0）、商隊與皇家的馬車、公主、Q 版主角與同伴、飛天船由使用者以 Prisma Render 製作。外部模型載入失敗時一律退回內建的基本幾何體版本。
 - **以中高階手機為準**（不考慮低階手機；畫質數值不再分桌機／觸控）：
   - 限制 draw call（共用材質與幾何體、能合併就合併）
   - 陰影只開在必要處（只有主要角色投影、地面接收），陰影貼圖 2048、範圍 `render.shadowArea` 20m
@@ -101,7 +101,8 @@ npm run build    # 產出 dist/
 - 存檔：`systems/SaveSystem.js`，進度與設定分兩個 localStorage key（「重新開始」只清進度）。所有讀寫包 try/catch；讀取時驗證欄位，格式或 `config.save.version` 不符就當作沒有存檔。改存檔格式時遞增 version。
 - 自動存檔：每 `config.save.autosaveInterval` 秒、升級、擊敗 Boss、暫停、切到背景（visibilitychange）、關閉頁面（pagehide）。地圖與建築狀態不存（重新載入會恢復原狀）。
 - 測試存檔時注意：頁面在 reload／pagehide 時會把目前進度寫回去，直接改 localStorage 再 reload 會被蓋掉；要測讀檔邏輯就直接呼叫 `loadProgress()`。
-- 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。最下面的小符號（`config.cheats.symbol`）點了出現輸入框，送出時 `Game.applyCheat(code)`（不分大小寫、忽略空白，`config.cheats.codes`：showmethemoney 金幣 +10000、iamtheringking 蒼石墜落戒指 +1、myprecious 蒼石墜落戒指 +10、allbankinmyhome 金幣 +1000000、wrapping1～4 用 `portals.warpTo(n)` 傳送到 1～3 區域魔王巢穴（`spawner.lairs` 的順序）／4 中央大魔王戰場，落點同傳送門（開戰範圍外、從玩家這一側））；輸入框的按鍵 stopPropagation，不會觸發遊戲快捷鍵（Esc 除外）。
+- 暫停（`ui/PauseMenu.js`）：停掉 GameLoop；選單蓋住整個畫面，攔下指標事件，暫停時不會誤觸斬擊。最下面的小符號（`config.cheats.symbol`）點了出現輸入框，送出時 `Game.applyCheat(code)`（不分大小寫、忽略空白，`config.cheats.codes`：showmethemoney 金幣 +10000、iamtheringking 蒼石墜落戒指 +1、myprecious 蒼石墜落戒指 +10、allbankinmyhome 金幣 +1000000、wrapping1～4 用 `portals.warpTo(n)` 傳送到 1～3 區域魔王巢穴（`spawner.lairs` 的順序）／4 中央大魔王戰場，落點同傳送門（開戰範圍外、從玩家這一側）、crazyboat 飛天船（`Game.toggleAirship()`，再輸入一次＝降落））；輸入框的按鍵 stopPropagation，不會觸發遊戲快捷鍵（Esc 除外）。
+- 飛天船（秘技 crazyboat）：`entities/Airship.js`，數值 `config.airship`。模型是使用者以 Prisma Render 做的中世紀帆船 `public/assets/props/medieval-ship.glb`（原始 JSON `assets-src/prisma-render/medieval-ship.json`，約 4150 個三角形，`loadVehicleAsset` 合併成 1 個 draw call；載入失敗用內建方塊船）。玩家站在船尾樓上的 `stand`（原檔座標），整艘船跟著玩家：XZ 仍是 `player.position`，`Airship.fixedUpdate`（在 `player.fixedUpdate` 之前）算船底高度（`groundSamples` 沿船頭方向取最高地面＋`lift`；起飛 `rising` 從 0 升到 `altitude`、`landing` 降回 0）並設 `player.flightY`（腳底高度，取代 heightAt）；`player.riding` 時移動 × `speedFactor`、動作一律待機、Game 跳過建築／樹石／河／牆的碰撞與商店／公會門口觸發、`EncounterDirector.hurtPlayer` 直接忽略（地面怪物打不到）；魔法與弓箭照常（從船上的玩家位置發射，判定多半只看 XZ）。`render` 依插值後的 `player.object` 擺船（hull 的原點在站立點：上下浮動 `bob`、前後搖 `pitch`、轉彎側傾 `bankPerTurn`），鏡頭拉遠 `cameraZoom`（`CameraFollow.zoom`）。擋在玩家前面的帆與桅杆用 shader 網點透明（`seeThrough`：比玩家近鏡頭、在玩家胸口周圍 `radius` 公尺內的片段依距離 discard，`updateSeeThrough` 在鏡頭更新後設 uniform）。降落按鈕在 `.special-row`（`.action-btn.ship`，飛行中才出現）。降落完成 `_landFromAirship`：在河裡就一圈圈往外找岸上（`landSearch`），再用建築／樹石的 resolveCircle 推出去。玩家倒下時 `stopNow`。王國之心：飛到公主 `boardRange` 內（`q.met` 之後）公主上船（`princess.boarded`，站在 `princessSeat`，`airship.localToWorld` 每步擺放；`hurtCaravan` 忽略、不走腳印），飛到光柱 `goalRadius` 內就成功；降落或倒下時 `quests.onAirshipLanded()` 讓公主站到玩家旁邊 `disembarkOffset`。不存檔。
 - 砍樹：CombatSystem 只在有斬擊的幀，取玩家周圍 `config.trees.cutRange` 內的樹做投影判定。被砍的樹由 `ChunkManager.removeTree` 移出實例清單與碰撞，id 記在 `cutTrees`（區塊重新載入不會長回來，但不存檔）。倒下動畫是 `entities/TreePiece.js` 的鉸鏈旋轉，不經過 Rapier。
 - 切片材質的切口顏色是各材質自己的 uniform（`userData.capColor`）：怪物是血紅、樹是木頭色。
 - 模型建築（Quaternius Medieval Village MegaKit，CC0 免費版）：`scripts/prepare-village-assets.mjs <MegaKit glTF 資料夾>` 挑出用到的零件、移除貼圖參照、底色貼圖縮成 512px JPG，輸出到 `public/assets/village/`（已 commit）。新增零件時改腳本的 PIECES 與 `config.villageModels.pieces` 後重跑。

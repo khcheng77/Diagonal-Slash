@@ -19,6 +19,8 @@ export class CameraFollow {
     this._lookAt = new THREE.Vector3();
     this._base = new THREE.Vector3(); // 不含震動的鏡頭位置
     this.trauma = 0; // 0..1，畫面震動量
+    this.zoom = 1; // 鏡頭距離倍率（目標；飛天船上拉遠）
+    this._zoom = 1;
     this.yaw = 0; // 目標角度（弧度）
     this.viewYaw = 0; // 目前畫面使用的角度
 
@@ -39,7 +41,7 @@ export class CameraFollow {
   }
 
   _applyYaw() {
-    this.offset.copy(this.baseOffset).applyAxisAngle(UP, this.viewYaw);
+    this.offset.copy(this.baseOffset).multiplyScalar(this._zoom).applyAxisAngle(UP, this.viewYaw);
     this.forward.set(-this.offset.x, -this.offset.z).normalize();
     this.right.set(-this.forward.y, this.forward.x);
   }
@@ -66,6 +68,11 @@ export class CameraFollow {
       this._applyYaw();
       // 繞玩家轉：保持和目標的距離，直接放到新的方位
       this._base.copy(target).add(this.offset);
+    }
+    if (this._zoom !== this.zoom) {
+      const kz = 1 - Math.exp(-config.camera.zoomSharpness * frameDt);
+      this._zoom = Math.abs(this.zoom - this._zoom) < 1e-3 ? this.zoom : this._zoom + (this.zoom - this._zoom) * kz;
+      this._applyYaw();
     }
     this._desired.copy(target).add(this.offset);
     const k = 1 - Math.exp(-config.camera.followSharpness * frameDt);
