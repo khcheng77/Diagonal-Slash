@@ -9,7 +9,7 @@ const _p = new THREE.Vector3();
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 
 /**
- * 護送任務的商隊：一輛馬車（貨車模型或方塊貨車＋方塊馬，合併成一個有頂點色的 mesh）與走在旁邊的商人。
+ * 護送任務的商隊：一輛馬車（馬車模型，或方塊貨車＋方塊馬，合併成一個有頂點色的 mesh）與走在旁邊的商人。
  * - 沿著 QuestSystem 給的路線（折線）前進；位置由 QuestSystem 推進（distance），這裡只負責外觀與插值
  * - 對怪物來說它是一個攻擊目標：position（馬車中心）、bodyRadius、alive、isCaravan
  * - 玩家與同伴的攻擊不會打到它（它不在怪物清單裡）
@@ -121,7 +121,7 @@ export class Caravan {
 }
 
 /**
- * 馬車＋馬合併成一個頂點色幾何體。有貨車模型就用模型（馬往前挪 horseOffsetZ，站在模型的車轅之間），
+ * 馬車＋馬合併成一個頂點色幾何體。有馬車模型就用模型（模型沒有馬時接方塊馬，往前挪 horseOffsetZ 站在車轅之間），
  * 否則用方塊拼出的貨車。
  */
 function buildWagon(colors, model = null) {
@@ -132,6 +132,7 @@ function buildWagon(colors, model = null) {
     parts.push(paint(g.translate(x, y, z), color));
   };
   if (model) {
+    if (config.quests.escort.wagonModel.includesHorse) return model;
     parts.push(model);
     const before = parts.length;
     addHorse(box, colors);
