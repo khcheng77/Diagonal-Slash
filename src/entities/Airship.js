@@ -39,12 +39,14 @@ export class Airship {
     this.hull.position.copy(this.stand);
     this._addSeeThrough(this.material);
     this.hull.traverse((o) => o.isMesh && o.material !== this.material && this._addSeeThrough(o.material));
+    this._buildShield();
     scene.add(this.object);
 
     this.state = 'off';
     this.y = 0; // 船底（模型原點）的世界高度
     this.prevY = 0;
     this.lift = 0; // 船底離地面的高度（起飛、降落時變化）
+    this.altitude = c.altitude; // 飛行高度（setCeiling 依最高的建築抬高）
     this.time = 0;
     this.bank = 0;
     this._prevYaw = 0;
@@ -91,6 +93,99 @@ void main() {
     box(2.6, s.y - 2.2, 2.4, 0, (s.y + 2.2) / 2, s.z - 1.0);
     box(0.25, 7, 0.25, 0, 5.5, 0.5);
     box(4, 3.2, 0.1, 0, 6.5, 0.7, config.airship.fallbackSail);
+  }
+
+  /** 魔法護盾：橢球、加法混色、邊緣發光（fresnel）＋被打中的漣漪；1 個 draw call */
+  _buildShield() {
+    const c = config.airship.shield;
+    const s = this.scale;
+    const hits = [];
+    for (let i = 0; i < c.maxHits; i++) hits.push(new THREE.Vector4(0, 0, 0, -1)); // xyz＝區域座標的命中點，w＝經過秒數（< 0 沒有）
+    this.shieldUniforms = {
+      uColor: { value: new THREE.Color(c.color) },
+      uTime: { value: 0 },
+      uFade: { value: 0 },
+      uHits: { value: hits },
+      uRadii: { value: new THREE.Vector3(c.radii[0] * s, c.radii[1] * s, c.radii[2] * s) },
+    };
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.shieldUniforms,
+      defines: { MAX_HITS: c.maxHits },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        uniform vec3 uRadii; varying vec3 vNormalV; varying vec3 vViewDir; varying vec3 vLocal;
+        void main() {
+          vLocal = position * uRadii; // 船的區域座標（相對護盾中心，公尺）
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalV = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor; uniform float uTime; uniform float uFade; uniform vec4 uHits[MAX_HITS];
+        varying vec3 vNormalV; varying vec3 vViewDir; varying vec3 vLocal;
+        void main() {
+          float rim = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewDir))), ${c.rimPower.toFixed(2)});
+          float bands = 0.75 + 0.25 * sin(vLocal.y * 3.0 - uTime * 2.5);
+          float a = (${c.baseAlpha.toFixed(3)} + rim * ${c.rimAlpha.toFixed(3)} * bands) * (0.85 + 0.15 * sin(uTime * ${(c.pulseSpeed * Math.PI * 2).toFixed(3)}));
+          for (int i = 0; i < MAX_HITS; i++) {
+            vec4 h = uHits[i];
+            if (h.w < 0.0) continue;
+            float k = h.w / ${c.hitLife.toFixed(3)};
+            float d = distance(vLocal, h.xyz);
+            float ring = 1.0 - smoothstep(0.0, 0.45, abs(d - k * ${c.hitRadius.toFixed(2)}));
+            float core = 1.0 - smoothstep(0.0, 0.9, d);
+            a += (ring + core * 0.6) * (1.0 - k) * ${c.hitAlpha.toFixed(2)};
+          }
+          gl_FragColor = vec4(uColor * a * uFade, 1.0);
+        }`,
+    });
+    const geo = new THREE.SphereGeometry(1, 32, 20);
+    this.shield = new THREE.Mesh(geo, mat);
+    this.shield.name = 'airshipShield';
+    this.shield.renderOrder = 5;
+    this.shield.frustumCulled = false;
+    // 掛在船身上：原點在站立點，所以中心要減掉 stand
+    this.shield.position.set(c.center[0] * s - this.stand.x, c.center[1] * s - this.stand.y, c.center[2] * s - this.stand.z);
+    this.shield.scale.set(c.radii[0] * s, c.radii[1] * s, c.radii[2] * s);
+    this.hull.add(this.shield);
+    this._hitSlot = 0;
+  }
+
+  /**
+   * 敵人的箭碰到護盾就擋下（邏輯步、用玩家的位置與朝向換算到船的區域座標）
+   * @returns {boolean} 擋下了
+   */
+  shieldBlocks(pos, player) {
+    if (!this.active) return false;
+    const c = config.airship.shield;
+    const s = this.scale;
+    // 世界 → 船的區域座標（原點在站立點，乘過縮放）
+    const dx = pos.x - player.position.x;
+    const dz = pos.z - player.position.z;
+    const sin = Math.sin(player.yaw);
+    const cos = Math.cos(player.yaw);
+    const lx = dx * cos - dz * sin;
+    const lz = dx * sin + dz * cos;
+    const ly = pos.y - player.position.y;
+    const ex = (lx - (c.center[0] * s - this.stand.x)) / (c.radii[0] * s);
+    const ey = (ly - (c.center[1] * s - this.stand.y)) / (c.radii[1] * s);
+    const ez = (lz - (c.center[2] * s - this.stand.z)) / (c.radii[2] * s);
+    if (ex * ex + ey * ey + ez * ez > 1) return false;
+    // 漣漪：記在護盾表面上最靠近的點（區域座標，相對護盾中心，未除以半徑）
+    const len = Math.hypot(ex, ey, ez) || 1;
+    const h = this.shieldUniforms.uHits.value[this._hitSlot];
+    h.set((ex / len) * c.radii[0] * s, (ey / len) * c.radii[1] * s, (ez / len) * c.radii[2] * s, 0);
+    this._hitSlot = (this._hitSlot + 1) % c.maxHits;
+    return true;
+  }
+
+  /** 地圖上最高的建築有多高（離地）：船底要比它高 clearance */
+  setCeiling(top) {
+    const c = config.airship;
+    this.altitude = Math.max(c.altitude, top + c.clearance);
   }
 
   get active() {
@@ -150,8 +245,8 @@ void main() {
     this.time += dt;
     this.prevY = this.y;
     if (this.state === 'rising') {
-      this.lift = Math.min(c.altitude, this.lift + c.climbSpeed * dt);
-      if (this.lift >= c.altitude) this.state = 'flying';
+      this.lift = Math.min(this.altitude, this.lift + c.climbSpeed * dt);
+      if (this.lift >= this.altitude) this.state = 'flying';
     } else if (this.state === 'landing') {
       this.lift = Math.max(0, this.lift - c.climbSpeed * dt);
     }
@@ -195,7 +290,7 @@ void main() {
     this._prevYaw = yaw;
     const targetBank = THREE.MathUtils.clamp(-turn * c.bankPerTurn, -c.maxBank, c.maxBank);
     this.bank += (targetBank - this.bank) * Math.min(1, frameDt * c.bankSharpness);
-    const flying = Math.min(1, this.lift / c.altitude);
+    const flying = Math.min(1, this.lift / this.altitude);
     const bob = Math.sin(this.time * c.bobSpeed * Math.PI * 2) * c.bob * flying;
     this.object.rotation.set(0, yaw, 0);
     // 原點＝玩家腳底往回推站立點（玩家在船上的位置固定）
@@ -204,6 +299,28 @@ void main() {
     this.hull.position.set(this.stand.x, this.stand.y + bob, this.stand.z);
     this.hull.rotation.set(Math.sin(this.time * c.bobSpeed * Math.PI * 1.3) * c.pitch * flying, 0, this.bank * flying);
     player.object.position.y += bob; // 玩家跟著船上下
+    // 護盾：起飛時淡入、降落時淡出；漣漪計時
+    const sc = config.airship.shield;
+    this.shieldUniforms.uTime.value = this.time;
+    this.shieldUniforms.uFade.value = flying;
+    for (const h of this.shieldUniforms.uHits.value) if (h.w >= 0) h.w = h.w + frameDt > sc.hitLife ? -1 : h.w + frameDt;
+  }
+
+  /**
+   * 船上某個位置（原檔座標）在這一幀畫面上的世界座標（含浮動、側傾）；render 之後呼叫
+   * @param {number[]} local
+   */
+  seatWorld(local, out) {
+    const s = this.scale;
+    this.object.updateMatrixWorld(true);
+    return this.hull.localToWorld(out.set(local[0] * s - this.stand.x, local[1] * s - this.stand.y, local[2] * s - this.stand.z));
+  }
+
+  /** 乘客（同伴、公主）貼到這一幀的船上；render 之後呼叫 */
+  placeRider(object, local) {
+    if (!this.active) return;
+    this.seatWorld(local, object.position);
+    object.rotation.y = this.object.rotation.y;
   }
 
   /** 透視圈的中心：玩家胸口（鏡頭座標）；在鏡頭更新之後呼叫 */

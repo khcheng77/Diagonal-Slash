@@ -68,6 +68,11 @@ export class Projectiles {
         it.alive = false;
         continue;
       }
+      // 飛天船的魔法護盾（shield 由 Game 注入）
+      if (this.shield?.(it.pos)) {
+        it.alive = false;
+        continue;
+      }
       for (const target of targets) {
         const dx = it.pos.x - target.position.x;
         const dz = it.pos.z - target.position.z;

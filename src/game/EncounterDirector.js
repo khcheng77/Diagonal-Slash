@@ -66,7 +66,7 @@ export class EncounterDirector {
         case 'slam': {
           const b = config.boss;
           // 重踏打中範圍內的玩家與所有同伴
-          for (const t of [g.player, ...g.companions.alive, ...g.quests.targets]) {
+          for (const t of [g.player, ...g.companions.grounded, ...g.quests.targets]) {
             const d = Math.hypot(t.position.x - event.x, t.position.z - event.z);
             if (d <= event.radius) this.hurt(t, event.damage, event.x, event.z, b.slamKnockback);
           }

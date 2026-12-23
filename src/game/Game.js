@@ -257,6 +257,13 @@ export class Game {
     this.fireworks = new Fireworks(this); // 王國之心完成時的滿天煙火
     this.stoneFall = new StoneFall(this); // 蒼石墜落（戒指，王國之心的獎勵）
     this.airship = new Airship(this.scene, assets.airship ?? null); // 飛天船（秘技 crazyboat）
+    this.companions.ship = this.airship; // 玩家搭船時同伴也上船
+    this.projectiles.shield = (pos) => {
+      if (!this.airship.shieldBlocks(pos, this.player)) return false;
+      this.vfx.burst('shieldHit', pos);
+      this.sfx.play('shield');
+      return true;
+    };
     this.questMenu = new QuestMenu({
       onAccept: (id) => this.acceptQuest(id),
       onAbandon: () => this.abandonQuest(),
@@ -625,6 +632,17 @@ export class Game {
     return text;
   }
 
+  /** 地圖上最高的建築離地多高（飛天船的飛行高度要高過它） */
+  _tallestBuilding() {
+    let top = config.walls.stone?.towerHeight ?? 0;
+    for (const g of this.buildings.groups ?? []) {
+      const b = g.bounds;
+      if (!b || b.isEmpty()) continue;
+      top = Math.max(top, b.max.y - heightAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2));
+    }
+    return top;
+  }
+
   /** 飛天船：起飛或降落（秘技 crazyboat、降落按鈕）；回傳說明文字，不能用時回傳 null */
   toggleAirship() {
     const a = config.airship;
@@ -633,10 +651,11 @@ export class Game {
       this.airship.land();
       return `${a.name}降落`;
     }
+    if (!this.airship.active) this.airship.setCeiling(this._tallestBuilding());
     this.airship.start(this.player);
     this.sfx.play('portal');
     this.vfx.burst('portalOpen', this.player.position, 1.4);
-    this.banner.show(`${a.icon} ${a.name}起飛！`, ['照樣可以用魔法與弓箭', '地面的怪物打不到你', '按「降落」或再輸入一次秘技回到地面']);
+    this.banner.show(`${a.icon} ${a.name}起飛！`, ['照樣可以用魔法與弓箭', '同伴一起上船，魔法護盾擋下弓箭', '按「降落」或再輸入一次秘技回到地面']);
     return `${a.icon} ${a.name}！（繼續遊戲後起飛）`;
   }
 
@@ -850,7 +869,7 @@ export class Game {
     }
     this.cameraFollow.zoom = this.player.riding ? config.airship.cameraZoom : 1;
 
-    const events = this.spawner.fixedUpdate(dt, this.player, [...this.companions.alive, ...this.quests.targets]);
+    const events = this.spawner.fixedUpdate(dt, this.player, [...this.companions.grounded, ...this.quests.targets]);
     for (const m of this.spawner.monsters) {
       this.buildings.resolveCircle(m.position, config.monster.radius * m.size);
       this.chunks.resolveCircle(m.position, config.monster.radius * m.size);
@@ -858,7 +877,7 @@ export class Game {
       this.walls.resolve(m.position, m.prevPosition, config.monster.radius * m.size, 'monster'); // 怪物只能從缺口進出
     }
     this.director.handleEvents(events);
-    this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.alive, ...this.quests.targets], (target, damage, from) =>
+    this.projectiles.fixedUpdate(dt, [this.player, ...this.companions.grounded, ...this.quests.targets], (target, damage, from) =>
       this.director.hurt(target, damage, from.x, from.z),
     );
     this.director.fixedUpdate(dt);
@@ -1185,7 +1204,7 @@ export class Game {
     this.chapels.render(this.hitStop.remaining > 0 ? 0 : frameDt, this.camera);
     this.guild.render(frameDt);
     this.waterways.update(frameDt);
-    this.walls.update(frameDt, [this.player, ...this.companions.alive]); // 開關城門
+    this.walls.update(frameDt, [this.player, ...this.companions.grounded]); // 開關城門
     this._focus.copy(this.player.object.position);
     this.chunks.update(this._focus.x, this._focus.z);
     this.levelUpFx.update(frameDt, this._focus);

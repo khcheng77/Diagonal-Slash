@@ -230,6 +230,12 @@ const SOUNDS = {
     s.tone(t, { type: 'sawtooth', f0: 1400, f1: 120, dur: 0.22, gain: 0.08, filter: { type: 'lowpass', f0: 3000 } });
     s.tone(t + 0.05, { type: 'square', f0: 90, f1: 50, dur: 0.15, gain: 0.12 });
   },
+  // 飛天船護盾擋下箭：清脆的玻璃聲＋短促的嗡鳴
+  shield: (s, t) => {
+    s.tone(t, { type: 'sine', f0: 1900, f1: 1500, dur: 0.25, gain: 0.07 });
+    s.tone(t, { type: 'triangle', f0: 640, f1: 420, dur: 0.18, gain: 0.06 });
+    s.hiss(t, { type: 'bandpass', f0: 4200, q: 4, dur: 0.08, gain: 0.08 });
+  },
   // 傳送：往上掃的嗡鳴＋閃爍的高音
   portal: (s, t) => {
     s.tone(t, { type: 'sine', f0: 180, f1: 900, dur: 0.5, gain: 0.14 });

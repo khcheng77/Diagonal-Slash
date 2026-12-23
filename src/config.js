@@ -1311,6 +1311,7 @@ export const config = {
     arrowTrail: { life: 0.16, width: 0.16, color: '#fff1c2', endColor: '#ffb648', intensity: 1.1 },
     // 箭發射時的閃光、命中時的火花
     arrowLaunch: { life: 0.15, flashSize: 0.9, flashColor: '#ffe7a8', intensity: 0.9 },
+    shieldHit: { life: 0.3, flashSize: 1.4, flashColor: '#c8f0ff', sparks: 10, sparkSize: 1.0, sparkColor: '#7fd8ff', intensity: 1.2, embers: 6, emberSpeed: 4, emberLife: 0.35, emberSize: 0.08, emberColor: '#a8e6ff' },
     arrowHit: {
       life: 0.28,
       flashSize: 0.8,
@@ -1746,9 +1747,12 @@ export const config = {
     // 原檔座標（公尺，乘 scale 前）
     stand: [-0.45, 3.57, -3.5], // 玩家站的地方：船尾樓頂、後桅後面偏左舷
     princessSeat: [0.5, 3.57, -3.5], // 公主站在玩家右邊（主甲板會被船尾樓擋住）
-    altitude: 9, // 船底離地面幾公尺
+    // 同伴站在主甲板（依 slot：大劍戰士、盜賊、巫師、神官、勇者），避開主桅（z 0.25）
+    companionSeats: [[-0.75, 2.18, -1.1], [0.75, 2.18, -1.1], [-0.8, 2.18, 1.1], [0.8, 2.18, 1.1], [0, 2.18, 2.4]],
+    altitude: 9, // 船底離地面至少幾公尺
+    clearance: 2.5, // 起飛時依地圖上最高的建築抬高：船底比它高這麼多（不會穿過房子）
     groundSamples: [-4, 0, 4, 9], // 沿船頭方向取這些距離的地面，取最高的（翻山時提早爬升）
-    climbSpeed: 5, // 起飛／降落的速度（公尺／秒）
+    climbSpeed: 8, // 起飛／降落的速度（公尺／秒）
     riseSharpness: 4, // 地面變高時跟上的速度
     sinkSharpness: 1.2, // 地面變低時慢慢下降
     speedFactor: 1.8, // 移動速度倍率
@@ -1758,9 +1762,23 @@ export const config = {
     bankPerTurn: 0.12, // 轉彎側傾：每（弧度／秒）的轉速傾斜多少
     maxBank: 0.22,
     bankSharpness: 4,
-    cameraZoom: 1.7, // 鏡頭距離倍率
+    cameraZoom: 2.1, // 鏡頭距離倍率
     // 擋在玩家前面的帆與桅杆網點透明（以玩家胸口為中心，在玩家的深度量半徑）
     seeThrough: { height: 1.0, radius: 3.2, inner: 0.55, minAlpha: 0.18, depthMargin: 0.6 },
+    // 魔法護盾：包住整艘船的橢球（原檔座標的中心與半徑），擋下敵人的箭；被打中的地方泛起漣漪
+    shield: {
+      center: [0, 5.2, 0.6],
+      radii: [4.4, 6.8, 8.6],
+      color: '#7fd8ff',
+      rimPower: 2.6, // 邊緣發光的集中程度（越大越只有邊緣亮）
+      baseAlpha: 0.05, // 正面幾乎透明（不擋玩家）
+      rimAlpha: 0.42,
+      pulseSpeed: 0.6, // 整層微微呼吸
+      hitLife: 0.6, // 漣漪持續秒數
+      hitRadius: 2.6, // 漣漪擴散到多大（公尺）
+      hitAlpha: 0.9,
+      maxHits: 4, // 同時幾道漣漪（shader uniform 陣列大小）
+    },
     boardRange: 7, // 王國之心：飛到公主這麼近就上船
     disembarkOffset: 2.2, // 降落後公主站在玩家旁邊多遠
     landSearch: { step: 1.5, rings: 16 }, // 降落點在河裡或房子上：一圈圈往外找空地

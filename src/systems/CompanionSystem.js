@@ -63,6 +63,11 @@ export class CompanionSystem {
     return [...this.members.values()].filter((m) => m.alive);
   }
 
+  /** 站在地面上的同伴（搭飛天船的不算：怪物、箭、重踏打不到） */
+  get grounded() {
+    return this.alive.filter((m) => !m.boarded);
+  }
+
   isDowned(kind) {
     return !!this.members.get(kind)?.downed;
   }
@@ -147,9 +152,14 @@ export class CompanionSystem {
     return true;
   }
 
+  _seat(m) {
+    const seats = config.airship.companionSeats;
+    return seats[m.slot % seats.length];
+  }
+
   /** 受到傷害；回傳是否真的扣血 */
   hurt(m, damage, fromX, fromZ, extraKnockback = 0) {
-    if (!m || m.downed) return false;
+    if (!m || m.downed || m.boarded) return false;
     m.hp = Math.max(0, m.hp - damage);
     m.flashTimer = config.companions.hurtFlashTime;
     const dx = m.position.x - fromX;
@@ -247,6 +257,21 @@ export class CompanionSystem {
         continue;
       }
       m.beginStep(dt);
+      // 搭飛天船：站在甲板上的座位，不移動、不攻擊；船降落（玩家下船）後站到玩家身邊
+      if (this.ship && this.player.riding) {
+        m.boarded = true;
+        m.target = null;
+        m.velocity.set(0, 0, 0);
+        this.ship.localToWorld(this._seat(m), this.player, m.position);
+        m.yaw = this.player.yaw;
+        continue;
+      }
+      if (m.boarded) {
+        m.boarded = false;
+        this._placeNearPlayer(m);
+        m.prevPosition.copy(m.position);
+        continue;
+      }
       const toPlayer = Math.hypot(m.position.x - p.x, m.position.z - p.z);
       // 太遠，或被河隔開（河過不去，同伴不會自己找橋）：傳回玩家身邊
       m.waterCheck = (m.waterCheck ?? 0) - dt;
@@ -504,6 +529,7 @@ export class CompanionSystem {
     for (const m of this.members.values()) {
       if (!m.object.parent) continue;
       m.render(alpha);
+      if (m.boarded && !m.downed) this.ship?.placeRider(m.object, this._seat(m));
       m.animate(animDt);
     }
     const glow = config.vfx.fireGlow;

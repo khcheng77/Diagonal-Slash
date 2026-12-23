@@ -130,7 +130,7 @@ export class QuestSystem {
   /** 商隊（給怪物當目標用）；沒有護送任務時不在清單裡 */
   get targets() {
     const e = this._escortee();
-    return e?.alive ? [e] : [];
+    return e?.alive && !e.boarded ? [e] : []; // 搭上飛天船的公主不是地面怪物的目標
   }
 
   /** 護送中的對象：商隊或公主（沒有護送任務時是 null） */
@@ -911,6 +911,7 @@ export class QuestSystem {
     this.caravan.render(alpha, frameDt);
     this.carriage?.render(alpha, frameDt);
     this.princess.render(alpha, frameDt);
+    if (this.princess.boarded) this.game.airship.placeRider(this.princess.object, config.airship.princessSeat); // 跟著這一幀的船浮動
     if (this.beacon.visible) {
       this._beaconT = (this._beaconT ?? 0) + frameDt;
       this._beaconMat.opacity = 0.35 + Math.sin(this._beaconT * 3) * 0.12;
