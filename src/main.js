@@ -14,11 +14,18 @@ installMobileGuards(); // iOS Safari：擋掉點兩下／捏合放大、轉向�
 async function loadAssets() {
   const tryLoad = async (enabled, load, label) => {
     if (!enabled) return null;
-    try {
-      return await load();
-    } catch (err) {
-      console.warn(`${label}載入失敗，改用內建方塊模型：`, err);
-      return null;
+    const { retries, retryDelay } = config.assets;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await load();
+      } catch (err) {
+        if (attempt >= retries) {
+          console.warn(`${label}載入失敗，改用內建方塊模型：`, err);
+          return null;
+        }
+        console.warn(`${label}載入失敗，${(attempt + 1) * retryDelay} 秒後重試（${attempt + 1}/${retries}）：`, err);
+        await new Promise((r) => setTimeout(r, (attempt + 1) * retryDelay * 1000));
+      }
     }
   };
   const [village, monsters, characters, wagon, royalCarriage, princess, chibi] = await Promise.all([

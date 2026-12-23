@@ -56,13 +56,21 @@ export class BuildingSystem {
     return this.physics !== null;
   }
 
-  /** 依 config.village.layout 產生所有方塊，每棟一個固定群組 */
+  /** 依 VILLAGES 的配置（config.villageModels.villages，種類用 config.village.blockTypes 換成方塊樣板）產生所有方塊，每棟一個固定群組 */
   _buildVillage() {
     const v = config.village;
     const palette = { ...v.colors, window: WINDOW_COLOR };
     const shops = config.shop.locations.map((s) => ({ ...s, type: 'shed', indestructible: true }));
     const chapels = config.chapel.locations.map((c) => ({ ...c, rot: 0, type: 'tower', indestructible: true })); // 方塊版：以塔樓代替
-    for (const place of [...v.layout, ...shops, ...chapels]) {
+    const houses = config.villageModels.villages.flatMap((vil) =>
+      vil.layout.map((p) => ({
+        ...p,
+        type: v.blockTypes[p.type] ?? v.blockDefault,
+        rot: ((p.rot ?? 0) % 180 + 180) % 180, // 方塊樣板左右對稱，只分 0／90
+        indestructible: !!(p.indestructible || p.guild),
+      })),
+    );
+    for (const place of [...houses, ...shops, ...chapels]) {
       const template = buildingTemplates[place.type];
       if (!template) throw new Error(`未知的建築類型：${place.type}`);
       const group = this._newGroup(false);

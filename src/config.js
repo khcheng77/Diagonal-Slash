@@ -1591,14 +1591,9 @@ export const config = {
 
   village: {
     blockSize: 0.5, // 建築方塊邊長（公尺）
-    // 建築擺放：type 對應 game/buildingTemplates.js；rot 為 0 或 90（度）
-    layout: [
-      { type: 'cottage', x: -7, z: -16, rot: 0 },
-      { type: 'longhouse', x: 6, z: -18, rot: 0, indestructible: true }, // 冒險者公會
-      { type: 'tower', x: 0, z: -27, rot: 0 },
-      { type: 'shed', x: -12, z: -24, rot: 90 },
-      { type: 'cottage', x: 13, z: -8, rot: 90 },
-    ],
+    // 方塊版（村莊模型載入失敗時）照 VILLAGES 的配置蓋房子：模型的建築種類 → game/buildingTemplates.js 的方塊樣板
+    blockTypes: { cottage: 'cottage', townhouse: 'cottage', brickHouse: 'cottage', smallCottage: 'shed', longhouse: 'longhouse', guild: 'longhouse', shed: 'shed', tower: 'tower' },
+    blockDefault: 'cottage',
     colors: {
       stone: '#8f8b84',
       plaster: '#e4d5b0',
@@ -1738,6 +1733,12 @@ export const config = {
   },
 
   // Quaternius Medieval Village MegaKit 模型建築（載入失敗時改用 village 的方塊建築）
+  // 外部模型載入失敗時重試（手機網路不穩，單一檔案失敗就整批放棄改用方塊版太可惜）
+  assets: {
+    retries: 3, // 失敗後再試幾次
+    retryDelay: 1.5, // 第 n 次重試前等 n × 這麼多秒
+  },
+
   villageModels: {
     enabled: true,
     // 公用建築（公會、商店、教堂正殿）的屋頂：00GameDevs Roof module（game/propAssets.js createRoofModuleGeometry）
