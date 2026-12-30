@@ -44,7 +44,7 @@ export class CompanionSystem {
     Object.assign(this, { scene, player, spawner, combat, progression, dust, sfx, onDowned });
     /** 動畫模型（characterAssets）；沒有就用方塊模型 */
     this.models = models;
-    this.chibi = chibi; // Q 版角色幾何體（config.characterModels.chibi.roles 有列的職業）
+    this.chibi = chibi; // Q 版角色（有骨架的 entry 或幾何體；config.characterModels.chibi.roles 有列的職業）
     /** @type {Map<string, Companion>} */
     this.members = new Map();
     this.healTimer = 0;

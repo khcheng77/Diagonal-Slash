@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { patchWagonMaterial } from '../game/wagonAsset.js';
+import { AnimatedModel } from './AnimatedModel.js';
 
 /**
  * 沒有骨架的 Q 版角色（使用者以 Prisma Render 製作）：介面和 AnimatedModel 一樣（play／has／update／setLook／setOpacity／root／model），
@@ -113,6 +114,11 @@ export class RigidCharacter {
     }
     m.opacity = alpha;
   }
+}
+
+/** Q 版角色：有骨架的版本（loadChibiRigs 的 entry）用 AnimatedModel，沒有骨架的（幾何體）用 RigidCharacter */
+export function createChibi(asset) {
+  return asset.isBufferGeometry ? new RigidCharacter(asset) : new AnimatedModel(asset);
 }
 
 function smooth(x) {

@@ -3,7 +3,7 @@ import { config } from '../config.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { heightAt } from '../game/terrain.js';
 import { AnimatedModel } from './AnimatedModel.js';
-import { RigidCharacter } from './RigidCharacter.js';
+import { createChibi } from './RigidCharacter.js';
 import { characterModelOptions } from '../game/characterAssets.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -34,6 +34,8 @@ export class Player {
     /** @type {AnimatedModel|null} */
     this.anim = null;
     this.attackAnim = 0; // 揮劍動作剩餘時間
+    this.attacks = null; // 輪流播的攻擊動作（Q 版骨架）；沒有就用 characterModels.player.attack
+    this.attackIndex = -1;
     this.hitAnim = 0;
     this.dead = false; // 倒下中（畫面漸暗、等待在公會醒來）
     // 飛天船（entities/Airship.js）：riding 時腳底高度用 flightY（不貼地）、移動速度 × speedFactor、站著不動（播待機）
@@ -53,17 +55,22 @@ export class Player {
     this.object.add(this.anim.root);
   }
 
-  /** 換成 Q 版角色（沒有骨架，動作由 RigidCharacter 程式算；介面同 AnimatedModel） */
-  useRigid(geometry) {
-    this.anim = new RigidCharacter(geometry);
-    this.anim.mesh.castShadow = true; // 只有主角投影
+  /** 換成 Q 版角色（有骨架的 entry，或沒有骨架的幾何體） */
+  useChibi(asset) {
+    this.anim = createChibi(asset);
+    this.attacks = asset.attacks ?? null;
+    this.anim.model.traverse((o) => {
+      if (o.isMesh) o.castShadow = true; // 只有主角投影
+    });
     for (const child of [...this.object.children]) child.visible = false;
     this.object.add(this.anim.root);
   }
 
   /** 揮劍（玩家做出有效斬擊時） */
   playAttack() {
+    if (this.attacks && this.attackAnim > config.characterModels.attackAnimTime * config.characterModels.chibi.rig.chainAt) return; // 連發時先把這一招揮完
     this.attackAnim = config.characterModels.attackAnimTime;
+    this.attackIndex++;
   }
 
   /** 推進動畫（實際經過時間；命中停頓時為 0） */
@@ -75,7 +82,7 @@ export class Player {
     const speed = this.riding ? 0 : Math.hypot(this.velocity.x, this.velocity.z); // 站在飛天船上：待機
     if (this.dead) this.anim.play(c.clips.death, 1, true);
     else if (this.hitAnim > 0) this.anim.play(c.clips.hit);
-    else if (this.attackAnim > 0) this.anim.play(c.player.attack, 1.4);
+    else if (this.attackAnim > 0) this.anim.play(this.attacks?.[this.attackIndex % this.attacks.length] ?? c.player.attack, 1.4);
     else if (speed < 0.3) this.anim.play(c.clips.idle);
     else if (speed > c.runThreshold) this.anim.play(c.clips.run, speed / c.runReferenceSpeed);
     else this.anim.play(c.clips.walk, speed / c.walkReferenceSpeed);

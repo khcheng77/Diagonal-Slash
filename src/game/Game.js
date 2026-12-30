@@ -92,7 +92,7 @@ export class Game {
     const chibi = config.characterModels.chibi;
     const playerChibi = assets.chibi?.get(chibi.roles.player);
     const playerModel = assets.characters?.get(config.characterModels.player.file);
-    if (playerChibi) this.player.useRigid(playerChibi); // Q 版騎士
+    if (playerChibi) this.player.useChibi(playerChibi); // Q 版騎士
     else if (playerModel) this.player.useModel(playerModel);
     this.scene.add(this.player.object);
 

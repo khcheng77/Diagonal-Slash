@@ -4,7 +4,7 @@ import { heightAt } from '../game/terrain.js';
 import { dampFactor, shortestAngle } from '../utils/screenMath.js';
 import { createCompanionModel } from './companionModels.js';
 import { AnimatedModel } from './AnimatedModel.js';
-import { RigidCharacter } from './RigidCharacter.js';
+import { createChibi } from './RigidCharacter.js';
 import { characterModelOptions } from '../game/characterAssets.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -23,8 +23,8 @@ export class Companion {
   /**
    * @param {object|null} modelEntry 動畫模型（characterAssets）；沒有就用方塊模型
    */
-  /** @param {THREE.BufferGeometry|null} [chibiGeometry] Q 版角色（有的話優先用） */
-  constructor(kind, level, slot, modelEntry = null, chibiGeometry = null) {
+  /** @param {object|THREE.BufferGeometry|null} [chibi] Q 版角色（有的話優先用）：有骨架的 entry，或沒有骨架的幾何體 */
+  constructor(kind, level, slot, modelEntry = null, chibi = null) {
     this.kind = kind;
     this.def = config.companions.types[kind];
     this.level = level;
@@ -35,8 +35,11 @@ export class Companion {
     /** @type {AnimatedModel|null} */
     this.anim = null;
     this.attackAnim = 0;
-    if (chibiGeometry) {
-      this.anim = new RigidCharacter(chibiGeometry);
+    this.attacks = null; // 輪流播的攻擊動作（Q 版骨架）
+    this.attackIndex = -1;
+    if (chibi) {
+      this.anim = createChibi(chibi);
+      this.attacks = chibi.attacks ?? null;
       this.tint = new THREE.Color('#ffffff');
       for (const child of [...this.object.children]) child.visible = false;
       this.object.add(this.anim.root);
@@ -128,7 +131,9 @@ export class Companion {
   /** 攻擊（CompanionSystem 出手時呼叫）：方塊模型揮武器、動畫模型播攻擊動作 */
   triggerAttack() {
     this.swing = 0.3;
+    if (this.attacks && this.attackAnim > config.characterModels.attackAnimTime * config.characterModels.chibi.rig.chainAt) return; // 連發時先把這一招揮完
     this.attackAnim = config.characterModels.attackAnimTime;
+    this.attackIndex++;
   }
 
   /** 推進動畫（實際經過時間；命中停頓時為 0） */
@@ -139,7 +144,7 @@ export class Companion {
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     if (this.downed) this.anim.play(c.clips.death, 1, true);
     else if (this.flashTimer > 0) this.anim.play(c.clips.hit);
-    else if (this.attackAnim > 0) this.anim.play(role.attack, 1.3);
+    else if (this.attackAnim > 0) this.anim.play(this.attacks?.[this.attackIndex % this.attacks.length] ?? role.attack, 1.4);
     else {
       const speed = Math.hypot(this.velocity.x, this.velocity.z);
       if (speed < 0.3) this.anim.play(c.clips.idle);

@@ -1661,9 +1661,17 @@ export const config = {
     },
     clips: { idle: 'Idle', walk: 'Walk', run: 'Run', hit: 'Hit', death: 'Death' },
     // Q 版角色（使用者以 Prisma Render 製作；scripts/prepare-chibi-assets.mjs 整理成 public/assets/characters/chibi/）：
-    // roles 列出的角色改用它（entities/RigidCharacter.js，1 個 draw call、程式算的動作），沒列的（大劍戰士）照用 KayKit；載入失敗也退回 KayKit
+    // roles 列出的角色改用它，沒列的（大劍戰士）照用 KayKit；載入失敗也退回 KayKit
+    // rig.enabled：用 scripts/bake-chibi-rig.mjs 加了骨架與動作的版本（AnimatedModel 播放）；關掉或載入失敗時用沒有骨架的版本（RigidCharacter，程式算的動作）
     chibi: {
       enabled: true,
+      rig: {
+        enabled: true,
+        path: 'assets/characters/chibi-rigged/',
+        chainAt: 0.4, // 這一招剩下的時間低於此比例，才接下一招
+        // 每次出手輪流播的攻擊動作（輸出長度＝attackAnimTime × 播放速度 1.4）
+        attacks: { knight: ['Attack', 'Attack2', 'Attack3'], hero: ['Attack', 'Attack2', 'Attack3'], thief: ['Attack', 'Attack2', 'Attack3'], mage: ['Attack'], cleric: ['Attack'] },
+      },
       path: 'assets/characters/chibi/',
       scale: 1.1, // 原檔約 1.5 公尺高
       roles: { player: 'knight', hero: 'hero', rogue: 'thief', wizard: 'mage', priest: 'cleric' },
