@@ -103,6 +103,9 @@ export const config = {
   render: {
     maxPixelRatio: 2, // 手機效能：devicePixelRatio 上限
     antialias: true,
+    // 色調映射（試作，預設關閉；網址加 ?try=tone 用 neutral）：none｜neutral（保留鮮豔顏色、壓住過亮）｜aces（對比強、顏色偏灰）。
+    // 霧與天空不經過色調映射，遠處才會接得起來
+    toneMapping: { mode: 'none', exposure: 1.1 },
     fov: 55,
     near: 0.1,
     far: 400,
@@ -122,10 +125,10 @@ export const config = {
         waterBolts: 4, // 水魔法彈完整特效同時幾顆
         lightBolts: 6, // 光箭完整特效同時幾支
         healFx: 2, // 教堂回血特效同時幾人
+        riverFine: false, // 河水的細波紋
       },
     },
     // 樹木、石頭、建築離鏡頭太近時網點淡出（鏡頭到玩家約 13.5 公尺）
-        riverFine: false, // 河水的細波紋
     cameraFade: { near: 5, far: 9 },
   },
 
@@ -265,9 +268,6 @@ export const config = {
       opacity: 0.84,
       flowSpeed: 0.35, // 水紋流動速度（每秒）
       rippleScale: 10, // 水紋貼圖沿河重複間距（公尺）
-      // 河水過不去，只能走橋（waterways.resolveWater）
-      bedColor: '#6f6a4c',
-      bankColor: '#9c8e62',
       // 水面 shader（systems/riverMaterial.js）；關掉就用上面的捲動貼圖
       surface: {
         enabled: true,
@@ -285,6 +285,9 @@ export const config = {
         edgeOpacity: 0.55,
         centerOpacity: 0.9,
       },
+      // 河水過不去，只能走橋（waterways.resolveWater）
+      bedColor: '#6f6a4c',
+      bankColor: '#9c8e62',
     },
     road: {
       width: 3.6,
@@ -793,6 +796,8 @@ export const config = {
     fadeTime: 4, // 最後幾秒縮小淡出
     spinSpeed: 2.4, // 漩渦轉速（弧度／秒）
     motesPerSecond: 14, // 光環冒出的光點
+    // 門框：00GameDevs 星紋之門（systems/PortalGateFx.js）；關掉就用原本的光環。poolSize＝同時最多幾個（其餘用光環）
+    gate: { enabled: true, poolSize: 2, size: 1.3, color: '#b49cff', detail: 1, density: 0.5, speed: 1, lift: 0.4, closeTime: 0.8, coreScale: 1.05, coreLift: 0.45, signLift: 0.75 },
     color: '#7a5cff',
     coreColor: '#e6dcff',
   },
@@ -814,8 +819,6 @@ export const config = {
     leashRadius: 80, // 開戰後玩家離戰場超過此距離就脫戰（回去回血，大軍回到崗位）
     regenPerSecond: 0.05,
     activateDistance: 130, // 玩家離戰場多近才生成大魔王與大軍（遠方不更新、不繪製）
-    // 門框：00GameDevs 星紋之門（systems/PortalGateFx.js）；關掉就用原本的光環。poolSize＝同時最多幾個（其餘用光環）
-    gate: { enabled: true, poolSize: 2, size: 1.3, color: '#b49cff', detail: 1, density: 0.5, speed: 1, lift: 0.4, closeTime: 0.8, coreScale: 1.05, coreLift: 0.45, signLift: 0.75 },
     deactivateDistance: 160,
     // 護衛大軍：總共 total 隻，場上最多同時 maxActive 隻（被打倒就從後方補上，直到補完）——手機效能考量
     horde: {
@@ -1577,6 +1580,8 @@ export const config = {
     minDistance: 2, // 再近也只算這個距離（避免無限大）
     hitStop: 0.18,
     trauma: 0.9,
+    // 爆氣的斬痕（試作，預設關閉；網址加 ?try=rend 開啟；systems/RageRendFx.js）。sizePerRange：大小＝爆氣範圍 × 這個值
+    rend: { enabled: false, color: '#ffb04a', speed: 1.5, quantity: 18, detail: 1, spread: 2, sizePerRange: 0.2, lift: 1 },
     ringColor: '#ffb04a',
     ringSpeed: 30, // 衝擊波擴散速度（公尺／秒）；擴散到爆氣範圍為止
     // 震倒建築：範圍內每個目標受到的「震力」也是 power × refDistance ÷ 距離，超過門檻就倒（照樣收修繕費、之後自動修復）

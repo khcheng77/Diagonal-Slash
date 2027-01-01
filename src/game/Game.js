@@ -77,6 +77,8 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ antialias: r.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, r.maxPixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.toneMapping = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping }[r.toneMapping.mode];
+    this.renderer.toneMappingExposure = r.toneMapping.exposure;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.localClippingEnabled = true; // 切成兩半用
@@ -871,11 +873,15 @@ export class Game {
     this.healSigils.beginWarmup(this.player.position);
     this.chapels.healFx.beginWarmup(this.player.position, this.camera);
     this.abilities.flames.beginWarmup(this.player.position);
+    this.abilities.rend.beginWarmup(this.player.position);
+    this.portals.gates.beginWarmup(this.player.position);
     this.renderer.compile(this.scene, this.camera);
     telegraph.visible = false;
     this.healSigils.endWarmup();
     this.chapels.healFx.endWarmup();
     this.abilities.flames.endWarmup();
+    this.abilities.rend.endWarmup();
+    this.portals.gates.endWarmup();
     this.abilities.waterBolts.prewarm(this.renderer, this.camera, this.player.position); // 水魔法的水彈（各階段）
     this.abilities.rain.bolts.prewarm(this.renderer, this.camera, this.scene, this.player.position); // 光箭（飛行與爆開）
     this.companions.fireFx.prewarm(this.renderer, this.camera); // 巫師火球（飛行＋爆炸）

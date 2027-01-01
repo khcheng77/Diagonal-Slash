@@ -6,6 +6,7 @@ import { PlayerShots } from './PlayerShots.js';
 import { LightningEffects } from './LightningEffects.js';
 import { LightRain } from './LightRain.js';
 import { FlameSheetFx } from './FlameSheetFx.js';
+import { RageRendFx } from './RageRendFx.js';
 import { WaterBoltFx } from './WaterBoltFx.js';
 
 const _corner = new THREE.Vector3();
@@ -38,6 +39,7 @@ export class PlayerAbilities {
     this.shots = new PlayerShots(scene);
     this.lightning = new LightningEffects(scene, camera);
     this.flames = new FlameSheetFx(scene); // 火魔法：一整片扇形火海
+    this.rend = new RageRendFx(scene); // 爆氣的斬痕（試作）
     this.waterBolts = new WaterBoltFx(scene); // 水魔法射出的水彈（00GameDevs Flame Magic Bolt，改成水的顏色）
     /** @type {import('./ShotEffects.js').ShotEffects | null} 箭的特效（Game 注入） */
     this.vfx = null;
@@ -151,6 +153,7 @@ export class PlayerAbilities {
     this.sfx.play('roar');
     this._waveR = 0.5;
     this._waveMax = range;
+    this.rend.play(p, range);
     this.onBurst?.(hits);
     return true;
   }
@@ -731,6 +734,7 @@ export class PlayerAbilities {
       this.reachRing.scale.setScalar(this.progression.slashStats().reach);
       this.reachRing.material.opacity = this._ringAlpha;
     }
+    this.rend.update(frameDt);
     // 爆氣衝擊波往外擴散
     if (this._waveR >= 0) {
       const r = config.rage;
@@ -757,6 +761,7 @@ export class PlayerAbilities {
     this.rain.reset();
     this._fireHits.length = 0;
     this.flames.clear();
+    this.rend.clear();
     this.orbs.length = 0;
   }
 }
