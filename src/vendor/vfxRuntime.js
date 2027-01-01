@@ -51,7 +51,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 // Vendored into Diagonal Slash unchanged (src/vendor/fireball.js): used by systems/FireballFx.js for the party wizard.
 */
-// 00GameDevs VFX Library runtime/legacy.js @ 43f679e, unchanged. Shared by fireball / healingField / plasmaBolt / astralGate / dimensionalRend.
+// 00GameDevs VFX Library runtime/legacy.js @ 43f679e, unchanged. Shared by fireball / healingField / plasmaBolt / astralGate.
 import * as THREE from "three";
 var __vfxModule = (function(exports, three) {
 

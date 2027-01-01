@@ -8,11 +8,6 @@ import { loadWagonAsset, loadVehicleAsset } from './game/wagonAsset.js';
 import { loadChibiCharacters } from './game/chibiAssets.js';
 import { installMobileGuards } from './input/preventZoom.js';
 
-// 試作中的畫面效果：網址加 ?try=rend（爆氣斬痕）、?try=tone（色調映射），可以用逗號一起開
-const trying = (new URLSearchParams(location.search).get('try') ?? '').split(',');
-if (trying.includes('rend')) config.rage.rend.enabled = true;
-if (trying.includes('tone')) config.render.toneMapping.mode = 'neutral';
-
 installMobileGuards(); // iOS Safari：擋掉點兩下／捏合放大、轉向後重新排版
 
 /** 載入外部模型（失敗時改用內建方塊模型，遊戲照常進行） */
