@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
+import { PortalGateFx } from './PortalGateFx.js';
 
 const _p = new THREE.Vector3();
 
@@ -9,7 +10,7 @@ const _p = new THREE.Vector3();
  * - 通往「還活著、最近的另一個區域魔王」附近；其他兩個都被打倒、中央大魔王已解封時，通往大魔王的戰場
  * - 落點在目的地的開戰範圍外（aggroRadius + arriveMargin），不會一傳送過去就開戰
  * - 走進去就傳送（同伴一起過去），用過或時間到就消失
- * 外觀：面向鏡頭（鏡頭固定朝北）的旋轉光環＋漩渦光盤＋地上光圈＋目的地招牌。
+ * 外觀：面向鏡頭的星紋之門（PortalGateFx；關掉或池子用完時用旋轉光環）＋漩渦光盤＋地上光圈＋目的地招牌。
  */
 export class PortalSystem {
   constructor(game) {
@@ -20,6 +21,7 @@ export class PortalSystem {
     this.ringGeo = new THREE.TorusGeometry(c.radius, c.radius * 0.09, 8, 40);
     this.coreGeo = new THREE.CircleGeometry(c.radius * 0.92, 40);
     this.baseGeo = new THREE.RingGeometry(c.radius * 0.6, c.radius * 1.25, 40).rotateX(-Math.PI / 2);
+    this.gates = new PortalGateFx(game.scene);
     this.coreTex = swirlTexture(c.color, c.coreColor);
   }
 
@@ -51,7 +53,15 @@ export class PortalSystem {
     sign.position.y = c.height + c.radius + 0.9;
     group.add(ring, core, ground, sign);
     this.game.scene.add(group);
-    this.portals.push({ x, z, y, dest, life: c.life, age: 0, group, ring, core, mats, sign });
+    const gate = this.gates.open(x, y, z);
+    ring.visible = !gate;
+    if (gate) {
+      // 門框比較高：漩渦移到門中央、畫在門心之上；招牌往上讓開
+      core.position.y += c.gate.coreLift;
+      core.renderOrder = 10;
+      sign.position.y += c.gate.signLift;
+    }
+    this.portals.push({ gate, x, z, y, dest, life: c.life, age: 0, group, ring, core, mats, sign });
     this.game.vfx.burst('portalOpen', new THREE.Vector3(x, y + c.height, z));
     this.game.banner.show('傳送門出現了！', [`通往${dest.name}附近`, `${c.life} 秒後消失`]);
   }
@@ -149,6 +159,7 @@ export class PortalSystem {
 
   _close(i) {
     const pt = this.portals[i];
+    if (pt.gate && !pt.gateClosing) this.gates.close(pt.gate); // 門框自己收尾
     this.game.scene.remove(pt.group);
     for (const m of Object.values(pt.mats)) m.dispose();
     pt.sign.material.map.dispose();
@@ -159,15 +170,23 @@ export class PortalSystem {
   /** 旋轉、脈動；最後 fadeTime 秒縮小淡出 */
   render(frameDt) {
     const c = config.portal;
+    const { offset } = this.game.cameraFollow;
+    const yaw = Math.atan2(offset.x, offset.z); // 視角可以旋轉：光盤、光環面向鏡頭
+    this.gates.update(frameDt, offset);
     for (const pt of this.portals) {
       const open = Math.min(1, pt.age / c.openTime);
       const fade = Math.min(1, pt.life / c.fadeTime);
       const k = open * fade;
+      if (pt.gate && !pt.gateClosing && pt.life <= c.gate.closeTime) {
+        pt.gateClosing = true;
+        this.gates.close(pt.gate);
+      }
+      pt.ring.rotation.y = pt.core.rotation.y = yaw;
       pt.ring.rotation.z += frameDt * 1.2;
       pt.core.rotation.z -= frameDt * c.spinSpeed;
       const pulse = 1 + Math.sin(pt.age * 5) * 0.04;
       pt.ring.scale.setScalar(k * pulse);
-      pt.core.scale.setScalar(k * pulse);
+      pt.core.scale.setScalar(k * pulse * (pt.gate ? c.gate.coreScale : 1));
       pt.mats.ring.opacity = k;
       pt.mats.core.opacity = k;
       pt.mats.base.opacity = 0.6 * k;

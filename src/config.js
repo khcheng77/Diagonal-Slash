@@ -796,6 +796,8 @@ export const config = {
     leashRadius: 80, // 開戰後玩家離戰場超過此距離就脫戰（回去回血，大軍回到崗位）
     regenPerSecond: 0.05,
     activateDistance: 130, // 玩家離戰場多近才生成大魔王與大軍（遠方不更新、不繪製）
+    // 門框：00GameDevs 星紋之門（systems/PortalGateFx.js）；關掉就用原本的光環。poolSize＝同時最多幾個（其餘用光環）
+    gate: { enabled: true, poolSize: 2, size: 1.3, color: '#b49cff', detail: 1, density: 0.5, speed: 1, lift: 0.4, closeTime: 0.8, coreScale: 1.05, coreLift: 0.45, signLift: 0.75 },
     deactivateDistance: 160,
     // 護衛大軍：總共 total 隻，場上最多同時 maxActive 隻（被打倒就從後方補上，直到補完）——手機效能考量
     horde: {
