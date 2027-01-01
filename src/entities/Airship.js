@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addSeeThrough, updateSeeCenter } from '../utils/seeThrough.js';
 import { config } from '../config.js';
 import { heightAt } from '../game/terrain.js';
 import { shortestAngle } from '../utils/screenMath.js';
@@ -64,25 +65,7 @@ export class Airship {
   _addSeeThrough(material) {
     const st = this.def.seeThrough;
     this.seeUniforms ??= { uSeeCenter: { value: new THREE.Vector3(0, 0, -1e6) } };
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uSeeCenter = this.seeUniforms.uSeeCenter;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        'void main() {',
-        /* glsl */ `uniform vec3 uSeeCenter;
-void main() {
-  {
-    vec3 fp = -vViewPosition;
-    float pz = -uSeeCenter.z;
-    if (fp.z > uSeeCenter.z + ${st.depthMargin.toFixed(2)} && pz > 0.0) {
-      float d = length(fp.xy / max(-fp.z, 0.01) - uSeeCenter.xy / pz) * pz;
-      float keep = max(smoothstep(${(st.radius * st.inner).toFixed(2)}, ${st.radius.toFixed(2)}, d), ${st.minAlpha.toFixed(2)});
-      float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      if (keep < 1.0 && keep <= ign) discard;
-    }
-  }`,
-      );
-    };
-    material.customProgramCacheKey = () => 'airship-see-through';
+    addSeeThrough(material, this.seeUniforms.uSeeCenter, st, 'airship');
   }
 
   /** 內建的方塊船（模型載入失敗時）：船身、船尾樓、桅杆、帆 */
@@ -331,7 +314,6 @@ void main() {
   /** 透視圈的中心：玩家胸口（鏡頭座標）；在鏡頭更新之後呼叫 */
   updateSeeThrough(player, camera) {
     if (!this.active) return;
-    camera.updateMatrixWorld();
-    this.seeUniforms.uSeeCenter.value.copy(player.object.position).setY(player.object.position.y + this.def.seeThrough.height).applyMatrix4(camera.matrixWorldInverse);
+    updateSeeCenter(this.seeUniforms.uSeeCenter, player.object.position, this.def.seeThrough.height, camera);
   }
 }

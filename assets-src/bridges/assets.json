@@ -1,0 +1,62 @@
+[
+  {
+    "file": "01_royal_bridge.glb",
+    "name_zh": "皇家石拱橋・四塔門樓",
+    "size_m": {
+      "x": 25.5,
+      "y": 13.88,
+      "z": 8.47
+    },
+    "triangles": 10100,
+    "colours": 11,
+    "textures": 0
+  },
+  {
+    "file": "02_drawbridge.glb",
+    "name_zh": "城堡吊橋・鐵鍊與吊閘",
+    "size_m": {
+      "x": 17.4,
+      "y": 13.46,
+      "z": 8.9
+    },
+    "triangles": 6296,
+    "colours": 11,
+    "textures": 0
+  },
+  {
+    "file": "03_stone_arch_bridge.glb",
+    "name_zh": "石拱橋・雙拱石欄",
+    "size_m": {
+      "x": 21.0,
+      "y": 8.1,
+      "z": 6.75
+    },
+    "triangles": 4796,
+    "colours": 7,
+    "textures": 0
+  },
+  {
+    "file": "04_covered_bridge.glb",
+    "name_zh": "木造廊橋・斜頂桁架",
+    "size_m": {
+      "x": 19.2,
+      "y": 7.87,
+      "z": 6.12
+    },
+    "triangles": 2596,
+    "colours": 10,
+    "textures": 0
+  },
+  {
+    "file": "05_rope_bridge.glb",
+    "name_zh": "繩索吊橋・木板步道",
+    "size_m": {
+      "x": 18.67,
+      "y": 3.85,
+      "z": 3.3
+    },
+    "triangles": 2316,
+    "colours": 5,
+    "textures": 0
+  }
+]

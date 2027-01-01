@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { rivers, roads, bridges, bridgeDeckAt, deckHeight } from '../game/waterways.js';
 import { heightAt, terrainHeight } from '../game/terrain.js';
+import { addSeeThrough, updateSeeCenter } from '../utils/seeThrough.js';
+import { addCameraFade } from '../utils/cameraFade.js';
 import { createRiverMaterial } from './riverMaterial.js';
 
 const _v = new THREE.Vector3();
@@ -19,13 +21,14 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
  * 全地圖各一個合併 mesh（共 3 個 draw call）：
  * - 水面：沿河的帶狀網格，水面 shader 在 riverMaterial.js（river.surface.enabled 關掉就用舊的捲動貼圖）
  * - 道路：貼地的帶狀網格（中央較亮、兩側較暗），遇到橋就斷開
- * - 橋：木板橋面＋側樑＋欄杆＋水中的橋墩，由方塊合併
+ * - 橋：使用者提供的模型（每座 1 個 draw call）；載入失敗時是方塊木橋（合併成一個 mesh）
  */
 export class WaterwaySystem {
-  constructor(scene) {
+  /** @param {Map<string, THREE.BufferGeometry>|null} bridgeModels 橋的模型（config.waterways.bridge.models 的名稱 → 幾何體） */
+  constructor(scene, bridgeModels = null) {
     this.water = this._createWater();
     this.roads = this._createRoads();
-    this.bridges = this._createBridges();
+    this.bridges = bridgeModels ? this._createModelBridges(bridgeModels) : this._createBridges();
     for (const m of [this.water, this.roads, this.bridges]) if (m) scene.add(m);
   }
 
@@ -92,7 +95,7 @@ export class WaterwaySystem {
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
         // 橋上不畫路面（橋自己有橋面）
-        if (bridgeDeckAt(p.x, p.z, 0.6) !== null) {
+        if (bridgeDeckAt(p.x, p.z, -0.05) !== null) {
           prevBase = -1;
           continue;
         }
@@ -134,6 +137,41 @@ export class WaterwaySystem {
     mesh.receiveShadow = true;
     mesh.name = 'roads';
     return mesh;
+  }
+
+  /** 模型橋：橋頭對到路面高度，橋墩底部往下拉到河床 */
+  _createModelBridges(models) {
+    const bc = config.waterways.bridge;
+    this.seeCenter = { value: new THREE.Vector3(0, 0, -1e6) };
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    addSeeThrough(mat, this.seeCenter, bc.seeThrough, 'bridge');
+    addCameraFade(mat, 'bridge');
+    const group = new THREE.Group();
+    group.name = 'bridges';
+    for (const b of bridges) {
+      const { def } = b;
+      const geo = models.get(b.model).clone();
+      const base = b.end - def.deck[0][1] * def.scale; // 模型 y=0 的世界高度
+      const drop = Math.max(0, base - (b.bed - 0.3));
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        pos.setXYZ(i, pos.getX(i) * def.scale, y * def.scale - (y < def.legTop ? drop : 0), pos.getZ(i) * def.scale);
+      }
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(b.x, base, b.z);
+      mesh.rotation.y = Math.atan2(-b.uz, b.ux);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  }
+
+  /** 鏡頭更新後：橋的塔樓、屋頂擋到玩家時透明 */
+  updateSeeThrough(pos, camera) {
+    if (this.seeCenter) updateSeeCenter(this.seeCenter, pos, config.waterways.bridge.seeThrough.height, camera);
   }
 
   _createBridges() {

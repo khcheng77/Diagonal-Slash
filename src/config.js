@@ -298,10 +298,42 @@ export const config = {
       treeClearance: 2.5, // 道路兩側多寬不長樹
     },
     bridge: {
-      width: 4.4,
-      extra: 3.5, // 橋頭超出水面邊緣多少（公尺）
-      deckLift: 0.18, // 橋面高出橋頭地面
-      clearance: 1.0, // 橋中央至少高出水面多少（不夠就拱起來）
+      // 橋頭高度＝兩端 levelProbe 公尺外路面的平均（最多高出水面 maxAbove），兩端的路用 approach 公尺的緩坡接上去
+      levelProbe: 8,
+      maxAbove: 5.6,
+      minAbove: 2.6,
+      approach: 26, // 引道長度（公尺）
+      approachHalf: 4.2, // 引道平坦部分的半寬
+      approachFade: 9, // 引道兩側斜坡寬度（公尺）
+      underDeck: 0.18, // 橋頭下面的土比橋面低多少（不會從橋面穿出來）
+      straight: 6, // 橋頭外多少公尺的路和橋成一直線
+      straightFade: 24, // 再外面多少公尺慢慢轉回原本的彎
+      // 每條路用哪一座橋（models 的名稱；沒寫的用 default）
+      use: { '晨風村 → 河谷村': 'royal', '晨風村 → 松林村': 'stone', 松林村東小徑: 'covered', default: 'stone' },
+      // 橋的模型（使用者提供；長沿 x、底部 y=0）。數值都是原檔座標、乘 scale 前：
+      // half 半長、walk 可走半寬、gate [離中心多遠之後, 門口半寬]、outer 外側半寬（從側面擋住）、abutment 橋台長度、
+      // legTop：低於這個高度的頂點是橋墩底部，往下拉到河床；
+      // deck：[離中心的距離, 橋面高度]（由外往內，量自模型；角色站的高度）
+      models: {
+        royal: {
+          file: 'assets/props/bridges/01_royal_bridge.glb',
+          scale: 1.12, half: 12.75, walk: 2.45, gate: [10.3, 1.75], outer: 4.0, abutment: 2.6, legTop: 0.75,
+          deck: [[12.75, 4.73], [12.25, 4.75], [11.8, 5.3], [11.05, 5.43], [9.75, 5.5], [8.75, 5.66], [7.25, 5.88], [5.75, 6.06], [3.75, 6.2], [0, 6.38]],
+        },
+        stone: {
+          file: 'assets/props/bridges/03_stone_arch_bridge.glb',
+          scale: 1.2, half: 10.5, walk: 2.0, gate: null, outer: 2.6, abutment: 2.4, legTop: 0.75,
+          deck: [[10.5, 3.8], [10.2, 3.95], [9.6, 4.62], [8.8, 4.66], [7.5, 4.87], [6.5, 5.02], [5, 5.21], [3.5, 5.34], [1.5, 5.45], [0, 5.47]],
+        },
+        covered: {
+          file: 'assets/props/bridges/04_covered_bridge.glb',
+          scale: 1.25, half: 9.6, walk: 1.85, gate: [8.3, 1.6], outer: 2.6, abutment: 2.0, legTop: 0.75,
+          deck: [[9.6, 2.7], [0, 2.7]],
+        },
+      },
+      // 塔樓、屋頂擋在玩家前面時網點透明（utils/seeThrough.js）
+      seeThrough: { height: 1.0, radius: 3.4, inner: 0.6, minAlpha: 0.12, depthMargin: 0.9, below: 0.5 },
+      // 模型載入失敗時的方塊木橋
       plankColor: '#8b6a43',
       beamColor: '#5e4329',
       postSpacing: 2.2,

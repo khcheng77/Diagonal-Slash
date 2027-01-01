@@ -66,6 +66,14 @@ export async function loadVehicleAsset(def) {
   return mergeColored(geos);
 }
 
+/** 橋（config.waterways.bridge）：載入有用到的模型，名稱 → 合併好的幾何體 */
+export async function loadBridgeAssets() {
+  const { use, models } = config.waterways.bridge;
+  const names = [...new Set(Object.values(use))];
+  const geos = await Promise.all(names.map((n) => loadVehicleAsset({ parts: [{ file: models[n].file }], animation: { enabled: false } })));
+  return new Map(names.map((n, i) => [n, geos[i]]));
+}
+
 /** 商隊的馬車（config.quests.escort.wagonModel） */
 export const loadWagonAsset = () => loadVehicleAsset(config.quests.escort.wagonModel);
 

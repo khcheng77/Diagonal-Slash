@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { roads, crossesWater, resolveWater, inWater } from '../game/waterways.js';
+import { roads, crossesWater, resolveWater, inWater, bridgeSplit } from '../game/waterways.js';
 import { heightAt } from '../game/terrain.js';
 import { Caravan } from '../entities/Caravan.js';
 import { Princess } from '../entities/Princess.js';
@@ -312,7 +312,7 @@ export class QuestSystem {
       q.waiting = !near;
       if (near) {
         // 中間沒有河、也沒有擋路的牆：直接走向玩家（腳印清掉）；否則沿腳印走
-        const direct = !crossesWater(pr.position.x, pr.position.z, p.x, p.z) && !g.walls.blocks(pr.position.x, pr.position.z, p.x, p.z, 'ally');
+        const direct = !bridgeSplit(pr.position.x, pr.position.z, p.x, p.z) && !crossesWater(pr.position.x, pr.position.z, p.x, p.z) && !g.walls.blocks(pr.position.x, pr.position.z, p.x, p.z, 'ally');
         if (direct) q.crumbs.length = 0;
         // 已經到終點附近（中間沒有河）：自己走進光柱
         const nearGoal = Math.hypot(q.goal.x - pr.position.x, q.goal.z - pr.position.z) < R.goalAttract && !crossesWater(pr.position.x, pr.position.z, q.goal.x, q.goal.z);

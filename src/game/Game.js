@@ -89,7 +89,7 @@ export class Game {
 
     this.world = new World(this.scene);
     this.chunks = new ChunkManager(this.scene);
-    this.waterways = new WaterwaySystem(this.scene); // 河流、道路、橋
+    this.waterways = new WaterwaySystem(this.scene, assets.bridges ?? null); // 河流、道路、橋
     this.player = new Player();
     const chibi = config.characterModels.chibi;
     const playerChibi = assets.chibi?.get(chibi.roles.player);
@@ -1259,6 +1259,7 @@ export class Game {
     this._rotateView(frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.airship.updateSeeThrough(this.player, this.camera);
+    this.waterways.updateSeeThrough(this.player.object.position, this.camera);
     this.world.follow(this.camera, this._focus);
     this.buildings.updateView?.(this._focus, this.cameraFollow.viewYaw, frameDt);
     this.stoneFall.render(frameDt); // 巨劍的煙與火花轉向這一幀的鏡頭

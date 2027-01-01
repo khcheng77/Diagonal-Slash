@@ -10,7 +10,8 @@ import { applyCraters, poolLevelAt } from './craters.js';
  *   支流在匯流處接上主流的水位，
  *   地形在河道內挖成河床、兩側接成河岸斜坡（carvedHeight）。
  * - 道路：同樣取樣成折線；只畫在地面上（WaterwaySystem），植被避開。
- * - 橋：道路與河流相交處自動產生；橋面高度由兩端橋頭地面決定，中央不夠高就拱起來。
+ * - 橋：道路與河流相交處自動產生；橋頭和路面一樣高，兩端的地形修成引道（填高或挖低）接上去，
+ *   橋面曲線量自模型（config.waterways.bridge.models）。
  * 查詢用 32 公尺的格子索引，只檢查附近的線段。
  */
 
@@ -117,8 +118,8 @@ export function riverAt(x, z) {
   return _hit;
 }
 
-/** 挖過河道的地形高度（不含橋） */
-export function carvedHeight(x, z) {
+/** 挖過河道、還沒修橋頭引道的地形高度 */
+function riverHeight(x, z) {
   const h = baseHeight(x, z);
   const r = riverAt(x, z);
   if (!r) return h;
@@ -136,16 +137,6 @@ export function carvedHeight(x, z) {
 
 /** @type {{name:string, pts:{x:number,z:number}[]}[]} */
 export const roads = W.roads.map((def) => ({ name: def.name, pts: samplePath(def.points, W.road.sampleStep) }));
-
-const roadGrid = new SegmentGrid();
-const ROAD_PAD = W.road.width / 2 + W.road.treeClearance + 2;
-for (const road of roads) {
-  for (let i = 0; i < road.pts.length - 1; i++) {
-    const a = road.pts[i];
-    const b = road.pts[i + 1];
-    roadGrid.add({ road, i, ax: a.x, az: a.z, bx: b.x, bz: b.z }, ROAD_PAD);
-  }
-}
 
 /** 到最近道路中心線的距離（附近沒有道路時是 Infinity） */
 export function roadDistance(x, z) {
@@ -170,43 +161,158 @@ function intersect(a, b, c, d) {
 }
 
 /**
- * @type {{x:number, z:number, ux:number, uz:number, half:number, halfWidth:number,
- *   hA:number, hB:number, arch:number, level:number, river:string, road:string}[]}
- * 橋：中心 (x, z)、沿道路方向的單位向量 (ux, uz)、半長、半寬、兩端橋面高度與拱高
+ * 橋：中心 (x, z)、沿道路方向的單位向量 (ux, uz)、半長 half、可走半寬 halfWidth、外側半寬 outer、
+ * 橋頭高度 end（＝路面）、河床高度 bed、水位 level、橋面曲線 deck（[離中心, 高度]，由外往內）、模型設定 def
  */
 export const bridges = [];
+const BC = W.bridge;
+for (const road of roads) {
+  const found = [];
+  for (let i = 0; i < road.pts.length - 1; i++) {
+    for (const river of rivers) {
+      for (let j = 0; j < river.pts.length - 1; j++) {
+        const a = road.pts[i];
+        const b = road.pts[i + 1];
+        const hit = intersect(a, b, river.pts[j], river.pts[j + 1]);
+        if (hit) found.push({ river, j, u: hit[1], x: a.x + (b.x - a.x) * hit[0], z: a.z + (b.z - a.z) * hit[0], i });
+      }
+    }
+  }
+  for (const f of found) bridges.push(makeBridge(road, f));
+}
+
+function makeBridge(road, { river, j, u, x, z, i }) {
+  const model = BC.use[road.name] ?? BC.use.default;
+  const def = BC.models[model];
+  const half = def.half * def.scale;
+  // 橋的方向：交點前後各半座橋那麼遠的路上兩點連線
+  const n = Math.round(half / W.road.sampleStep);
+  const p = road.pts[Math.max(0, i - n)];
+  const q = road.pts[Math.min(road.pts.length - 1, i + 1 + n)];
+  const len = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+  const ux = (q.x - p.x) / len;
+  const uz = (q.z - p.z) / len;
+  const level = river.level[j] + (river.level[j + 1] - river.level[j]) * u;
+  const out = half + BC.levelProbe;
+  const natural = (riverHeight(x - ux * out, z - uz * out) + riverHeight(x + ux * out, z + uz * out)) / 2;
+  const end = Math.min(Math.max(natural, level + BC.minAbove), level + BC.maxAbove);
+  const y0 = def.deck[0][1];
+  const b = {
+    x, z, ux, uz, half, level, end, model, def,
+    halfWidth: def.walk * def.scale,
+    outer: def.outer * def.scale,
+    gate: def.gate ? def.gate.map((v) => v * def.scale) : null,
+    bed: level - RC.lip - RC.depth,
+    deck: def.deck.map(([d, h]) => [d * def.scale, (h - y0) * def.scale]),
+    river: river.name,
+    road: road.name,
+    approaches: [],
+  };
+  straightenRoad(road, b);
+  return b;
+}
+
+/** 橋與橋頭附近的路拉直到橋的中心線上（再外面慢慢轉回原本的彎），並在兩個橋頭各加一個點 */
+function straightenRoad(road, b) {
+  const near = b.half + BC.straight;
+  for (const p of road.pts) {
+    const along = (p.x - b.x) * b.ux + (p.z - b.z) * b.uz;
+    const w = 1 - smoothstep(near, near + BC.straightFade, Math.hypot(p.x - b.x, p.z - b.z));
+    p.x += (b.x + b.ux * along - p.x) * w;
+    p.z += (b.z + b.uz * along - p.z) * w;
+  }
+  const at = (p) => (Math.hypot(p.x - b.x, p.z - b.z) < near + 4 ? (p.x - b.x) * b.ux + (p.z - b.z) * b.uz : null);
+  for (const s of [-b.half, b.half]) {
+    // 太靠近橋頭的取樣點拿掉，換成正好在橋頭的點
+    for (let i = road.pts.length - 2; i > 0; i--) if (at(road.pts[i]) !== null && Math.abs(at(road.pts[i]) - s) < 0.6) road.pts.splice(i, 1);
+    const i = road.pts.findIndex((p, k) => k > 0 && at(p) !== null && at(p) > s);
+    road.pts.splice(i, 0, { x: b.x + b.ux * s, z: b.z + b.uz * s });
+  }
+}
+
+// 引道：每個橋頭往外 approach 公尺的道路折線，記下離橋頭的路程 s 與原本的地面高度 h
+for (const b of bridges) {
+  const { pts } = roads.find((r) => r.name === b.road);
+  for (const dir of [-1, 1]) {
+    const e = { x: b.x + b.ux * b.half * dir, z: b.z + b.uz * b.half * dir };
+    let i = pts.findIndex((p) => Math.hypot(p.x - e.x, p.z - e.z) < 1e-6);
+    const list = [{ ...e, s: 0, h: riverHeight(e.x, e.z) }];
+    for (i += dir; i >= 0 && i < pts.length; i += dir) {
+      const last = list[list.length - 1];
+      const s = last.s + Math.hypot(pts[i].x - last.x, pts[i].z - last.z);
+      list.push({ x: pts[i].x, z: pts[i].z, s, h: riverHeight(pts[i].x, pts[i].z) });
+      if (s > BC.approach) break;
+    }
+    b.approaches.push(list);
+  }
+  b.reach = b.half + BC.approach + BC.approachHalf + BC.approachFade;
+}
+
+/**
+ * 地形高度（含河道與橋頭引道，不含橋）。引道：道路兩側 approachHalf 內和路面同高，
+ * 從橋頭的高度漸變到原本的地面；橋台下面也填土，再往河的方向退回原本的河岸。
+ */
+export function carvedHeight(x, z) {
+  const h = riverHeight(x, z);
+  for (const b of bridges) {
+    const dx = x - b.x;
+    const dz = z - b.z;
+    if (Math.abs(dx) > b.reach || Math.abs(dz) > b.reach) continue;
+    const along = Math.abs(dx * b.ux + dz * b.uz);
+    const across = Math.abs(-dx * b.uz + dz * b.ux);
+    if (along < b.half) {
+      const side = 1 - smoothstep(BC.approachHalf, BC.approachHalf + BC.approachFade, across);
+      const w = side * smoothstep(b.half - b.def.abutment * b.def.scale, b.half - 0.2, along);
+      return h + (b.end - BC.underDeck - h) * w;
+    }
+    const list = b.approaches[dx * b.ux + dz * b.uz < 0 ? 0 : 1];
+    let best = Infinity;
+    let s = 0;
+    let ground = 0;
+    for (let i = 0; i < list.length - 1; i++) {
+      const p = list[i];
+      const q = list[i + 1];
+      const d2 = segDist2({ ax: p.x, az: p.z, bx: q.x, bz: q.z }, x, z, _q);
+      if (d2 < best) {
+        best = d2;
+        s = p.s + (q.s - p.s) * _q.t;
+        ground = p.h + (q.h - p.h) * _q.t;
+      }
+    }
+    const far = s / BC.approach;
+    const w = (1 - smoothstep(BC.approachHalf, BC.approachHalf + BC.approachFade, Math.sqrt(best))) * (1 - smoothstep(0.55, 1, far));
+    if (w <= 0) return h;
+    const target = b.end + (ground - b.end) * smoothstep(0, 1, far) - BC.underDeck * (1 - smoothstep(0, 1.5, s));
+    return h + (target - h) * w;
+  }
+  return h;
+}
+
+const roadGrid = new SegmentGrid();
+const ROAD_PAD = W.road.width / 2 + W.road.treeClearance + 2;
 for (const road of roads) {
   for (let i = 0; i < road.pts.length - 1; i++) {
     const a = road.pts[i];
     const b = road.pts[i + 1];
-    for (const river of rivers) {
-      for (let j = 0; j < river.pts.length - 1; j++) {
-        const hit = intersect(a, b, river.pts[j], river.pts[j + 1]);
-        if (!hit) continue;
-        const x = a.x + (b.x - a.x) * hit[0];
-        const z = a.z + (b.z - a.z) * hit[0];
-        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-        const ux = (b.x - a.x) / len;
-        const uz = (b.z - a.z) / len;
-        const r0 = river.pts[j];
-        const r1 = river.pts[j + 1];
-        const rl = Math.hypot(r1.x - r0.x, r1.z - r0.z) || 1;
-        const sin = Math.max(0.35, Math.abs(ux * ((r1.z - r0.z) / rl) - uz * ((r1.x - r0.x) / rl)));
-        const half = (river.halfWidth + W.bridge.extra) / sin;
-        const hA = carvedHeight(x - ux * half, z - uz * half) + W.bridge.deckLift;
-        const hB = carvedHeight(x + ux * half, z + uz * half) + W.bridge.deckLift;
-        const level = river.level[j] + (river.level[j + 1] - river.level[j]) * hit[1];
-        const arch = Math.max(0, level + W.bridge.clearance - (hA + hB) / 2);
-        bridges.push({ x, z, ux, uz, half, halfWidth: W.bridge.width / 2, hA, hB, arch, level, river: river.name, road: road.name });
-      }
-    }
+    roadGrid.add({ road, i, ax: a.x, az: a.z, bx: b.x, bz: b.z }, ROAD_PAD);
   }
 }
 
 /** 橋面在某點的高度（t：0 = A 端，1 = B 端） */
 export function deckHeight(b, t) {
-  return b.hA + (b.hB - b.hA) * t + b.arch * Math.sin(Math.PI * t);
+  const d = Math.min(Math.abs(t * 2 - 1), 1) * b.half;
+  const k = b.deck;
+  for (let i = 1; i < k.length; i++) {
+    if (d >= k[i][0]) {
+      const f = (d - k[i][0]) / (k[i - 1][0] - k[i][0]);
+      return b.end + k[i][1] + (k[i - 1][1] - k[i][1]) * f;
+    }
+  }
+  return b.end + k[k.length - 1][1];
 }
+
+/** 離橋中心 along 公尺的地方，可走的半寬（門樓的門口比較窄） */
+const walkHalf = (b, along) => (b.gate && Math.abs(along) > b.gate[0] ? b.gate[1] : b.halfWidth);
 
 const _local = { along: 0, across: 0 };
 
@@ -263,26 +369,59 @@ function resolvePool(pos) {
 }
 
 /**
+ * 橋側有欄杆、橋面又高：在橋上的不能從側面跨出去，在橋外的不能從側面穿進來（只能走兩端），寫回 pos。
+ * 回傳 true＝人在橋面上（不用再檢查河水）
+ */
+function resolveBridge(pos, prev, radius) {
+  for (const b of bridges) {
+    const dx = pos.x - b.x;
+    const dz = pos.z - b.z;
+    let along = dx * b.ux + dz * b.uz;
+    let across = -dx * b.uz + dz * b.ux;
+    if (Math.abs(along) >= b.half || Math.abs(across) >= b.outer + radius) continue;
+    const pa = (prev.x - b.x) * b.ux + (prev.z - b.z) * b.uz;
+    const pc = -(prev.x - b.x) * b.uz + (prev.z - b.z) * b.ux;
+    const lim = Math.max(walkHalf(b, along) - radius, 0.2);
+    let onDeck = true;
+    const fromEnd = Math.abs(pa) >= b.half - 0.02; // 剛好貼在橋頭外也算橋頭（浮點誤差）
+    if (!fromEnd && Math.abs(pc) <= b.halfWidth) across = Math.min(Math.max(across, -lim), lim);
+    else if (fromEnd) {
+      // 從橋頭進來：對準門口就進去，差一點的滑進去，撞到兩側的就停在橋頭外
+      if (Math.abs(across) <= lim + 0.5) across = Math.min(Math.max(across, -lim), lim);
+      else {
+        along = Math.sign(pa) * b.half;
+        onDeck = false;
+      }
+    } else {
+      across = (Math.sign(pc) || 1) * (b.outer + radius);
+      onDeck = false;
+    }
+    pos.x = b.x + b.ux * along - b.uz * across;
+    pos.z = b.z + b.uz * along + b.ux * across;
+    return onDeck;
+  }
+  return false;
+}
+
+/** 一個在橋面上、另一個在橋外面的側邊（橋台、河岸）：中間隔著欄杆，直線走不到 */
+export function bridgeSplit(ax, az, bx, bz) {
+  const ba = bridgeAt(ax, az);
+  const bb = bridgeAt(bx, bz);
+  if (ba === bb) return false;
+  const b = ba ?? bb;
+  const [x, z] = ba ? [bx, bz] : [ax, az];
+  return Math.abs((x - b.x) * b.ux + (z - b.z) * b.uz) < b.half;
+}
+
+/**
  * 河水不能走：把圓推回岸上（寫回 pos）。
- * 上一步還在橋上的話，只能沿著橋走（不能從橋側跨過欄杆進水裡）。回傳是否有推。
+ * 在橋上的只能沿著橋走、橋外的不能從側面上橋（resolveBridge）。回傳是否有推。
  */
 export function resolveWater(pos, prev, radius) {
-  if (bridgeAt(pos.x, pos.z)) return false; // 在橋上
+  if (resolveBridge(pos, prev, radius)) return false; // 在橋上
   const r = riverAt(pos.x, pos.z);
   const limit = r ? r.halfWidth + radius : 0;
   if (!r || r.d >= limit) return resolvePool(pos);
-  const b = bridgeAt(prev.x, prev.z, radius);
-  if (b) {
-    // 從橋上要跨出去：留在橋面上
-    const lim = b.halfWidth - radius;
-    const dx = pos.x - b.x;
-    const dz = pos.z - b.z;
-    const along = Math.min(Math.max(dx * b.ux + dz * b.uz, -b.half), b.half);
-    const across = Math.min(Math.max(-dx * b.uz + dz * b.ux, -lim), lim);
-    pos.x = b.x + b.ux * along - b.uz * across;
-    pos.z = b.z + b.uz * along + b.ux * across;
-    return true;
-  }
   // 推回較近的那一岸（以上一步所在的一側為準）
   let dx = prev.x - r.px;
   let dz = prev.z - r.pz;

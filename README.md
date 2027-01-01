@@ -66,7 +66,7 @@ npm run dev
 
 任何一般敵人都可能是精英（Lv3 起，體型更大、血更厚）。音效全部即時合成；背景音樂〈Steel Against the Sky〉循環播放，Boss 出現時切換成〈Crown of Broken Blades〉。第一次點擊畫面後開始播放，暫停選單可分別調整音量與音樂。
 
-地圖約 1.2 km 見方，有起伏的丘陵、森林與石頭，走到哪裡就載入到哪裡。三個村莊排成三角形：出生點就在晨風村（13 棟房子、石塔、商店、教堂與冒險者公會）南側；北東方約 300m 是松林村、北西方約 290m 是河谷村。河流從地圖右上方開始：北溪匯入東溪，再在松林村西南邊匯成長河，彎彎曲曲地穿過村莊之間、經過河谷村南邊往左流出地圖。**河水過不去，只能走橋**（同伴被河隔開時會自動回到你身邊）：晨風村往河谷村、往松林村的路各有一座橋，松林村東邊的小徑也有一座。河谷村與松林村之間是一座山，道路走在稜線上：從松林村那頭慢慢爬升到中間的山頂（約 46 公尺），再慢慢下降到河谷村。Lv5 起可以一刀把建築切成兩半，切下的上半部會沿切面滑落、倒下並揚起煙塵。被切壞的房子過 3 分鐘會由村民修好（聽得到敲槌子的聲音）。不過村民不會白做工：每砍開一次房屋、砍斷一段城牆或圍欄都要付**修繕費**（房屋 30 金幣起、等級越高越貴；城牆一段 20、圍欄一段 6），金幣不夠就記成欠款，HUD 會顯示「欠 N」，之後打怪賺的金幣會先拿去還。
+地圖約 1.2 km 見方，有起伏的丘陵、森林與石頭，走到哪裡就載入到哪裡。三個村莊排成三角形：出生點就在晨風村（13 棟房子、石塔、商店、教堂與冒險者公會）南側；北東方約 300m 是松林村、北西方約 290m 是河谷村。河流從地圖右上方開始：北溪匯入東溪，再在松林村西南邊匯成長河，彎彎曲曲地穿過村莊之間、經過河谷村南邊往左流出地圖。**河水過不去，只能走橋**（同伴被河隔開時會自動回到你身邊）：晨風村往河谷村、往松林村的路各有一座橋，松林村東邊的小徑也有一座——往河谷村的是有四座塔樓的皇家石拱橋，往松林村的是石拱橋，東邊小徑的是有屋頂的木造廊橋。橋和路面齊平，只能從兩端上橋。河谷村與松林村之間是一座山，道路走在稜線上：從松林村那頭慢慢爬升到中間的山頂（約 46 公尺），再慢慢下降到河谷村。Lv5 起可以一刀把建築切成兩半，切下的上半部會沿切面滑落、倒下並揚起煙塵。被切壞的房子過 3 分鐘會由村民修好（聽得到敲槌子的聲音）。不過村民不會白做工：每砍開一次房屋、砍斷一段城牆或圍欄都要付**修繕費**（房屋 30 金幣起、等級越高越貴；城牆一段 20、圍欄一段 6），金幣不夠就記成欠款，HUD 會顯示「欠 N」，之後打怪賺的金幣會先拿去還。
 
 **旋轉視角**：在小地圖上拖曳（手指或滑鼠繞著地圖轉）整個視角就跟著轉，桌機也可以按 Q／E；地圖會跟著轉（上方永遠是你看的方向），紅色的 N 指著北方，點一下 N 就轉回朝北。
 
@@ -103,6 +103,7 @@ npm run dev
 
 - 建築：[Medieval Village MegaKit](https://quaternius.com/packs/medievalvillagemegakit.html) by Quaternius（CC0，免費版）。授權檔見 `public/assets/village/`。
 - 飛行海盜船（秘技 voyage）：由使用者以 Prisma Render 製作（`public/assets/props/pirate-ship.glb`，原始 JSON 在 `assets-src/prisma-render/`）。
+- 橋：模型由使用者提供（`public/assets/props/bridges/`：皇家石拱橋、石拱橋、木造廊橋；另外兩座沒有用到的城堡吊橋、繩索吊橋放在 `assets-src/bridges/`）。
 - 飛天船（秘技 crazyboat）：中世紀帆船由使用者以 Prisma Render 製作（`public/assets/props/medieval-ship.glb`，原始 JSON 在 `assets-src/prisma-render/`）。
 - 主角與同伴（Q 版）：騎士（主角）、勇者、盜賊、巫師、神官由使用者以 [Prisma Render](https://github.com/Mdx2025/prisma-render) 製作（`public/assets/characters/chibi/`，原始 JSON 在 `assets-src/prisma-render/`）；大劍戰士與載入失敗時的備用模型是下面的 KayKit。
 - 主角與同伴（Q 版）的動作：[Universal Animation Library 1、2](https://quaternius.com/) by Quaternius（CC0），檔案取自 [SpriteCast](https://github.com/Sunghwan0112/spritecast)，以 `scripts/bake-chibi-rig.mjs` 轉到 Q 版骨架（`public/assets/characters/chibi-rigged/`，授權檔在同一個資料夾）。

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { crossesWater, inWater } from '../game/waterways.js';
+import { crossesWater, inWater, bridgeSplit } from '../game/waterways.js';
 
 const NEVER = () => false;
 import { Companion } from '../entities/Companion.js';
@@ -218,7 +218,7 @@ export class CompanionSystem {
   _placeNearPlayer(m) {
     const p = this.player.position;
     const h = this._home(m);
-    if (inWater(h.x, h.z, 0.5) || crossesWater(p.x, p.z, h.x, h.z) || this.wallBlocks(p.x, p.z, h.x, h.z, 'ally')) m.placeAt(p.x, p.z);
+    if (inWater(h.x, h.z, 0.5) || bridgeSplit(p.x, p.z, h.x, h.z) || crossesWater(p.x, p.z, h.x, h.z) || this.wallBlocks(p.x, p.z, h.x, h.z, 'ally')) m.placeAt(p.x, p.z);
     else m.placeAt(h.x, h.z);
     m.target = null;
   }
@@ -278,7 +278,7 @@ export class CompanionSystem {
       let across = false;
       if (m.waterCheck <= 0 && toPlayer > c.followDistance * 2) {
         m.waterCheck = c.waterCheckInterval;
-        across = crossesWater(m.position.x, m.position.z, p.x, p.z) || this.wallBlocks(m.position.x, m.position.z, p.x, p.z, 'ally');
+        across = bridgeSplit(m.position.x, m.position.z, p.x, p.z) || crossesWater(m.position.x, m.position.z, p.x, p.z) || this.wallBlocks(m.position.x, m.position.z, p.x, p.z, 'ally');
       }
       if (toPlayer > c.teleportDistance || across) {
         this._placeNearPlayer(m);
