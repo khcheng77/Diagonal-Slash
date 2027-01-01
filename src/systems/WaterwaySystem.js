@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { rivers, roads, bridges, bridgeDeckAt, deckHeight } from '../game/waterways.js';
 import { heightAt, terrainHeight } from '../game/terrain.js';
+import { createRiverMaterial } from './riverMaterial.js';
 
 const _v = new THREE.Vector3();
 const _s = new THREE.Vector3();
@@ -16,7 +17,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 /**
  * 河流、道路、橋的畫面（資料與查詢在 game/waterways.js）。
  * 全地圖各一個合併 mesh（共 3 個 draw call）：
- * - 水面：沿河的帶狀網格，水紋貼圖往下游捲動
+ * - 水面：沿河的帶狀網格，水面 shader 在 riverMaterial.js（river.surface.enabled 關掉就用舊的捲動貼圖）
  * - 道路：貼地的帶狀網格（中央較亮、兩側較暗），遇到橋就斷開
  * - 橋：木板橋面＋側樑＋欄杆＋水中的橋墩，由方塊合併
  */
@@ -32,6 +33,7 @@ export class WaterwaySystem {
     const rc = config.waterways.river;
     const positions = [];
     const uvs = [];
+    const coords = []; // aRiver：橫向、沿河距離與半寬（公尺）
     const index = [];
     for (const river of rivers) {
       const { pts, level } = river;
@@ -47,6 +49,7 @@ export class WaterwaySystem {
         if (i > 0) along += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
         const y = level[i] - 0.04;
         positions.push(pts[i].x + nx * w, y, pts[i].z + nz * w, pts[i].x - nx * w, y, pts[i].z - nz * w);
+        coords.push(w, along, river.halfWidth, -w, along, river.halfWidth);
         uvs.push(0, along / rc.rippleScale, 1, along / rc.rippleScale);
         if (i > 0) {
           const k = base + (i - 1) * 2;
@@ -58,12 +61,12 @@ export class WaterwaySystem {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('aRiver', new THREE.Float32BufferAttribute(coords, 3));
     geo.setIndex(index);
     geo.computeBoundingSphere();
-    const map = rippleTexture();
-    const mat = new THREE.MeshLambertMaterial({
+    const mat = rc.surface.enabled ? createRiverMaterial() : new THREE.MeshLambertMaterial({
       color: rc.color,
-      map,
+      map: rippleTexture(),
       transparent: true,
       opacity: rc.opacity,
       depthWrite: false,
@@ -215,7 +218,15 @@ export class WaterwaySystem {
 
   /** 水紋往下游流動 */
   update(dt) {
-    this.water.material.map.offset.y -= config.waterways.river.flowSpeed * dt;
+    const mat = this.water.material;
+    if (mat.map) mat.map.offset.y -= config.waterways.river.flowSpeed * dt;
+    else mat.userData.uniforms.uTime.value += dt;
+  }
+
+  /** 降級：少算一層細波紋 */
+  setFine(on) {
+    const u = this.water.material.userData.uniforms;
+    if (u) u.uFine.value = on ? 1 : 0;
   }
 }
 

@@ -57,6 +57,7 @@ export class QualityManager {
     g.abilities.waterBolts.limit = Math.min(g.abilities.waterBolts.limit, L.waterBolts);
     g.abilities.rain.bolts.limit = Math.min(g.abilities.rain.bolts.limit, L.lightBolts);
     g.chapels.healFx.limit = Math.min(g.chapels.healFx.limit, L.healFx);
+    g.waterways.setFine(L.riverFine);
     console.info('畫質自動降級：幀率偏低，改用 config.render.quality.low');
   }
 }

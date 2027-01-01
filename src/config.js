@@ -125,6 +125,7 @@ export const config = {
       },
     },
     // 樹木、石頭、建築離鏡頭太近時網點淡出（鏡頭到玩家約 13.5 公尺）
+        riverFine: false, // 河水的細波紋
     cameraFade: { near: 5, far: 9 },
   },
 
@@ -267,6 +268,23 @@ export const config = {
       // 河水過不去，只能走橋（waterways.resolveWater）
       bedColor: '#6f6a4c',
       bankColor: '#9c8e62',
+      // 水面 shader（systems/riverMaterial.js）；關掉就用上面的捲動貼圖
+      surface: {
+        enabled: true,
+        deepColor: '#1f6f9e',
+        shallowColor: '#58b5b8',
+        skyColor: '#cfe6f5', // 斜看時反射的天空色
+        foamColor: '#f2fbff',
+        flowSpeed: 1.6, // 水流速度（公尺／秒）
+        waveScale: 0.5, // 波紋密度（每公尺幾個起伏）
+        waveStrength: 0.22, // 波紋傾斜程度（反光的碎度）
+        glint: 0.7, // 太陽閃光強度
+        reflect: 0.45, // 天空反射強度
+        shoreWidth: 2.4, // 岸邊多寬是淺水（公尺）
+        foamWidth: 0.55, // 岸邊白沫寬度（公尺）
+        edgeOpacity: 0.55,
+        centerOpacity: 0.9,
+      },
     },
     road: {
       width: 3.6,
