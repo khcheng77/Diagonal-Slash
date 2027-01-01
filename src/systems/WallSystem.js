@@ -32,16 +32,18 @@ const wrap = (a) => ((a % TAU) + TAU) % TAU;
  * 砍斷的牆段用 SliceEffects.sliceTree 的鉸鏈倒下動畫，過 repairTime 秒由村民修好。
  */
 export class WallSystem {
-  constructor(scene, { slices, dust } = {}) {
+  /** models：素材組（有就用裡面的城牆、城門、村門與門板；沒有就用內建方塊） */
+  constructor(scene, { slices, dust, models = null } = {}) {
     this.scene = scene;
     this.slices = slices;
     this.dust = dust;
+    this.models = models;
     const W = config.walls;
     this.rings = config.villageModels.villages
       .filter((v) => v.walls)
       .map((v) => this._buildRing(v, v.walls, W[v.walls]));
 
-    this.geometries = { fence: createFencePropGeometry(W.fence), stone: createStoneGeometry(W.stone) };
+    this.geometries = { fence: createFencePropGeometry(W.fence), stone: this._model(W.stone.models?.segment) ?? createStoneGeometry(W.stone) };
     this.materials = {};
     this.segmentMeshes = {};
     for (const kind of ['fence', 'stone']) {
@@ -69,6 +71,17 @@ export class WallSystem {
   }
 
   // ---------- 建構 ----------
+
+  /** 素材組的模型（牆的材質沒有發光，拿掉 aGlow 才能和其他幾何體合併） */
+  _model(name) {
+    const src = this.models?.get(name);
+    if (!src) return null;
+    const g = src.clone();
+    g.deleteAttribute('aGlow');
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    return g;
+  }
 
   _buildRing(v, kind, cfg) {
     const R = v.radius + config.walls.offset;
@@ -128,7 +141,7 @@ export class WallSystem {
   _createGateFrames() {
     const parts = [];
     for (const ring of this.rings) {
-      const geo = ring.kind === 'stone' ? createStoneGateGeometry(ring.cfg) : createFenceGateGeometry(ring.cfg);
+      const geo = this._model(ring.cfg.models.gate) ?? plain(ring.kind === 'stone' ? createStoneGateGeometry(ring.cfg) : createFenceGateGeometry(ring.cfg));
       for (const gate of ring.gates) parts.push(geo.clone().applyMatrix4(gate.matrix));
       geo.dispose();
     }
@@ -148,6 +161,8 @@ export class WallSystem {
   _createDoors() {
     const gates = this.rings.flatMap((r) => r.gates);
     const W = config.walls;
+    this._doorGates = gates;
+    if (this.models) return this._createModelDoors(gates);
     const leaf = new THREE.BoxGeometry(1, 1, 0.14);
     leaf.translate(0.5, 0.5, 0); // 原點在鉸鏈下緣
     paint(leaf, new THREE.Color(W.stone.woodColor));
@@ -163,14 +178,53 @@ export class WallSystem {
     mesh.name = 'wall-doors';
     mesh.frustumCulled = false;
     this.scene.add(mesh);
-    this._doorGates = gates;
-    gates.forEach((g) => this._writeDoors(mesh, g));
+    gates.forEach((g, i) => (g.door = { meshes: [mesh, mesh], index: [i * 2, i * 2 + 1] }));
+    gates.forEach((g) => this._writeDoors(g));
     return mesh;
   }
 
-  _writeDoors(mesh, gate) {
-    const i = this._doorGates.indexOf(gate);
+  /** 素材組的門板：每種門左右各一個 InstancedMesh（右片是鏡射的幾何體，門環才會對稱） */
+  _createModelDoors(gates) {
+    const mat = addCameraFade(new THREE.MeshLambertMaterial({ vertexColors: true }), 'walls-doors');
+    for (const kind of ['stone', 'fence']) {
+      const list = gates.filter((g) => g.ring.kind === kind);
+      if (!list.length) continue;
+      const left = this._model(config.walls[kind].models.door);
+      const meshes = [left, mirrorX(left)].map((geo, k) => {
+        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        mesh.name = `wall-doors-${kind}-${k ? 'right' : 'left'}`;
+        mesh.receiveShadow = true;
+        this.scene.add(mesh);
+        return mesh;
+      });
+      const width = left.boundingBox.max.x;
+      list.forEach((g, i) => {
+        g.door = { meshes, index: [i, i], model: true, width };
+        this._writeDoors(g);
+      });
+      for (const mesh of meshes) {
+        mesh.computeBoundingSphere();
+        mesh.boundingSphere.radius += width * 2; // 開門時不會超出
+      }
+    }
+    return mat;
+  }
+
+  _writeDoors(gate) {
     const cfg = gate.ring.cfg;
+    const { meshes, index, model, width } = gate.door;
+    if (model) {
+      const angle = gate.open * 1.45;
+      const sx = cfg.gateWidth / 2 / width; // 兩片剛好在中間碰到
+      for (const k of [0, 1]) {
+        _q.setFromAxisAngle(UP, k ? angle : -angle);
+        _m2.compose(_p.set(((k ? 1 : -1) * cfg.gateWidth) / 2, 0.05 + cfg.models.doorLift, 0), _q, _s.set(sx, 1, 1));
+        meshes[k].setMatrixAt(index[k], _m.multiplyMatrices(gate.matrix, _m2));
+        meshes[k].instanceMatrix.needsUpdate = true;
+      }
+      return;
+    }
+    const mesh = meshes[0];
     const w = cfg.gateWidth / 2 - (gate.ring.kind === 'stone' ? 0.1 : 0.2);
     const h = gate.ring.kind === 'stone' ? cfg.height * 0.95 : cfg.height * 0.9;
     const angle = gate.open * 1.45;
@@ -180,7 +234,7 @@ export class WallSystem {
       _q.setFromAxisAngle(UP, side < 0 ? -angle : Math.PI + angle);
       _m2.compose(_p.set(0, 0, 0), _q, _s.set(w, h, 1));
       _m.multiply(_m2);
-      mesh.setMatrixAt(i * 2 + (side < 0 ? 0 : 1), _m2.multiplyMatrices(gate.matrix, _m));
+      mesh.setMatrixAt(index[side < 0 ? 0 : 1], _m2.multiplyMatrices(gate.matrix, _m));
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
@@ -361,7 +415,7 @@ export class WallSystem {
       const target = near ? 1 : 0;
       if (gate.open === target) continue;
       gate.open = target > gate.open ? Math.min(1, gate.open + W.doorSpeed * dt) : Math.max(0, gate.open - W.doorSpeed * dt);
-      this._writeDoors(this.doors, gate);
+      this._writeDoors(gate);
     }
   }
 
@@ -379,6 +433,27 @@ function paint(geo, color) {
   for (let i = 0; i < n; i++) color.toArray(arr, i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   return geo;
+}
+
+/** 只留和素材組一樣的屬性（才能合併） */
+function plain(geo) {
+  geo.deleteAttribute('uv');
+  return geo;
+}
+
+/** 左右鏡射（x → −x，三角形順序反過來） */
+function mirrorX(geo) {
+  const g = geo.clone();
+  for (const name of ['position', 'normal', 'color']) {
+    const a = g.attributes[name];
+    for (let i = 0; i < a.count; i++) {
+      const j = i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i;
+      const s = name === 'color' ? 1 : -1;
+      a.setXYZ(i, geo.attributes[name].getX(j) * s, geo.attributes[name].getY(j), geo.attributes[name].getZ(j));
+    }
+  }
+  g.computeBoundingBox();
+  return g;
 }
 
 function nonIndexed(geo) {

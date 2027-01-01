@@ -8,10 +8,10 @@ import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 
-const NAMES = ['knight', 'hero', 'thief', 'mage', 'cleric'];
+const NAMES = ['knight', 'hero', 'thief', 'mage', 'cleric', 'greatsword'];
 const OUT = 'public/assets/characters/chibi';
 const UNIT = 1000; // JSON 是公釐
-const HELD = /^(sword|dagger|staff|mace|shield|holyBook|book)/;
+const HELD = /^(sword|dagger|staff|mace|shield|holyBook|book|axe)/;
 
 const src = process.argv[2];
 if (!src) throw new Error('用法：node scripts/prepare-chibi-assets.mjs <資料夾>');
@@ -37,8 +37,8 @@ function partCenter(p) {
 function groupOf(name, parts) {
   if (/^(leg|bootTop|shoe|shoeToe)Right$/.test(name)) return 'legRight';
   if (/^(leg|bootTop|shoe|shoeToe)Left$/.test(name)) return 'legLeft';
-  if (/^(puffSleeve|sleeve|forearm|hand)Right$/.test(name)) return 'armRight';
-  if (/^(puffSleeve|sleeve|forearm|hand)Left$/.test(name)) return 'armLeft';
+  if (/^(puffSleeve|sleeve|forearm|wristWrap|hand)Right$/.test(name)) return 'armRight';
+  if (/^(puffSleeve|sleeve|forearm|wristWrap|hand)Left$/.test(name)) return 'armLeft';
   if (HELD.test(name)) {
     // 拿在哪隻手：離哪隻手比較近
     const c = partCenter(parts[name]);
@@ -50,6 +50,7 @@ function groupOf(name, parts) {
 
 const pivots = {};
 for (const n of NAMES) {
+  if (!fs.existsSync(path.join(src, `chibi-${n}-merged.glb`))) continue; // 只整理資料夾裡有的角色
   const json = JSON.parse(fs.readFileSync(path.join(src, `chibi-${n}.json`), 'utf8'));
   const parts = json.parts;
   const doc = await io.read(path.join(src, `chibi-${n}-merged.glb`));

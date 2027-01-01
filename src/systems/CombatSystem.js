@@ -184,7 +184,7 @@ export class CombatSystem {
     const p = this.player.position;
     this._trees = this.chunks.treesNear(p.x, p.z, Math.min(config.trees.cutRange, reach + 1)).map((entry) => {
       const matrix = this.chunks.instanceMatrix(entry.item, false);
-      const box = this.chunks.treeGeometry(entry.kind).boundingBox;
+      const box = this.chunks.treeGeometry(entry.kind, entry.item).boundingBox;
       return { entry, matrix, rect: projectBoxToScreen(box, matrix, this.camera, _corner) };
     });
     return this._trees;
@@ -215,7 +215,7 @@ export class CombatSystem {
     const plane = this._screenLinePlane(seg);
     if (!plane) return null;
     const cfg = config.trees;
-    const box = this.chunks.treeGeometry(t.entry.kind).boundingBox;
+    const box = this.chunks.treeGeometry(t.entry.kind, t.entry.item).boundingBox;
     const height = box.max.y * t.entry.item.scale;
     _base.setFromMatrixPosition(t.matrix);
     const n = plane.normal;

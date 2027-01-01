@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { villageTemplates } from '../game/villageTemplates.js';
 import { mergeSimple } from '../game/villageAssets.js';
 import { createRoofModuleGeometry, createRoofModuleMaterial } from '../game/propAssets.js';
+import { createSetMaterial } from '../game/setAssets.js';
 import { addCameraFade } from '../utils/cameraFade.js';
 import { shortestAngle } from '../utils/screenMath.js';
 
@@ -35,11 +36,13 @@ export class ModelBuildingSystem {
    * @param {THREE.Scene} scene
    * @param {import('./DustParticles.js').DustParticles} dust
    * @param {{pieces: Map, materials: Map}} assets loadVillageAssets() 的結果
+   * @param {Map<string, THREE.BufferGeometry>|null} models 素材組：有就用裡面的公會、商店、教堂（config.landmarks[種類].model）
    */
-  constructor(scene, dust, assets) {
+  constructor(scene, dust, assets, models = null) {
     this.scene = scene;
     this.dust = dust;
     this.assets = assets;
+    this.models = models;
     this.viewYaw = 0; // 目前的視角（投影圖依這個方向拍）
     this._yawStill = 0; // 視角停止轉動多久了（秒）
     this.physics = null;
@@ -100,7 +103,8 @@ export class ModelBuildingSystem {
       const buildingRot = THREE.MathUtils.degToRad(place.rot ?? 0);
       const geosByMat = new Map();
       const colliders = [];
-      for (const it of template()) {
+      const landmark = this.models && config.landmarks[place.type]?.model;
+      for (const it of landmark ? [{ piece: `Landmark_${place.type}`, x: 0, y: 0, z: 0, rot: 0 }] : template()) {
         const piece = this.assets.pieces.get(it.piece) ?? this._generatedPiece(it.piece);
         if (!piece) throw new Error(`缺少建築零件：${it.piece}`);
         // 零件世界變換：建築位置 × 建築旋轉 × 零件位置 × 零件旋轉
@@ -115,11 +119,13 @@ export class ModelBuildingSystem {
           geosByMat.set(part.material, list);
         }
         // 碰撞體：零件包圍盒（旋轉都是 90° 的倍數，轉換後仍是軸對齊的方塊）
-        const box = piece.box.clone().applyMatrix4(_m);
-        const center = box.getCenter(new THREE.Vector3());
-        const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-        half.max(_v.setScalar(v.minColliderHalf));
-        colliders.push({ center, half, collider: null });
+        for (const local of piece.boxes ?? [piece.box]) {
+          const box = local.clone().applyMatrix4(_m);
+          const center = box.getCenter(new THREE.Vector3());
+          const half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+          half.max(_v.setScalar(v.minColliderHalf));
+          colliders.push({ center, half, collider: null });
+        }
       }
       const geometries = new Map();
       for (const [mat, list] of geosByMat) geometries.set(mat, mergeSimple(list));
@@ -154,6 +160,19 @@ export class ModelBuildingSystem {
 
   /** 程式產生的零件（不在 MegaKit 裡）：RoofModule_WxL＝00GameDevs 屋頂模組，產生一次後快取在 pieces */
   _generatedPiece(name) {
+    const landmark = /^Landmark_(\w+)$/.exec(name)?.[1];
+    if (landmark) {
+      // 素材組的地標：一個幾何體＋設定裡的碰撞方塊；最後一塊（屋簷以上、模型的整個寬度）只用來算外框
+      const def = config.landmarks[landmark];
+      const geometry = this.models.get(def.model);
+      this._landmarkMaterial ??= Object.assign(createSetMaterial('landmarks'), { userData: { castShadow: true, fadeAdded: true } });
+      const box = geometry.boundingBox;
+      const boxes = def.boxes.map(([x0, x1, z0, z1, h]) => new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, h, z1)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(box.min.x, config.landmarks.eaves, box.min.z), box.max.clone()));
+      const piece = { parts: [{ geometry, material: this._landmarkMaterial }], box, boxes };
+      this.assets.pieces.set(name, piece);
+      return piece;
+    }
     const m = /^RoofModule_(\d+)x(\d+)$/.exec(name);
     if (!m) return null;
     this._roofMaterial ??= createRoofModuleMaterial();

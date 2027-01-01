@@ -43,14 +43,14 @@ for (const b of ['upper', 'fore', 'hand', 'leg', 'foot']) JOINT[`${b}B`] = JOINT
 const PARENT = { hips: null, torso: 'hips', head: 'torso', cape: 'torso', upperA: 'torso', foreA: 'upperA', handA: 'foreA', upperB: 'torso', foreB: 'upperB', handB: 'foreB', legA: null, legB: null, footA: null, footB: null };
 const BONES = Object.keys(PARENT);
 
-const HEAD_PART = /^(head|ear|eye|brow|blush|nose|mouth|helmet|plume|hair|fringe|headband|hood|mask|sideLock|hat|veil|circlet)/;
-const HELD = /^(sword|dagger|staff|mace|shield|holyBook|book)/;
+const HEAD_PART = /^(head|ear|eye|brow|blush|nose|mouth|helmet|plume|hair|fringe|headband|hood|mask|sideLock|hat|veil|circlet|horn|beard|moustache)/;
+const HELD = /^(sword|dagger|staff|mace|shield|holyBook|book|axe)/;
 const HELD_B = /^(shield|holyBook|book)/;
 function boneOf(name) {
   if (HELD.test(name)) return HELD_B.test(name) ? 'handB' : 'handA';
   const side = name.endsWith('Left') ? 'B' : 'A';
   if (/^(puffSleeve|sleeve)(Right|Left)$/.test(name)) return `upper${side}`;
-  if (/^forearm/.test(name)) return `fore${side}`;
+  if (/^(forearm|wristWrap)/.test(name)) return `fore${side}`;
   if (/^hand(Right|Left)$/.test(name)) return `hand${side}`;
   if (/^leg(Right|Left)$/.test(name)) return `leg${side}`;
   if (/^(bootTop|shoe)/.test(name)) return `foot${side}`;
@@ -85,6 +85,7 @@ const ROLES = {
   thief: { Idle: { ...IDLE }, Attack: slash.B, Attack2: slash.A, Attack3: slash.C },
   mage: { Idle: { ...IDLE }, Attack: { ...CAST, mirror: false, tilt: 0.55 } },
   cleric: { Idle: { ...IDLE }, Attack: { ...CAST, homeA: 0.8 } },
+  greatsword: { Idle: { ...IDLE }, Attack: slash.C, Attack2: slash.B, Attack3: slash.A },
 };
 
 // ───────── 讀原動作 ─────────

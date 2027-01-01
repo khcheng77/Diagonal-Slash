@@ -96,6 +96,70 @@ const CHAPEL_LOCATIONS = [
 // 區域魔王的巢穴：每個村莊外圍一個
 const LAIRS = VILLAGES.map((v) => ({ ...v.areaBoss, village: v.name }));
 
+const LAIR_MODELS = { skullWarlord: 'lair_skull_camp', frostDemon: 'lair_frost_altar', mushroomKing: 'lair_mushroom_grove' };
+
+// 村莊小物 [種類（素材組的 prop_*）, x, z, 旋轉]：相對村莊中心；位置檢查過不擋門口、城門通道與巷道
+const VILLAGE_PROPS = {
+  晨風村: [
+    ['well', 0.1, 0.9],
+    ['stall_fruit', 5.1, -3.5],
+    ['stall_cloth', 6.1, -0.1],
+    ['notice_board', 12.6, 13.4],
+    ['bench_flowers', -2.5, 1.7],
+    ['lamp', 5.6, 12.5],
+    ['lamp', -4.6, 33.3],
+    ['lamp', 12.3, -1.9],
+    ['lamp', 33.6, 4.2],
+    ['lamp', 4.4, 33.3],
+    ['lamp', -33.6, 5],
+    ['lamp', 4, -33.5],
+    ['barrels', -14.8, 14.3, 90],
+    ['crates', -11.4, 23.5, 90],
+    ['haystack', 18.7, 21.4, 200],
+    ['hand_cart', 11.9, 0.4],
+    ['barrels', -30.5, -9.7, 90],
+    ['crates', -4.6, 20.7, 180],
+    ['haystack', 29.4, 14.3],
+    ['hand_cart', 18.9, -11.8],
+  ],
+  松林村: [
+    ['well', 0.6, 1.3],
+    ['stall_fruit', 2.7, 4.3],
+    ['stall_cloth', 4.2, 0.7],
+    ['notice_board', 16.4, 16.2],
+    ['bench_flowers', -0.3, 3.9],
+    ['lamp', 16.2, 13.8],
+    ['lamp', -15.1, 19],
+    ['lamp', 11.3, 22.8],
+    ['lamp', 25.7, 3.5],
+    ['lamp', 3.9, 25.5],
+    ['lamp', -25.5, 4.9],
+    ['lamp', 3.8, -25.6],
+    ['barrels', 11.8, 15.2, 270],
+    ['crates', -22.4, 6.5, 90],
+    ['haystack', -17.5, -17.4],
+    ['hand_cart', -10.4, -18.1, 270],
+  ],
+  河谷村: [
+    ['well', 0.1, 0.1],
+    ['stall_fruit', -1.1, 4],
+    ['stall_cloth', -4.8, 4.1],
+    ['notice_board', -15.2, -5.1],
+    ['bench_flowers', 2.4, -1.1],
+    ['lamp', -23.3, -4],
+    ['lamp', 15.1, 18.1],
+    ['lamp', -3.7, 25.4],
+    ['lamp', 25.4, 4.1],
+    ['lamp', 4.3, 25.6],
+    ['lamp', -25.6, 4.1],
+    ['lamp', 4.1, -25.6],
+    ['barrels', 8.9, 8.7, 180],
+    ['crates', 14.7, -4.6],
+    ['haystack', -18.4, -14.4, 60],
+    ['hand_cart', 5.4, 10.6, 270],
+  ],
+};
+
 // 中央大魔王的戰場：三個村莊之間（離河、道路、橋、山脊、村莊與巢穴都夠遠，附近接近平地；固定位置，地形自動整平）
 const KING_SITE = { x: -87, z: -180 };
 
@@ -945,6 +1009,27 @@ export const config = {
     },
   },
 
+  // 使用者提供的中世紀素材組（scripts/prepare-set-assets.mjs 打包；game/setAssets.js）：
+  // 城牆與門（walls.*.models）、地標（landmarks.*.model）、闊葉樹、以及下面的擺設（systems/Scenery.js）
+  setModels: {
+    enabled: true,
+    file: 'assets/props/medieval-set.glb',
+    glow: 0.45, // 發光材質（窗、火、水晶）的自發光強度
+    viewDistance: 190, // 擺設離玩家超過這個距離不畫（霧在 125 公尺已經完全遮住）
+    repairTime: 180, // 被蒼石墜落清掉的村莊小物幾秒後補上
+    seeThrough: { height: 1.0, radius: 3.2, inner: 0.6, minAlpha: 0.15, depthMargin: 1.2, below: 0.5 },
+    // 碰撞：腰部高度（yMin～yMax）的輪廓切成 cell 公尺的格子
+    collision: { cell: 0.4, yMin: 0.35, yMax: 1.7, iterations: 4 },
+    oaks: ['tree_oak_a', 'tree_oak_b'],
+    // 巢穴（高的東西在北半圈，鏡頭在南方時不會擋住）、王國之心終點北邊的邊境城門（公主穿過城門走到光柱；馬車在門的南邊）
+    scenery: [
+      ...LAIRS.map((l) => ({ name: `巢穴-${l.type}`, model: LAIR_MODELS[l.type], x: l.x, z: l.z })),
+      { name: '大魔王戰場', model: 'lair_demon_throne', x: KING_SITE.x, z: KING_SITE.z },
+      { name: '邊境城門', model: 'border_gate', x: 0, z: 543 },
+    ],
+    villageProps: VILLAGE_PROPS,
+  },
+
   // 村莊的防護：主要的大村莊是石造城牆，其他是木圍欄（VILLAGES[].walls）。
   // 一圈分成許多段，每段可以被玩家砍斷（出現缺口，怪物可以從缺口進來）；東南西北各有一道門，
   // 玩家與同伴可以通過（門會自動打開），怪物不能。牆內不會被攻擊（箭、重踏、近戰都擋住）。
@@ -964,6 +1049,7 @@ export const config = {
       stakeColor: '#7a5634',
       railColor: '#5e4329',
       capColor: '#d9b47a', // 砍斷時切口顏色
+      models: { gate: 'wall_fence_gate', door: 'wall_fence_door', doorLift: 0.2 }, // 素材組（setModels）的模型
       cutMinLevel: 1, // 幾級可以砍斷
     },
     stone: {
@@ -977,6 +1063,7 @@ export const config = {
       stoneDarkColor: '#7d7870',
       capColor: '#c9c3b6',
       woodColor: '#6b4a2b', // 城門
+      models: { segment: 'wall_stone_segment', gate: 'wall_stone_gate', door: 'wall_stone_door', doorLift: 0.1 },
       cutMinLevel: 5, // 跟建築一樣，等級夠才能打破城牆
     },
   },
@@ -985,11 +1072,13 @@ export const config = {
   // 地標建築（冒險者公會、商店、教堂）的統一識別：每種一個顏色，所有村莊都一樣
   // - 門口上方的招牌（Sprite，不受霧影響）：同樣的形狀與字型，只換顏色與圖示
   // - 屋頂上方旋轉的標記：公會＝交叉雙劍（銀）、商店＝金幣（金）、教堂＝十字（白金）
+  // model：素材組的模型；boxes：擋路的牆面 [x0, x1, z0, z1, 高]（區域座標，門朝 +z）；eaves：屋簷高度（以上只算外框）
   landmarks: {
+    eaves: 2.6,
     sign: { width: 3.2, height: 0.8, height3d: 3.35 }, // 招牌大小（公尺）與離地高度（一樓門上方）
-    guild: { text: '⚔ 冒險者公會', bg: 'rgba(58, 30, 14, 0.9)', border: '#d9b25f', fg: '#f4dc9c', signOffset: 4.4 }, // 6×8，正面在 +4
-    shop: { text: '◉ 商店', bg: 'rgba(20, 58, 30, 0.9)', border: '#ffd34d', fg: '#fff1b8', signOffset: 2.4 }, // 4×4，正面在 +2
-    chapel: { text: '✚ 教堂', bg: 'rgba(235, 238, 245, 0.92)', border: '#c9a24a', fg: '#3a4a7a', signOffset: 3.4 }, // 正殿正面在 +3
+    guild: { text: '⚔ 冒險者公會', bg: 'rgba(58, 30, 14, 0.9)', border: '#d9b25f', fg: '#f4dc9c', signOffset: 4.8, model: 'landmark_guild', boxes: [[-3, 3, -4, 4, 6]] }, // 6×8，正面在 +4
+    shop: { text: '◉ 商店', bg: 'rgba(20, 58, 30, 0.9)', border: '#ffd34d', fg: '#fff1b8', signOffset: 3.0, model: 'landmark_shop', boxes: [[-2, 2, -2, 2.2, 3.5]] }, // 4×4，正面在 +2
+    chapel: { text: '✚ 教堂', bg: 'rgba(235, 238, 245, 0.92)', border: '#c9a24a', fg: '#3a4a7a', signOffset: 3.8, model: 'landmark_chapel', boxes: [[-2, 2, -7.2, 3, 4]] }, // 正殿正面在 +3
   },
 
   guild: {
@@ -1725,11 +1814,11 @@ export const config = {
         path: 'assets/characters/chibi-rigged/',
         chainAt: 0.4, // 這一招剩下的時間低於此比例，才接下一招
         // 每次出手輪流播的攻擊動作（輸出長度＝attackAnimTime × 播放速度 1.4）
-        attacks: { knight: ['Attack', 'Attack2', 'Attack3'], hero: ['Attack', 'Attack2', 'Attack3'], thief: ['Attack', 'Attack2', 'Attack3'], mage: ['Attack'], cleric: ['Attack'] },
+        attacks: { knight: ['Attack', 'Attack2', 'Attack3'], hero: ['Attack', 'Attack2', 'Attack3'], thief: ['Attack', 'Attack2', 'Attack3'], mage: ['Attack'], cleric: ['Attack'], greatsword: ['Attack', 'Attack2', 'Attack3'] },
       },
       path: 'assets/characters/chibi/',
       scale: 1.1, // 原檔約 1.5 公尺高
-      roles: { player: 'knight', hero: 'hero', rogue: 'thief', wizard: 'mage', priest: 'cleric' },
+      roles: { player: 'knight', hero: 'hero', rogue: 'thief', wizard: 'mage', priest: 'cleric', warrior: 'greatsword' },
       // 手腳的支點（原檔座標，公尺）：髖部、肩膀（prepare-chibi-assets.mjs 會印出來；五個角色一樣）
       pivots: { legRight: [0.114, 0.306, 0], legLeft: [-0.114, 0.306, 0], armRight: [0.178, 0.586, 0], armLeft: [-0.178, 0.586, 0] },
       anim: {

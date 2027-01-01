@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { terrainHeight, flatMask } from '../game/terrain.js';
+import { terrainHeight, flatMask, heightAt } from '../game/terrain.js';
 import { riverAt } from '../game/waterways.js';
 import { addCrater } from '../game/craters.js';
 import { StoneFallFx, SWORD_TIMES } from './StoneFallFx.js';
@@ -134,6 +134,7 @@ export class StoneFall {
     // 樹、石頭
     const props = g.chunks.vanishWhere((it) => this._inArea(it.x, it.y + 1, it.z));
     for (const it of props) if (Math.random() < 0.35) g.dust.burst(it.x, it.y + 0.5, it.z, 1.2, 6, 0.6);
+    for (const it of g.scenery?.vanishWhere((i) => this._inArea(i.x, heightAt(i.x, i.z) + 1, i.z)) ?? []) g.dust.burst(it.x, heightAt(it.x, it.z) + 0.5, it.z, 1.2, 8, 0.6);
     // 城牆段、房屋（公會、商店、教堂不受影響）
     for (const seg of g.walls.intactSegments) if (this._inArea(seg.x, seg.y + 1, seg.z)) g.walls.vanish(seg);
     for (const group of [...(g.buildings.standing ?? [])]) {

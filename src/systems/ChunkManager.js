@@ -28,7 +28,8 @@ const _n = { x: 0, y: 1, z: 0 };
  * - 樹可以被砍倒：從清單與碰撞移除，並記住 id（區塊重新載入時不會再長出來；重新整理頁面才恢復）
  */
 export class ChunkManager {
-  constructor(scene) {
+  /** @param {Map<string, THREE.BufferGeometry>|null} models 素材組（有就用裡面的闊葉樹，兩種樣子） */
+  constructor(scene, models = null) {
     this.scene = scene;
     this.chunks = new Map(); // "cx,cz" -> chunk
     this.queue = [];
@@ -45,7 +46,8 @@ export class ChunkManager {
     const maxLoaded = (2 * t.unloadRadius + 1) ** 2;
     const sc = config.scatter;
     this.pines = this._createInstanced(createPineGeometry(), maxLoaded * sc.pineAttempts, true, 'pines');
-    this.oaks = this._createInstanced(createOakGeometry(), maxLoaded * sc.oakAttempts, true, 'oaks');
+    const oaks = models ? config.setModels.oaks.map((n) => this._treeModel(models.get(n))) : [createOakGeometry()];
+    this.oaks = oaks.map((g, i) => this._createInstanced(g, maxLoaded * sc.oakAttempts, true, `oaks${i}`));
     this.rocks = this._createInstanced(createRockPropGeometry(), maxLoaded * sc.rockAttempts, false, 'rocks', addCameraFade(watercolorLambert(), 'rocks'));
     // 附近的松樹：筆刷模型（砍樹的切片也用這個幾何體）
     const pc = config.props.pine;
@@ -54,6 +56,19 @@ export class ChunkManager {
     this._lodX = Infinity;
     this._lodZ = Infinity;
     this._pineSlicePool = [];
+  }
+
+  /** 素材組的樹：拿掉用不到的發光屬性（和其他植被共用材質） */
+  _treeModel(geo) {
+    const g = geo.clone();
+    g.deleteAttribute('aGlow');
+    g.computeBoundingBox();
+    return g;
+  }
+
+  /** 闊葉樹用哪一種樣子（依位置固定） */
+  _oakVariant(item) {
+    return (hash2(Math.round(item.x * 10), Math.round(item.z * 10), 5) >>> 0) % this.oaks.length;
   }
 
   _createInstanced(geometry, capacity, castShadow, name, material = null) {
@@ -250,8 +265,8 @@ export class ChunkManager {
   }
 
   /** 樹的共用幾何體（kind：'pines' | 'oaks'）；松樹用精細模型（砍得到的都在附近） */
-  treeGeometry(kind) {
-    return kind === 'pines' ? this.pineAssets.geometry : this[kind].geometry;
+  treeGeometry(kind, item) {
+    return kind === 'pines' ? this.pineAssets.geometry : this.oaks[this._oakVariant(item)].geometry;
   }
 
   /**
@@ -367,12 +382,12 @@ export class ChunkManager {
   /** 把所有已載入區塊的植被寫成連續的實例清單 */
   _rebuildInstances(x, z) {
     this._instancesDirty = false;
-    const write = (mesh, key, isRock, skip = null) => {
+    const write = (mesh, key, isRock, skip = null, only = null) => {
       let n = 0;
       for (const chunk of this.chunks.values()) {
         for (const it of chunk[key]) {
           if (n >= mesh.instanceMatrix.count) break;
-          if (skip?.has(it)) continue;
+          if (skip?.has(it) || (only && !only(it))) continue;
           mesh.setMatrixAt(n++, this.instanceMatrix(it, isRock, _m));
         }
       }
@@ -401,7 +416,7 @@ export class ChunkManager {
     this.pinesNear.count = near.length;
     this.pinesNear.instanceMatrix.needsUpdate = true;
     write(this.pines, 'pines', false, nearSet);
-    write(this.oaks, 'oaks', false);
+    this.oaks.forEach((mesh, v) => write(mesh, 'oaks', false, null, (it) => this._oakVariant(it) === v));
     write(this.rocks, 'rocks', true);
   }
 

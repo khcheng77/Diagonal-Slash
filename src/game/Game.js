@@ -58,6 +58,7 @@ import { Minimap } from '../ui/Minimap.js';
 import { WaterwaySystem } from '../systems/WaterwaySystem.js';
 import { resolveWater, inWater, crossesWater } from './waterways.js';
 import { heightAt } from './terrain.js';
+import { Scenery } from '../systems/Scenery.js';
 import { WallSystem } from '../systems/WallSystem.js';
 import { StoneFall } from '../systems/StoneFall.js';
 import { loadProgress, saveProgress, clearProgress, loadSettings, saveSettings } from '../systems/SaveSystem.js';
@@ -88,7 +89,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(r.fov, window.innerWidth / window.innerHeight, r.near, r.far);
 
     this.world = new World(this.scene);
-    this.chunks = new ChunkManager(this.scene);
+    this.chunks = new ChunkManager(this.scene, assets.set ?? null);
     this.waterways = new WaterwaySystem(this.scene, assets.bridges ?? null); // 河流、道路、橋
     this.player = new Player();
     const chibi = config.characterModels.chibi;
@@ -105,19 +106,21 @@ export class Game {
     this.spawner = new MonsterSpawner(this.scene, this.progression, assets.monsters ?? null);
     this.dust = new DustParticles(this.scene);
     this.buildings = assets.village
-      ? new ModelBuildingSystem(this.scene, this.dust, assets.village)
+      ? new ModelBuildingSystem(this.scene, this.dust, assets.village, assets.set ?? null)
       : new BuildingSystem(this.scene, this.dust);
+    this.scenery = assets.set ? new Scenery(this.scene, assets.set) : null; // 巢穴、村莊小物、邊境城門
     // 生成點：不在建築、樹、河裡，也不能隔著河（cx, cz 是參考點：玩家或 Boss）
     this.spawner.isBlocked = (x, z, cx, cz) =>
       this.buildings.isBlocked(x, z) ||
       this.chunks.isBlocked(x, z) ||
+      this.scenery?.isBlocked(x, z) ||
       inWater(x, z, 1) ||
       this.walls.inside(x, z) !== null || // 不在村莊牆內生成
       (cx !== undefined && (crossesWater(cx, cz, x, z) || this.walls.blocks(cx, cz, x, z, 'monster')));
     this._tooLowTimer = 0;
     this.slices = new SliceEffects(this.scene);
     // 村莊的圍欄／城牆：牆內安全，砍出缺口後怪物才進得來
-    this.walls = new WallSystem(this.scene, { slices: this.slices, dust: this.dust });
+    this.walls = new WallSystem(this.scene, { slices: this.slices, dust: this.dust, models: assets.set ?? null });
     this.walls.onRepair = (seg) => this.buildings.onRepair?.(seg);
     this.spawner.route = (monster, target) =>
       this.walls.waypoint(monster.position.x, monster.position.z, target.position.x, target.position.z);
@@ -724,6 +727,7 @@ export class Game {
     }
     this.buildings.resolveCircle(p, r);
     this.chunks.resolveCircle(p, r);
+    this.scenery?.resolveCircle(p, r);
     p.y = heightAt(p.x, p.z);
     this.player.prevPosition.copy(p);
     this.player.velocity.set(0, 0, 0);
@@ -908,6 +912,7 @@ export class Game {
       // 在飛天船上不受碰撞
       this.buildings.resolveCircle(this.player.position, config.village.collisionRadius);
       this.chunks.resolveCircle(this.player.position, config.village.collisionRadius);
+      this.scenery?.resolveCircle(this.player.position, config.village.collisionRadius);
       resolveWater(this.player.position, this.player.prevPosition, config.village.collisionRadius); // 河水過不去，只能走橋
       this.walls.resolve(this.player.position, this.player.prevPosition, config.village.collisionRadius, 'ally'); // 城門可以通過
     }
@@ -955,6 +960,7 @@ export class Game {
     this.companions.fixedUpdate(dt, (pos, r, prev) => {
       this.buildings.resolveCircle(pos, r);
       this.chunks.resolveCircle(pos, r);
+      this.scenery?.resolveCircle(pos, r);
       if (prev) {
         resolveWater(pos, prev, r);
         this.walls.resolve(pos, prev, r, 'ally');
@@ -965,6 +971,7 @@ export class Game {
     this.slices.fixedUpdate(dt);
     this.buildings.fixedUpdate(dt);
     this.walls.fixedUpdate(dt);
+    this.scenery?.fixedUpdate(dt);
   }
 
   onSlashHit(killed, monster) {
@@ -983,7 +990,7 @@ export class Game {
   onTreeCut(entry, plane, matrix) {
     const t = config.trees;
     if (!this.chunks.removeTree(entry)) return;
-    const geometry = this.chunks.treeGeometry(entry.kind);
+    const geometry = this.chunks.treeGeometry(entry.kind, entry.item);
     this.slices.sliceTree(
       geometry,
       matrix,
@@ -1118,6 +1125,7 @@ export class Game {
     const doors = this.shops.shops.map((s) => s.door);
     const ok = (x, z, maxR, v) =>
       !this.buildings.isBlocked(x, z, r.clearance) &&
+      !this.scenery?.isBlocked(x, z, r.clearance) &&
       Math.hypot(x - v.x, z - v.z) < maxR &&
       doors.every((d) => Math.hypot(x - d.x, z - d.z) > config.shop.triggerRadius + r.shopClearance);
     return config.villageModels.villages.map((v) => {
@@ -1259,6 +1267,7 @@ export class Game {
     this._rotateView(frameDt);
     this.cameraFollow.update(this._focus, frameDt);
     this.airship.updateSeeThrough(this.player, this.camera);
+    this.scenery?.render(this.player.object.position, this.camera);
     this.waterways.updateSeeThrough(this.player.object.position, this.camera);
     this.world.follow(this.camera, this._focus);
     this.buildings.updateView?.(this._focus, this.cameraFollow.viewYaw, frameDt);

@@ -5,6 +5,7 @@ import { loadVillageAssets } from './game/villageAssets.js';
 import { loadMonsterAssets } from './game/monsterAssets.js';
 import { loadCharacterAssets } from './game/characterAssets.js';
 import { loadWagonAsset, loadVehicleAsset, loadBridgeAssets } from './game/wagonAsset.js';
+import { loadSetAssets } from './game/setAssets.js';
 import { loadChibiCharacters } from './game/chibiAssets.js';
 import { installMobileGuards } from './input/preventZoom.js';
 
@@ -28,7 +29,7 @@ async function loadAssets() {
       }
     }
   };
-  const [village, monsters, characters, wagon, royalCarriage, princess, chibi, airship, pirateShip, bridges] = await Promise.all([
+  const [village, monsters, characters, wagon, royalCarriage, princess, chibi, airship, pirateShip, bridges, set] = await Promise.all([
     tryLoad(config.villageModels.enabled, loadVillageAssets, '建築模型'),
     tryLoad(config.monsterModels.enabled, loadMonsterAssets, '怪物模型'),
     tryLoad(config.characterModels.enabled, loadCharacterAssets, '角色模型'),
@@ -39,8 +40,9 @@ async function loadAssets() {
     tryLoad(true, () => loadVehicleAsset(config.airship.model), '飛天船模型'),
     tryLoad(true, () => loadVehicleAsset(config.pirateShip.model), '海盜船模型'),
     tryLoad(true, loadBridgeAssets, '橋的模型'),
+    tryLoad(config.setModels.enabled, loadSetAssets, '中世紀素材組'),
   ]);
-  return { village, monsters, characters, wagon, royalCarriage, princess, chibi, airship, pirateShip, bridges };
+  return { village, monsters, characters, wagon, royalCarriage, princess, chibi, airship, pirateShip, bridges, set };
 }
 
 const loading = document.createElement('div');
